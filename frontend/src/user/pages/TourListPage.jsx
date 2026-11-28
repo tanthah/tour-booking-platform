@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Container, Row, Col, Form, Button, Spinner } from 'react-bootstrap';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import {
   Home,
   SlidersHorizontal,
@@ -23,6 +23,12 @@ import '../assets/styles/tour.css';
  */
 const TourListPage = ({ categoryType }) => {
   const location = useLocation();
+  const { region } = useParams();
+  const [searchParams] = useSearchParams();
+  const categoryIdParam = searchParams.get('category_id') || '';
+  const initialSearch = searchParams.get('search') || '';
+  const initialDate = searchParams.get('departure_date') || '';
+
   const isAll = categoryType === 'all' || location.pathname === '/tours';
   const isDomestic = !isAll && (categoryType === 'domestic' || location.pathname.includes('trong-nuoc'));
   const categoryEnum = isAll ? undefined : (isDomestic ? 'DOMESTIC' : 'INTERNATIONAL');
@@ -30,13 +36,19 @@ const TourListPage = ({ categoryType }) => {
 
   // Trạng thái bộ lọc và sắp xếp
   const [departureFrom, setDepartureFrom] = useState('');
-  const [destination, setDestination] = useState('');
-  const [departureDate, setDepartureDate] = useState('');
+  const [destination, setDestination] = useState(initialSearch);
+  const [departureDate, setDepartureDate] = useState(initialDate);
   const [adults, setAdults] = useState(1);
   const [children, setChildren] = useState(0);
   const [babies, setBabies] = useState(0);
   const [priceRange, setPriceRange] = useState('');
   const [activeSort, setActiveSort] = useState('newest');
+
+  // Đồng bộ filter khi điều hướng từ Trang chủ / Header thay đổi URL params
+  useEffect(() => {
+    setDestination(searchParams.get('search') || '');
+    setDepartureDate(searchParams.get('departure_date') || '');
+  }, [searchParams]);
 
   // Trạng thái dữ liệu danh sách tour
   const [tours, setTours] = useState([]);
@@ -51,7 +63,13 @@ const TourListPage = ({ categoryType }) => {
         sort: activeSort,
         limit: 12,
       };
-      if (categoryEnum) params.category = categoryEnum;
+      if (categoryIdParam) {
+        params.category_id = categoryIdParam;
+      } else if (region) {
+        params.category_slug = region;
+      } else if (categoryEnum) {
+        params.category = categoryEnum;
+      }
 
       if (destination) params.search = destination;
       if (departureFrom) params.departure_location = departureFrom;
@@ -76,7 +94,7 @@ const TourListPage = ({ categoryType }) => {
     } finally {
       setLoading(false);
     }
-  }, [categoryEnum, activeSort, destination, departureFrom, departureDate, priceRange]);
+  }, [categoryIdParam, region, categoryEnum, activeSort, destination, departureFrom, departureDate, priceRange]);
 
   useEffect(() => {
     fetchTours();
@@ -110,6 +128,7 @@ const TourListPage = ({ categoryType }) => {
           alt={pageTitle}
           className="tour-page-banner-img"
         />
+        <div className="tour-list-banner-overlay" aria-hidden="true" />
       </section>
 
       {/* 2. Main Content: Bộ lọc bên trái & Danh sách Tour bên phải */}

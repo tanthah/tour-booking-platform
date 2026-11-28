@@ -7,6 +7,9 @@ const {
   createReviewValidation,
 } = require('./review.validation');
 
+// Lấy danh sách đánh giá mới nhất cho Trang chủ (Public)
+router.get('/public', reviewController.getLatestPublicReviews);
+
 // Lấy danh sách đánh giá của Tour (Public)
 router.get('/tour/:tourId', getReviewsValidation, reviewController.getTourReviews);
 

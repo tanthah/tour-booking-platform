@@ -94,3 +94,202 @@ a:hover {
   transform: scale(1.03);
 }
 
+/* Shared Tour Card Styles */
+.tour-card-item {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.tour-card-item:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.1);
+}
+
+.tour-card-img-link {
+  text-decoration: none;
+  display: block;
+  position: relative;
+  overflow: hidden;
+  height: 100%;
+}
+
+.tour-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s ease;
+}
+
+.tour-card-item:hover .tour-card-img {
+  transform: scale(1.04);
+}
+
+.tour-card-badge-sale {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  background: linear-gradient(90deg, #ea580c 0%, #f97316 100%);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  box-shadow: 0 3px 10px rgba(234, 88, 12, 0.3);
+}
+
+.tour-card-body {
+  padding: 14px 15px 13px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.tour-card-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.4;
+  margin-bottom: 4px;
+  min-height: 42px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transition: color 0.2s ease;
+}
+
+.tour-card-title:hover {
+  color: #ea580c;
+}
+
+.tour-card-subline {
+  font-size: 12px;
+  color: #64748b;
+  margin-bottom: 8px;
+  min-height: 18px;
+}
+
+.tour-card-price-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+.tour-card-price-new {
+  font-size: 17px;
+  color: #ea580c;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.tour-card-old-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tour-card-price-old {
+  font-size: 12px;
+  color: #94a3b8;
+  text-decoration: line-through;
+  font-weight: 500;
+}
+
+.tour-card-discount-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background-color: #fee2e2;
+  color: #dc2626;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.tour-card-rating-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  margin-bottom: 10px;
+}
+
+.tour-card-star {
+  color: #f59e0b;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.tour-card-rating-val {
+  color: #334155;
+  font-weight: 600;
+}
+
+.tour-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.tour-card-footer-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.tour-card-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #64748b;
+  max-width: 100%;
+}
+
+.tour-card-meta-chip svg {
+  flex-shrink: 0;
+  color: #94a3b8;
+}
+
+.tour-card-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tour-card-tag-pill.is-hot {
+  background-color: #ffedd5;
+  color: #ea580c;
+}
+
+.tour-card-tag-pill.is-sale {
+  background-color: #fee2e2;
+  color: #dc2626;
+}
+
+.tour-card-tag-pill.is-available {
+  background-color: #dcfce7;
+  color: #15803d;
+}
+
+.tour-card-tag-pill.is-soldout {
+  background-color: #f1f5f9;
+  color: #64748b;
+}
+

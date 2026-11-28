@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import TourBookingCard from '../modules/tours/components/TourBookingCard';
 import axiosClient from '../config/axiosClient';
-import bannerDetailImg from '../assets/banner_detail_tour_viet_nam.png';
+import bannerDetailImg from '../assets/banner_detail_tour.png';
 import '../assets/styles/tour.css';
 
 /**

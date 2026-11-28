@@ -42,6 +42,17 @@
       rgba(15, 23, 42, 0.12) 100%);
 }
 
+.tour-list-banner-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg,
+      rgba(15, 23, 42, 0.08) 0%,
+      rgba(15, 23, 42, 0.24) 55%,
+      rgba(15, 23, 42, 0.62) 100%);
+  pointer-events: none;
+}
+
 .tour-page-banner-title {
   font-size: 38px;
   font-weight: 800;

@@ -20,6 +20,8 @@ import JourneyManage from './modules/journey/pages/JourneyManage';
 import SouvenirDepartures from './modules/souvenir/pages/SouvenirDepartures';
 import AlbumManage from './modules/souvenir/pages/AlbumManage';
 import SouvenirReviewQueue from './modules/souvenir/pages/SouvenirReviewQueue';
+import BannerManagement from './modules/homepage/pages/BannerManagement';
+import DestinationManagement from './modules/homepage/pages/DestinationManagement';
 import './index.css';
 
 function App() {
@@ -73,7 +75,9 @@ function App() {
         {/* Routes Nhật ký hệ thống */}
         <Route path="audit-logs" element={<AuditLogs />} />
 
-        {/* Routes Cài đặt chung */}
+        {/* Routes Cài đặt chung & Trang chủ */}
+        <Route path="homepage/banners" element={<BannerManagement />} />
+        <Route path="homepage/destinations" element={<DestinationManagement />} />
         <Route path="settings" element={<Settings />} />
       </Route>
     </Routes>
