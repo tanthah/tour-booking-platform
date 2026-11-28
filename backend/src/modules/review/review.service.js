@@ -104,6 +104,24 @@ class ReviewService {
 
     return review;
   }
+
+  /**
+   * Lấy danh sách đánh giá mới nhất đã duyệt (Public cho Trang chủ)
+   */
+  async getLatestPublicReviews(limit = 3) {
+    const safeLimit = Math.min(12, Math.max(1, Number(limit) || 3));
+    const reviews = await Review.find({
+      status: 'approved',
+      deleted_at: null,
+    })
+      .populate('user_id', 'full_name avatar_url')
+      .populate('tour_id', 'title destination_location')
+      .sort({ created_at: -1 })
+      .limit(safeLimit)
+      .lean();
+
+    return reviews;
+  }
 }
 
 module.exports = new ReviewService();

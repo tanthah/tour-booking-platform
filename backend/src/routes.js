@@ -19,6 +19,8 @@ const journeyRoutes = require('./modules/journey/journey.routes');
 const souvenirRoutes = require('./modules/souvenir/souvenir.routes');
 const notificationRoutes = require('./modules/notification/notification.routes');
 const wishlistRoutes = require('./modules/wishlist/wishlist.routes');
+const homeBannerRoutes = require('./modules/home-banner/homeBanner.routes');
+const featuredDestinationRoutes = require('./modules/featured-destination/featuredDestination.routes');
 
 // Đăng ký các Endpoint phân hệ User & Authentication theo prefix /auth
 router.use('/auth', userRoutes);
@@ -70,5 +72,9 @@ router.use('/notifications', notificationRoutes);
 
 // Đăng ký API danh sách tour yêu thích của khách hàng
 router.use('/wishlist', wishlistRoutes);
+
+// Đăng ký API quản lý Banner trượt & Danh mục điểm đến Trang chủ
+router.use('/home-banners', homeBannerRoutes);
+router.use('/featured-destinations', featuredDestinationRoutes);
 
 module.exports = router;

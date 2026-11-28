@@ -17,12 +17,44 @@ class TourService {
    * Lấy danh sách Tour đang ACTIVE có phân trang, lọc, tìm kiếm, sắp xếp
    */
   async getPublishedTours(queryParams) {
-    const { page = 1, limit = 12, category_id, category, region, search, sort, min_price, max_price } = queryParams;
+    const {
+      page = 1,
+      limit = 12,
+      category_id,
+      category_slug,
+      category,
+      region,
+      search,
+      sort,
+      min_price,
+      max_price,
+    } = queryParams;
 
     const filter = { status: 'ACTIVE', deleted_at: null };
 
     if (category_id) {
-      filter.category_id = category_id;
+      // Mở rộng sang cả danh mục con nếu chọn danh mục cha (VD: Châu Âu -> Pháp, Ý...)
+      const targetCat = await Category.findOne({ _id: category_id, deleted_at: null }).select('_id code');
+      const children = await Category.find({ parent_id: category_id, deleted_at: null }).select('_id');
+      const catIds = [category_id, ...children.map((c) => c._id)];
+      if (targetCat?.code) {
+        filter.$or = [{ category_id: { $in: catIds } }, { category: targetCat.code.toUpperCase() }];
+      } else {
+        filter.category_id = { $in: catIds };
+      }
+    } else if (category_slug) {
+      const targetCat = await Category.findOne({ slug: category_slug.toLowerCase(), deleted_at: null }).select('_id code');
+      if (targetCat) {
+        const children = await Category.find({ parent_id: targetCat._id, deleted_at: null }).select('_id');
+        const catIds = [targetCat._id, ...children.map((c) => c._id)];
+        if (targetCat.code) {
+          filter.$or = [{ category_id: { $in: catIds } }, { category: targetCat.code.toUpperCase() }];
+        } else {
+          filter.category_id = { $in: catIds };
+        }
+      } else {
+        filter.region = category_slug;
+      }
     } else if (category) {
       // Hỗ trợ lọc theo mã DOMESTIC / INTERNATIONAL hoặc Category root
       try {

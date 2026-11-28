@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { Compass, Map, Grid, ShoppingBag, Ticket, Settings as SettingsIcon, Users as UsersIcon, ShieldCheck, FileText, Inbox, Navigation, Camera, Sparkles } from 'lucide-react';
+import { Compass, Map, Grid, ShoppingBag, Ticket, Settings as SettingsIcon, Users as UsersIcon, ShieldCheck, FileText, Inbox, Navigation, Camera, Sparkles, Image, MapPin } from 'lucide-react';
 
 function getStoredUser() {
   try {
@@ -173,13 +173,29 @@ function Sidebar() {
         )}
 
         {hasPerm('settings.manage') && (
-          <NavLink 
-            to="/admin/settings" 
-            className={({ isActive }) => `menu-item ${isActive ? 'active' : ''}`}
-          >
-            <SettingsIcon size={20} />
-            <span>Quản lý chung</span>
-          </NavLink>
+          <>
+            <NavLink
+              to="/admin/homepage/banners"
+              className={({ isActive }) => `menu-item ${isActive ? 'active' : ''}`}
+            >
+              <Image size={20} />
+              <span>Banner Trang Chủ</span>
+            </NavLink>
+            <NavLink
+              to="/admin/homepage/destinations"
+              className={({ isActive }) => `menu-item ${isActive ? 'active' : ''}`}
+            >
+              <MapPin size={20} />
+              <span>Điểm đến Trang Chủ</span>
+            </NavLink>
+            <NavLink 
+              to="/admin/settings" 
+              className={({ isActive }) => `menu-item ${isActive ? 'active' : ''}`}
+            >
+              <SettingsIcon size={20} />
+              <span>Quản lý chung</span>
+            </NavLink>
+          </>
         )}
       </nav>
     </aside>

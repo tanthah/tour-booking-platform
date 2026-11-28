@@ -2,7 +2,7 @@
  * Logo Component - Đại diện thương hiệu TourGo
  * Được vẽ bằng SVG vector chuẩn nét cao, tông màu Cam Hoàng Hôn năng động
  */
-const Logo = ({ height = 36, logoUrl = '' }) => {
+const Logo = ({ height = 36, logoUrl = '', lightText = false }) => {
   return (
     <div
       style={{
@@ -60,8 +60,8 @@ const Logo = ({ height = 36, logoUrl = '' }) => {
           lineHeight: 1,
         }}
       >
-        <span style={{ color: '#0A2E65' }}>Tour</span>
-        <span style={{ color: '#0086FF' }}>Go</span>
+        <span style={{ color: lightText ? '#ffffff' : '#0A2E65' }}>Tour</span>
+        <span style={{ color: lightText ? '#38bdf8' : '#0086FF' }}>Go</span>
       </span>
     </div>
   );

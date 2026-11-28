@@ -16,6 +16,11 @@ const handleValidation = (req, res) => {
   return true;
 };
 
+const getLatestPublicReviews = asyncHandler(async (req, res) => {
+  const reviews = await reviewService.getLatestPublicReviews(req.query.limit);
+  ApiResponse.success(res, 200, 'Lấy danh sách đánh giá mới nhất thành công', reviews);
+});
+
 /**
  * Controller: Lấy danh sách đánh giá của 1 Tour
  * GET /api/reviews/tour/:tourId
@@ -37,6 +42,7 @@ const createReview = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  getLatestPublicReviews,
   getTourReviews,
   createReview,
 };
