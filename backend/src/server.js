@@ -50,12 +50,8 @@ const startServer = async () => {
 
     // 9. Khởi động HTTP Server
     server.listen(PORT, () => {
-      console.log('SERVER STARTED SUCCESSFULLY');
-      console.log(`Port: ${PORT}`);
-      console.log(`Frontend: ${CLIENT_URL}`);
-      console.log(`Health check: http://localhost:${PORT}/health`);
-      console.log('Socket.IO: Enabled');
-      console.log('MongoDB: Connected');
+      console.log(`Server running on port ${PORT}`);
+      //console.log(`Health check: http://localhost:${PORT}/health`);
 
       // 10. Tự động xử lý giao dịch ZaloPay hết hạn
       setInterval(async () => {

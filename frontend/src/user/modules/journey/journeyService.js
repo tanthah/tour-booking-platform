@@ -1,7 +1,8 @@
 import { io } from 'socket.io-client';
+import env from '../../../config/env';
 import axiosClient from '../../config/axiosClient';
 
-const SOCKET_URL = 'http://localhost:5000';
+const SOCKET_URL = env.SOCKET_URL;
 
 export const getMyJourneys = () => axiosClient.get('/journeys/my');
 

@@ -1,3 +1,4 @@
+import env from '../../../config/env';
 import axiosClient from '../../config/axiosClient';
 
 // ============ API KHÁCH HÀNG THIỆP KỶ NIỆM ============
@@ -31,7 +32,7 @@ export const getPhotoDownload = (photoId) =>
  */
 export const downloadAlbumZip = async (identifier) => {
   const token = localStorage.getItem('token');
-  const response = await fetch(`http://localhost:5000/api/souvenirs/my-cards/${identifier}/download-album`, {
+  const response = await fetch(`${env.API_URL}/souvenirs/my-cards/${identifier}/download-album`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },

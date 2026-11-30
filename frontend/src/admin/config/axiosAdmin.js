@@ -1,11 +1,12 @@
 import axios from 'axios';
+import env from '../../config/env';
 
 /**
  * Axios Client cho Admin Panel
  * Tự động đính kèm JWT Token và xử lý response/error tập trung
  */
 const axiosAdmin = axios.create({
-  baseURL: 'http://localhost:5000/api',
+  baseURL: env.API_URL,
   headers: {
     'Content-Type': 'application/json',
   },

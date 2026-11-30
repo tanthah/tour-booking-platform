@@ -1,7 +1,8 @@
 import { io } from 'socket.io-client';
+import env from '../../../config/env';
 import axiosClient from '../../config/axiosClient';
 
-const SOCKET_URL = 'http://localhost:5000';
+const SOCKET_URL = env.SOCKET_URL;
 
 /**
  * Lấy danh sách thông báo phân trang của user hiện tại
