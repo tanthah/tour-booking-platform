@@ -30,7 +30,7 @@ const startServer = async () => {
 
     server.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
-      console.log(`Health check: http://localhost:${PORT}/health`);
+      //console.log(`Health check: http://localhost:${PORT}/health`);
 
       // Quét giải phóng chỗ giữ tạm cho các giao dịch ZaloPay hết hạn (mỗi 60s)
       setInterval(async () => {
