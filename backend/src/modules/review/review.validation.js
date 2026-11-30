@@ -51,8 +51,29 @@ const createReviewValidation = [
     .withMessage('Danh sách ảnh phải là mảng URL'),
 ];
 
+const updateReviewStatusValidation = [
+  param('id').isMongoId().withMessage('Review ID không hợp lệ'),
+  body('status')
+    .notEmpty()
+    .withMessage('Trạng thái là bắt buộc')
+    .isIn(['pending', 'approved', 'rejected'])
+    .withMessage('Trạng thái phải là pending, approved hoặc rejected'),
+];
+
+const replyReviewValidation = [
+  param('id').isMongoId().withMessage('Review ID không hợp lệ'),
+  body('content')
+    .trim()
+    .notEmpty()
+    .withMessage('Nội dung phản hồi không được để trống')
+    .isLength({ max: 2000 })
+    .withMessage('Nội dung phản hồi không quá 2000 ký tự'),
+];
+
 module.exports = {
   getReviewsValidation,
   createReviewValidation,
+  updateReviewStatusValidation,
+  replyReviewValidation,
 };
 

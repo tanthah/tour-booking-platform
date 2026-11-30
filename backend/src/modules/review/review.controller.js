@@ -32,6 +32,28 @@ const getTourReviews = asyncHandler(async (req, res) => {
 });
 
 /**
+ * Controller: Kiểm tra điều kiện đánh giá của User cho 1 Tour
+ * GET /api/reviews/eligibility/:tourId
+ */
+const checkEligibility = asyncHandler(async (req, res) => {
+  const result = await reviewService.checkReviewEligibility(
+    req.user._id,
+    req.params.tourId,
+    req.query.orderId || null
+  );
+  ApiResponse.success(res, 200, 'Kiểm tra điều kiện đánh giá thành công', result);
+});
+
+/**
+ * Controller: Lấy danh sách khóa (orderId_tourId) mà User đã đánh giá
+ * GET /api/reviews/my-reviewed-keys
+ */
+const getMyReviewedKeys = asyncHandler(async (req, res) => {
+  const keys = await reviewService.getMyReviewedKeys(req.user._id);
+  ApiResponse.success(res, 200, 'Lấy danh sách đơn đã đánh giá thành công', keys);
+});
+
+/**
  * Controller: Tạo đánh giá mới
  * POST /api/reviews
  */
@@ -41,9 +63,43 @@ const createReview = asyncHandler(async (req, res) => {
   ApiResponse.success(res, 201, 'Gửi đánh giá thành công', review);
 });
 
+/**
+ * [Admin] Lấy danh sách tất cả đánh giá
+ * GET /api/reviews/admin
+ */
+const getAdminReviews = asyncHandler(async (req, res) => {
+  const result = await reviewService.getAdminReviews(req.query);
+  ApiResponse.success(res, 200, 'Lấy danh sách đánh giá quản trị thành công', result);
+});
+
+/**
+ * [Admin] Duyệt hoặc ẩn đánh giá
+ * PATCH /api/reviews/admin/:id/status
+ */
+const updateReviewStatus = asyncHandler(async (req, res) => {
+  if (!handleValidation(req, res)) return;
+  const review = await reviewService.updateReviewStatus(req.params.id, req.body.status);
+  ApiResponse.success(res, 200, 'Cập nhật trạng thái đánh giá thành công', review);
+});
+
+/**
+ * [Admin] Phản hồi đánh giá
+ * PATCH /api/reviews/admin/:id/reply
+ */
+const replyToReview = asyncHandler(async (req, res) => {
+  if (!handleValidation(req, res)) return;
+  const review = await reviewService.replyToReview(req.params.id, req.user._id, req.body.content);
+  ApiResponse.success(res, 200, 'Gửi phản hồi đánh giá thành công', review);
+});
+
 module.exports = {
   getLatestPublicReviews,
   getTourReviews,
+  checkEligibility,
+  getMyReviewedKeys,
   createReview,
+  getAdminReviews,
+  updateReviewStatus,
+  replyToReview,
 };
 

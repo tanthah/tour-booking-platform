@@ -22,6 +22,7 @@ import AlbumManage from './modules/souvenir/pages/AlbumManage';
 import SouvenirReviewQueue from './modules/souvenir/pages/SouvenirReviewQueue';
 import BannerManagement from './modules/homepage/pages/BannerManagement';
 import DestinationManagement from './modules/homepage/pages/DestinationManagement';
+import Reviews from './pages/Reviews';
 import './index.css';
 
 function App() {
@@ -33,6 +34,9 @@ function App() {
 
         {/* Routes quản lý Đơn hàng */}
         <Route path="orders" element={<Orders />} />
+
+        {/* Routes quản lý Đánh giá Tour */}
+        <Route path="reviews" element={<Reviews />} />
 
         {/* Routes Hành trình Tour (Admin giám sát & Staff điều hành) */}
         <Route path="journeys" element={<JourneyList />} />

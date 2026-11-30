@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Spinner, Badge, Alert, Form, InputGroup } from 'react-bootstrap';
+import { Spinner, Badge, Alert, Form, InputGroup, Modal, Button } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
+import { Star, CheckCircle2 } from 'lucide-react';
 import axiosClient from '../../../config/axiosClient';
 
 const FILTER_TABS = [
@@ -21,16 +22,70 @@ const UserOrdersList = () => {
   const [errorMsg, setErrorMsg] = useState('');
   const [activeFilter, setActiveFilter] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
+  const [reviewedKeys, setReviewedKeys] = useState([]);
+
+  // Modal đánh giá tour từ đơn hàng đã hoàn thành
+  const [reviewTarget, setReviewTarget] = useState(null); // { orderId, orderCode, tourId, tourName }
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewHover, setReviewHover] = useState(0);
+  const [reviewComment, setReviewComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewError, setReviewError] = useState('');
 
   const fetchMyOrders = async () => {
     try {
       setLoading(true);
-      const res = await axiosClient.get('/orders?limit=50');
-      setOrders(res?.data?.orders || []);
+      const [ordersRes, keysRes] = await Promise.all([
+        axiosClient.get('/orders?limit=50'),
+        axiosClient.get('/reviews/my-reviewed-keys').catch(() => ({ data: [] })),
+      ]);
+      setOrders(ordersRes?.data?.orders || []);
+      setReviewedKeys(Array.isArray(keysRes?.data) ? keysRes.data : []);
     } catch (err) {
       setErrorMsg(err.message || 'Không thể tải lịch sử đơn hàng.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const openReviewModal = (order, item) => {
+    setReviewTarget({
+      orderId: order._id,
+      orderCode: order.order_code,
+      tourId: item.tour_id,
+      tourName: item.tour_name,
+    });
+    setReviewRating(5);
+    setReviewHover(0);
+    setReviewComment('');
+    setReviewError('');
+  };
+
+  const handleSubmitOrderReview = async (e) => {
+    e.preventDefault();
+    if (!reviewTarget) return;
+    if (!reviewComment.trim()) {
+      setReviewError('Vui lòng nhập nội dung nhận xét.');
+      return;
+    }
+
+    try {
+      setSubmittingReview(true);
+      setReviewError('');
+      await axiosClient.post('/reviews', {
+        tour_id: reviewTarget.tourId,
+        order_id: reviewTarget.orderId,
+        rating: reviewRating,
+        comment: reviewComment.trim(),
+      });
+
+      const key = `${reviewTarget.orderId}_${reviewTarget.tourId}`;
+      setReviewedKeys((prev) => (prev.includes(key) ? prev : [...prev, key]));
+      setReviewTarget(null);
+    } catch (err) {
+      setReviewError(err?.message || 'Không thể gửi đánh giá. Vui lòng thử lại.');
+    } finally {
+      setSubmittingReview(false);
     }
   };
 
@@ -194,16 +249,52 @@ const UserOrdersList = () => {
 
               {/* Tóm tắt các tour trong đơn */}
               <div className="mb-2">
-                {order.items?.map((it, idx) => (
-                  <div key={idx} style={{ fontSize: '13.5px', color: '#334155', fontWeight: 600 }}>
-                    • {it.tour_name} ({it.quantity} khách)
-                    {it.departure_date && (
-                      <span className="text-muted fw-normal ms-2" style={{ fontSize: '12px' }}>
-                        - Khởi hành: {new Date(it.departure_date).toLocaleDateString('vi-VN')}
-                      </span>
-                    )}
-                  </div>
-                ))}
+                {order.items?.map((it, idx) => {
+                  const reviewKey = `${order._id}_${it.tour_id}`;
+                  const isReviewed = reviewedKeys.includes(reviewKey);
+                  const canReviewItem = order.order_status === 'COMPLETED' && !isReviewed;
+
+                  return (
+                    <div
+                      key={idx}
+                      className="d-flex flex-wrap justify-content-between align-items-center gap-2 py-1"
+                      style={{ fontSize: '13.5px', color: '#334155', fontWeight: 600 }}
+                    >
+                      <div>
+                        • {it.tour_name} ({it.quantity} khách)
+                        {it.departure_date && (
+                          <span className="text-muted fw-normal ms-2" style={{ fontSize: '12px' }}>
+                            - Khởi hành: {new Date(it.departure_date).toLocaleDateString('vi-VN')}
+                          </span>
+                        )}
+                      </div>
+
+                      {order.order_status === 'COMPLETED' && (
+                        <div>
+                          {canReviewItem ? (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-warning text-white fw-semibold d-inline-flex align-items-center gap-1"
+                              style={{ borderRadius: '6px', fontSize: '12px' }}
+                              onClick={() => openReviewModal(order, it)}
+                            >
+                              <Star size={13} style={{ fill: '#ffffff' }} />
+                              Đánh giá tour
+                            </button>
+                          ) : (
+                            <span
+                              className="badge bg-success-subtle text-success border border-success-subtle d-inline-flex align-items-center gap-1"
+                              style={{ fontSize: '11.5px', fontWeight: 600 }}
+                            >
+                              <CheckCircle2 size={12} />
+                              Đã đánh giá
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
 
               <div className="d-flex flex-wrap justify-content-between align-items-center pt-2 border-top gap-2">
@@ -259,6 +350,95 @@ const UserOrdersList = () => {
           );
         })
       )}
+
+      {/* Modal viết đánh giá từ đơn hàng đã hoàn thành */}
+      <Modal show={Boolean(reviewTarget)} onHide={() => !submittingReview && setReviewTarget(null)} centered>
+        <Modal.Header closeButton>
+          <Modal.Title style={{ fontSize: '17px', fontWeight: 700 }}>
+            Đánh giá chuyến đi
+          </Modal.Title>
+        </Modal.Header>
+        <Form onSubmit={handleSubmitOrderReview}>
+          <Modal.Body>
+            {reviewTarget && (
+              <div className="mb-3 p-2 rounded bg-light border" style={{ fontSize: '13px' }}>
+                <div className="fw-bold text-dark">{reviewTarget.tourName}</div>
+                <div className="text-muted">Mã đơn: {reviewTarget.orderCode}</div>
+              </div>
+            )}
+
+            <Form.Group className="mb-3">
+              <Form.Label style={{ fontSize: '13.5px', fontWeight: 600 }}>Mức độ hài lòng</Form.Label>
+              <div className="d-flex align-items-center gap-1">
+                {[1, 2, 3, 4, 5].map((star) => {
+                  const active = star <= (reviewHover || reviewRating);
+                  return (
+                    <button
+                      key={star}
+                      type="button"
+                      className="btn btn-link p-0 border-0"
+                      onClick={() => setReviewRating(star)}
+                      onMouseEnter={() => setReviewHover(star)}
+                      onMouseLeave={() => setReviewHover(0)}
+                      aria-label={`Chọn ${star} sao`}
+                    >
+                      <Star
+                        size={26}
+                        style={{
+                          fill: active ? '#f59e0b' : 'none',
+                          color: active ? '#f59e0b' : '#cbd5e1',
+                          cursor: 'pointer',
+                        }}
+                      />
+                    </button>
+                  );
+                })}
+                <span className="ms-2 text-muted" style={{ fontSize: '13px' }}>
+                  ({reviewRating}/5 sao)
+                </span>
+              </div>
+            </Form.Group>
+
+            <Form.Group className="mb-2">
+              <Form.Label style={{ fontSize: '13.5px', fontWeight: 600 }}>Nhận xét của bạn</Form.Label>
+              <Form.Control
+                as="textarea"
+                rows={4}
+                maxLength={2000}
+                placeholder="Chia sẻ trải nghiệm thực tế của bạn về hướng dẫn viên, lịch trình, dịch vụ..."
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                disabled={submittingReview}
+              />
+            </Form.Group>
+
+            {reviewError && (
+              <Alert variant="danger" className="py-2 mt-2 mb-0" style={{ fontSize: '13px' }}>
+                {reviewError}
+              </Alert>
+            )}
+          </Modal.Body>
+          <Modal.Footer>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setReviewTarget(null)}
+              disabled={submittingReview}
+            >
+              Đóng
+            </Button>
+            <Button
+              type="submit"
+              variant="warning"
+              size="sm"
+              className="text-white fw-semibold"
+              disabled={submittingReview}
+            >
+              {submittingReview ? 'Đang gửi...' : 'Gửi đánh giá'}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
     </div>
   );
 };

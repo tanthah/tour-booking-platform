@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { Compass, Map, Grid, ShoppingBag, Ticket, Settings as SettingsIcon, Users as UsersIcon, ShieldCheck, FileText, Inbox, Navigation, Camera, Sparkles, Image, MapPin } from 'lucide-react';
+import { Compass, Map, Grid, ShoppingBag, Ticket, Settings as SettingsIcon, Users as UsersIcon, ShieldCheck, FileText, Inbox, Navigation, Camera, Sparkles, Image, MapPin, MessageSquare } from 'lucide-react';
 
 function getStoredUser() {
   try {
@@ -89,6 +89,16 @@ function Sidebar() {
           >
             <ShoppingBag size={20} />
             <span>Quản lý Đơn hàng</span>
+          </NavLink>
+        )}
+
+        {(isAdmin || isStaff) && (
+          <NavLink 
+            to="/admin/reviews" 
+            className={({ isActive }) => `menu-item ${isActive ? 'active' : ''}`}
+          >
+            <MessageSquare size={20} />
+            <span>Quản lý Đánh giá</span>
           </NavLink>
         )}
 

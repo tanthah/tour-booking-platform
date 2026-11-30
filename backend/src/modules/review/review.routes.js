@@ -1,11 +1,32 @@
 const express = require('express');
 const router = express.Router();
 const reviewController = require('./review.controller');
-const { authenticate } = require('../../middlewares/auth.middleware');
+const { authenticate, authorize } = require('../../middlewares/auth.middleware');
 const {
   getReviewsValidation,
   createReviewValidation,
+  updateReviewStatusValidation,
+  replyReviewValidation,
 } = require('./review.validation');
+
+// ========== ADMIN ROUTES ==========
+router.get('/admin', authenticate, authorize('ADMIN', 'STAFF'), reviewController.getAdminReviews);
+router.patch(
+  '/admin/:id/status',
+  authenticate,
+  authorize('ADMIN', 'STAFF'),
+  updateReviewStatusValidation,
+  reviewController.updateReviewStatus
+);
+router.patch(
+  '/admin/:id/reply',
+  authenticate,
+  authorize('ADMIN', 'STAFF'),
+  replyReviewValidation,
+  reviewController.replyToReview
+);
+
+// ========== PUBLIC & CUSTOMER ROUTES ==========
 
 // Lấy danh sách đánh giá mới nhất cho Trang chủ (Public)
 router.get('/public', reviewController.getLatestPublicReviews);
@@ -13,7 +34,13 @@ router.get('/public', reviewController.getLatestPublicReviews);
 // Lấy danh sách đánh giá của Tour (Public)
 router.get('/tour/:tourId', getReviewsValidation, reviewController.getTourReviews);
 
-// Gửi đánh giá cho Tour (Yêu cầu đăng nhập)
+// Kiểm tra điều kiện đánh giá của User cho 1 Tour (Yêu cầu đăng nhập)
+router.get('/eligibility/:tourId', authenticate, reviewController.checkEligibility);
+
+// Lấy danh sách các đơn hàng/tour mà User đã đánh giá (Yêu cầu đăng nhập)
+router.get('/my-reviewed-keys', authenticate, reviewController.getMyReviewedKeys);
+
+// Gửi đánh giá cho Tour (Yêu cầu đăng nhập & đã hoàn thành tour)
 router.post('/', authenticate, createReviewValidation, reviewController.createReview);
 
 module.exports = router;

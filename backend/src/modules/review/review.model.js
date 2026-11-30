@@ -44,6 +44,23 @@ const reviewSchema = new mongoose.Schema(
       default: 'approved',
       index: true,
     },
+    reply: {
+      content: {
+        type: String,
+        default: '',
+        trim: true,
+        maxlength: [2000, 'Nội dung phản hồi không quá 2000 ký tự'],
+      },
+      replied_by: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null,
+      },
+      replied_at: {
+        type: Date,
+        default: null,
+      },
+    },
     deleted_at: {
       type: Date,
       default: null,
