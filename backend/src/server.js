@@ -11,13 +11,13 @@ const notificationService = require('./modules/notification/notification.service
 // Kết nối MongoDB database và khởi động HTTP Express + Socket.IO server
 
 // Frontend URL trên Vercel
-const FRONTEND_UR = process.env.FRONTEND_UR;
+const CLIENT_URL = process.env.FRONTEND_URL;
 
 // Khởi động Server
 const startServer = async () => {
   try {
     // 1. Kiểm tra cấu hình môi trường
-    if (!FRONTEND_UR) {
+    if (!CLIENT_URL) {
       throw new Error('CLIENT_URL chưa được cấu hình trong file .env');
     }
 
