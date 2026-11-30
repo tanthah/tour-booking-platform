@@ -9,30 +9,51 @@ const { initNotificationSocket } = require('./modules/notification/notificationS
 const notificationService = require('./modules/notification/notification.service');
 
 // Kết nối MongoDB database và khởi động HTTP Express + Socket.IO server
+
+// Frontend URL trên Vercel
+const CLIENT_URL = process.env.FRONTEND_URL;
+
+// Khởi động Server
 const startServer = async () => {
   try {
+    // 1. Kiểm tra cấu hình môi trường
+    if (!CLIENT_URL) {
+      throw new Error('CLIENT_URL chưa được cấu hình trong file .env');
+    }
+
+    // 2. Kết nối MongoDB
     await connectDB();
 
+    // 3. Khởi tạo HTTP Server
     const server = http.createServer(app);
+
+    // 4. Khởi tạo Socket.IO
     const io = new Server(server, {
       cors: {
-        origin: '*',
+        origin: CLIENT_URL,
         methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
-      },
+        credentials: true
+      }
     });
 
+    // 5. Gắn Socket.IO vào Express
     app.set('io', io);
+
+    // 6. Khởi tạo Journey Socket
     initJourneySocket(io);
+
+    // 7. Khởi tạo Notification Socket
     initNotificationSocket(io);
 
-    // Cấp io cho notification service (singleton)
+    // 8. Cấp io cho Notification Service
     notificationService.setIO(io);
 
+    // 9. Khởi động HTTP Server
     server.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
       //console.log(`Health check: http://localhost:${PORT}/health`);
 
-      // Quét giải phóng chỗ giữ tạm cho các giao dịch ZaloPay hết hạn (mỗi 60s)
+      // 10. Tự động xử lý giao dịch ZaloPay hết hạn
       setInterval(async () => {
         try {
           await expirePendingPayments();
@@ -41,6 +62,12 @@ const startServer = async () => {
         }
       }, 60 * 1000);
     });
+
+    // Xử lý lỗi HTTP Server
+    server.on('error', (error) => {
+      console.error('[HTTP Server Error]:', error.message);
+    });
+
   } catch (error) {
     console.error('Failed to start server:', error.message);
     process.exit(1);
