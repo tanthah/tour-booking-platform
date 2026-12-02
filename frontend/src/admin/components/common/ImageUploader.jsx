@@ -19,6 +19,7 @@ const ImageUploader = ({
   publicIds = [],
   onImagesChange,
   maxBatch = 5,
+  folder = '',
 }) => {
   const [uploading, setUploading] = useState(false);
   const [uploadCount, setUploadCount] = useState(0);
@@ -39,12 +40,15 @@ const ImageUploader = ({
       setUploading(true);
       setUploadCount(files.length);
 
+      const uploadParams = folder ? { folder } : undefined;
+
       if (multiple) {
         // Upload nhiều ảnh cùng lúc (tối đa maxBatch ảnh)
         const formData = new FormData();
         files.forEach((file) => formData.append('images', file));
         const res = await axiosAdmin.post('/upload/images', formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
+          params: uploadParams,
         });
         if (res?.success && res.data) {
           const newUrls = res.data.map((item) => item.url);
@@ -58,6 +62,7 @@ const ImageUploader = ({
         formData.append('image', files[0]);
         const res = await axiosAdmin.post('/upload/image', formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
+          params: uploadParams,
         });
         if (res?.success && res.data) {
           onChange?.(res.data.url, res.data.public_id || '');

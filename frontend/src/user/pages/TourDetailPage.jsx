@@ -19,6 +19,9 @@ import {
   Phone,
 } from 'lucide-react';
 import TourBookingCard from '../modules/tours/components/TourBookingCard';
+import TourReviewList from '../modules/review/components/TourReviewList';
+import ReviewImagePicker from '../modules/review/components/ReviewImagePicker';
+import reviewService from '../modules/review/reviewService';
 import axiosClient from '../config/axiosClient';
 import bannerDetailImg from '../assets/banner_detail_tour.png';
 import '../assets/styles/tour.css';
@@ -50,16 +53,19 @@ const TourDetailPage = () => {
   // Dữ liệu đánh giá từ API
   const [reviewsData, setReviewsData] = useState({
     reviews: [],
-    stats: { averageRating: 5.0, totalReviews: 0, distribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 } },
+    stats: { averageRating: 0, totalReviews: 0, distribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 } },
+    pagination: { page: 1, limit: 10, total: 0, totalPages: 1, hasNextPage: false, hasPrevPage: false },
   });
 
   // State cho form gửi đánh giá & lọc theo sao
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewHoverRating, setReviewHoverRating] = useState(0);
   const [reviewComment, setReviewComment] = useState('');
+  const [reviewFiles, setReviewFiles] = useState([]);
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewFeedback, setReviewFeedback] = useState(null);
   const [ratingFilter, setRatingFilter] = useState(null);
+  const [loadingMoreReviews, setLoadingMoreReviews] = useState(false);
   const [reviewEligibility, setReviewEligibility] = useState(null);
 
   useEffect(() => {
@@ -148,13 +154,40 @@ const TourDetailPage = () => {
     setRatingFilter(star);
     if (!tour?._id) return;
     try {
-      const params = star ? { rating: star } : {};
+      const params = { page: 1, limit: 10, ...(star ? { rating: star } : {}) };
       const revRes = await axiosClient.get(`/reviews/tour/${tour._id}`, { params });
       if (revRes?.success && revRes.data) {
         setReviewsData(revRes.data);
       }
     } catch {
       // Bỏ qua nếu lỗi mạng tạm thời
+    }
+  };
+
+  const handleLoadMoreReviews = async () => {
+    if (!tour?._id || loadingMoreReviews || !reviewsData.pagination?.hasNextPage) return;
+    try {
+      setLoadingMoreReviews(true);
+      const nextPage = (reviewsData.pagination?.page || 1) + 1;
+      const params = { page: nextPage, limit: 10, ...(ratingFilter ? { rating: ratingFilter } : {}) };
+      const revRes = await axiosClient.get(`/reviews/tour/${tour._id}`, { params });
+      if (revRes?.success && revRes.data) {
+        setReviewsData((prev) => {
+          const existingIds = new Set((prev.reviews || []).map((r) => r._id));
+          const merged = [
+            ...(prev.reviews || []),
+            ...(revRes.data.reviews || []).filter((r) => !existingIds.has(r._id)),
+          ];
+          return {
+            ...revRes.data,
+            reviews: merged,
+          };
+        });
+      }
+    } catch {
+      // Bỏ qua nếu lỗi mạng tạm thời
+    } finally {
+      setLoadingMoreReviews(false);
     }
   };
 
@@ -168,21 +201,28 @@ const TourDetailPage = () => {
       return;
     }
 
-    if (!reviewComment.trim()) {
+    const trimmedComment = reviewComment.trim();
+    if (!trimmedComment) {
       setReviewFeedback({ type: 'danger', text: 'Vui lòng nhập nội dung đánh giá của bạn.' });
+      return;
+    }
+    if (trimmedComment.length > 1000) {
+      setReviewFeedback({ type: 'danger', text: 'Nội dung đánh giá không được vượt quá 1000 ký tự.' });
       return;
     }
 
     try {
       setSubmittingReview(true);
-      await axiosClient.post('/reviews', {
+      await reviewService.createReview({
         tour_id: tour._id,
         order_id: reviewEligibility?.eligibleOrderId || undefined,
         rating: reviewRating,
-        comment: reviewComment.trim(),
+        comment: trimmedComment,
+        files: reviewFiles,
       });
 
       setReviewComment('');
+      setReviewFiles([]);
       setReviewRating(5);
       setReviewFeedback({ type: 'success', text: 'Gửi đánh giá thành công! Cảm ơn bạn đã phản hồi.' });
 
@@ -312,8 +352,9 @@ const TourDetailPage = () => {
     ? new Date(selectedDeparture.start_datetime || selectedDeparture.departure_date).toLocaleDateString('vi-VN')
     : 'Liên hệ';
 
-  const averageRating = Number(reviewsData.stats?.averageRating || 5.0).toFixed(1);
   const totalReviews = reviewsData.stats?.totalReviews || 0;
+  const hasReviews = totalReviews > 0;
+  const averageRating = hasReviews ? Number(reviewsData.stats?.averageRating || 0).toFixed(1) : null;
 
   // Danh sách tabs cấu hình kèm icon
   const tabList = [
@@ -369,8 +410,8 @@ const TourDetailPage = () => {
       <Container>
         <div className="tour-detail-below-pills mb-4">
           <span className="tour-meta-pill is-rating">
-            <Star size={14} style={{ fill: '#16a34a', color: '#16a34a' }} />
-            <span>{averageRating} ({totalReviews} đánh giá)</span>
+            <Star size={14} style={{ fill: hasReviews ? '#16a34a' : 'none', color: '#16a34a' }} />
+            <span>{hasReviews ? `${averageRating} (${totalReviews} đánh giá)` : 'Chưa có đánh giá'}</span>
           </span>
 
           {tour.duration && (
@@ -673,30 +714,60 @@ const TourDetailPage = () => {
             {/* TAB 5: ĐÁNH GIÁ (Dữ liệu sẽ cập nhật sau) */}
             {activeTab === 'reviews' && (
               <div className="tour-tab-content-card">
-                <div className="d-flex justify-content-between align-items-center mb-3">
-                  <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#1e293b', margin: 0 }}>
-                    Đánh giá của khách hàng
-                  </h3>
-                  <span className="badge bg-light text-secondary border px-3 py-2" style={{ fontSize: '12px' }}>
-                    Hệ thống phản hồi thực tế
-                  </span>
+                <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                  <div>
+                    <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#1e293b', margin: 0 }}>
+                      Đánh giá của khách hàng
+                    </h3>
+                    <div className="text-muted mt-1" style={{ fontSize: '12.5px' }}>
+                      Chỉ khách đã hoàn thành tour mới có thể đánh giá
+                    </div>
+                  </div>
+                  <Link
+                    to={`/reviews?tourId=${tour._id}`}
+                    className="btn btn-outline-warning btn-sm fw-semibold"
+                    style={{ fontSize: '12.5px' }}
+                  >
+                    Xem tất cả đánh giá
+                  </Link>
                 </div>
 
                 {/* Thống kê đánh giá tổng quan + Thanh phân bổ tỷ lệ % từng mức sao */}
                 <div className="tour-review-summary-card mb-4">
                   <Row className="align-items-center g-3">
                     <Col md={4} className="text-center border-end-md">
-                      <div className="tour-review-rating-huge">
-                        {reviewsData.stats?.averageRating || 5.0}
-                      </div>
-                      <div className="d-flex justify-content-center gap-1 my-2">
-                        {[1, 2, 3, 4, 5].map((s) => (
-                          <Star key={s} size={20} className="text-warning fill-warning" style={{ fill: '#f59e0b', color: '#f59e0b' }} />
-                        ))}
-                      </div>
-                      <div className="text-muted" style={{ fontSize: '13px' }}>
-                        Dựa trên {reviewsData.stats?.totalReviews || 0} lượt trải nghiệm dịch vụ
-                      </div>
+                      {hasReviews ? (
+                        <>
+                          <div className="tour-review-rating-huge">{averageRating}</div>
+                          <div className="d-flex justify-content-center gap-1 my-2">
+                            {[1, 2, 3, 4, 5].map((s) => {
+                              const filled = s <= Math.round(Number(reviewsData.stats?.averageRating || 0));
+                              return (
+                                <Star
+                                  key={s}
+                                  size={20}
+                                  style={{
+                                    fill: filled ? '#f59e0b' : 'none',
+                                    color: filled ? '#f59e0b' : '#cbd5e1',
+                                  }}
+                                />
+                              );
+                            })}
+                          </div>
+                          <div className="text-muted" style={{ fontSize: '13px' }}>
+                            Dựa trên {totalReviews} lượt trải nghiệm dịch vụ
+                          </div>
+                        </>
+                      ) : (
+                        <div className="py-2">
+                          <div className="fw-bold text-secondary" style={{ fontSize: '18px' }}>
+                            Chưa có đánh giá
+                          </div>
+                          <div className="text-muted mt-1" style={{ fontSize: '13px' }}>
+                            Hãy là người đầu tiên chia sẻ trải nghiệm tour này
+                          </div>
+                        </div>
+                      )}
                     </Col>
 
                     <Col md={8}>
@@ -834,13 +905,25 @@ const TourDetailPage = () => {
                           id="reviewCommentInput"
                           className="form-control"
                           rows={3}
-                          maxLength={2000}
+                          maxLength={1000}
                           placeholder="Chia sẻ trải nghiệm của bạn về chuyến đi này..."
                           value={reviewComment}
                           onChange={(e) => setReviewComment(e.target.value)}
                           disabled={submittingReview}
                         />
+                        <div className="text-end text-muted mt-1" style={{ fontSize: '12px' }}>
+                          {reviewComment.length}/1000 ký tự
+                        </div>
                       </div>
+
+                      <ReviewImagePicker
+                        files={reviewFiles}
+                        onChange={setReviewFiles}
+                        disabled={submittingReview}
+                        onError={(msg) => {
+                          if (msg) setReviewFeedback({ type: 'danger', text: msg });
+                        }}
+                      />
 
                       {reviewFeedback && (
                         <Alert variant={reviewFeedback.type} className="py-2 mb-3" style={{ fontSize: '13.5px' }}>
@@ -860,76 +943,13 @@ const TourDetailPage = () => {
                   )}
                 </div>
 
-                {/* Danh sách review nếu có */}
-                {reviewsData.reviews && reviewsData.reviews.length > 0 ? (
-                  <div className="space-y-3">
-                    {reviewsData.reviews.map((rev) => (
-                      <div key={rev._id} className="p-3 border rounded-3 mb-3 bg-white">
-                        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                          <div className="d-flex align-items-center gap-2">
-                            <strong className="text-dark">{rev.user_id?.full_name || 'Khách hàng'}</strong>
-                            {rev.order_id && (
-                              <span
-                                className="badge bg-success-subtle text-success border border-success-subtle"
-                                style={{ fontSize: '11px', fontWeight: 600 }}
-                              >
-                                ✔ Đã trải nghiệm tour
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-muted" style={{ fontSize: '12px' }}>
-                            {new Date(rev.created_at).toLocaleDateString('vi-VN')}
-                          </span>
-                        </div>
-                        <div className="d-flex gap-1 mb-2">
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <Star
-                              key={star}
-                              size={14}
-                              style={{
-                                fill: star <= rev.rating ? '#f59e0b' : 'none',
-                                color: star <= rev.rating ? '#f59e0b' : '#d1d5db',
-                              }}
-                            />
-                          ))}
-                        </div>
-                        <p style={{ fontSize: '13.5px', color: '#475569', margin: 0 }}>
-                          {rev.comment}
-                        </p>
-
-                        {rev.reply?.content && (
-                          <div
-                            className="mt-3 p-3 rounded-3"
-                            style={{
-                              backgroundColor: '#fffbeb',
-                              borderLeft: '3px solid #f59e0b',
-                            }}
-                          >
-                            <div className="d-flex justify-content-between align-items-center mb-1">
-                              <strong style={{ fontSize: '13px', color: '#b45309' }}>
-                                Phản hồi từ TourGo
-                              </strong>
-                              {rev.reply.replied_at && (
-                                <span className="text-muted" style={{ fontSize: '11.5px' }}>
-                                  {new Date(rev.reply.replied_at).toLocaleDateString('vi-VN')}
-                                </span>
-                              )}
-                            </div>
-                            <p style={{ fontSize: '13px', color: '#475569', margin: 0 }}>
-                              {rev.reply.content}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-4 text-muted border rounded-3 bg-light">
-                    <p style={{ fontSize: '13.5px', margin: 0 }}>
-                      Chưa có đánh giá nào cho chuyến đi này. Chúc bạn có một hành trình đáng nhớ!
-                    </p>
-                  </div>
-                )}
+                {/* Danh sách review + nút Xem thêm */}
+                <TourReviewList
+                  reviews={reviewsData.reviews}
+                  pagination={reviewsData.pagination}
+                  loadingMore={loadingMoreReviews}
+                  onLoadMore={handleLoadMoreReviews}
+                />
               </div>
             )}
           </Col>

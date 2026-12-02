@@ -91,6 +91,7 @@ function Settings() {
                 <Form.Group className="mb-3">
                   <Form.Label>Logo</Form.Label>
                   <ImageUploader 
+                    folder="settings"
                     value={formData.logo_url} 
                     onChange={handleImageUpload} 
                   />

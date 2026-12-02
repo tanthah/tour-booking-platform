@@ -244,6 +244,7 @@ function BannerManagement() {
                 Ảnh Banner <span className="text-danger">*</span>
               </Form.Label>
               <ImageUploader
+                folder="banners"
                 value={formData.image_url}
                 onChange={(url, publicId) =>
                   setFormData((prev) => ({

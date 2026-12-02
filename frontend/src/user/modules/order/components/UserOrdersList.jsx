@@ -3,6 +3,8 @@ import { Spinner, Badge, Alert, Form, InputGroup, Modal, Button } from 'react-bo
 import { useNavigate } from 'react-router-dom';
 import { Star, CheckCircle2 } from 'lucide-react';
 import axiosClient from '../../../config/axiosClient';
+import reviewService from '../../review/reviewService';
+import ReviewImagePicker from '../../review/components/ReviewImagePicker';
 
 const FILTER_TABS = [
   { id: 'ALL', label: 'Tất cả' },
@@ -29,6 +31,7 @@ const UserOrdersList = () => {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewHover, setReviewHover] = useState(0);
   const [reviewComment, setReviewComment] = useState('');
+  const [reviewFiles, setReviewFiles] = useState([]);
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewError, setReviewError] = useState('');
 
@@ -58,29 +61,37 @@ const UserOrdersList = () => {
     setReviewRating(5);
     setReviewHover(0);
     setReviewComment('');
+    setReviewFiles([]);
     setReviewError('');
   };
 
   const handleSubmitOrderReview = async (e) => {
     e.preventDefault();
     if (!reviewTarget) return;
-    if (!reviewComment.trim()) {
+    const trimmed = reviewComment.trim();
+    if (!trimmed) {
       setReviewError('Vui lòng nhập nội dung nhận xét.');
+      return;
+    }
+    if (trimmed.length > 1000) {
+      setReviewError('Nội dung nhận xét không được vượt quá 1000 ký tự.');
       return;
     }
 
     try {
       setSubmittingReview(true);
       setReviewError('');
-      await axiosClient.post('/reviews', {
+      await reviewService.createReview({
         tour_id: reviewTarget.tourId,
         order_id: reviewTarget.orderId,
         rating: reviewRating,
-        comment: reviewComment.trim(),
+        comment: trimmed,
+        files: reviewFiles,
       });
 
       const key = `${reviewTarget.orderId}_${reviewTarget.tourId}`;
       setReviewedKeys((prev) => (prev.includes(key) ? prev : [...prev, key]));
+      setReviewFiles([]);
       setReviewTarget(null);
     } catch (err) {
       setReviewError(err?.message || 'Không thể gửi đánh giá. Vui lòng thử lại.');
@@ -404,13 +415,23 @@ const UserOrdersList = () => {
               <Form.Control
                 as="textarea"
                 rows={4}
-                maxLength={2000}
+                maxLength={1000}
                 placeholder="Chia sẻ trải nghiệm thực tế của bạn về hướng dẫn viên, lịch trình, dịch vụ..."
                 value={reviewComment}
                 onChange={(e) => setReviewComment(e.target.value)}
                 disabled={submittingReview}
               />
+              <div className="text-end text-muted mt-1" style={{ fontSize: '12px' }}>
+                {reviewComment.length}/1000 ký tự
+              </div>
             </Form.Group>
+
+            <ReviewImagePicker
+              files={reviewFiles}
+              onChange={setReviewFiles}
+              disabled={submittingReview}
+              onError={(msg) => setReviewError(msg || '')}
+            />
 
             {reviewError && (
               <Alert variant="danger" className="py-2 mt-2 mb-0" style={{ fontSize: '13px' }}>

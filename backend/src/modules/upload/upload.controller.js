@@ -1,17 +1,19 @@
 const { uploadToCloudinary } = require('../../middlewares/upload.middleware');
+const { resolveCloudinaryFolder } = require('../../config/cloudinaryFolders');
 const ApiResponse = require('../../utils/apiResponse');
 const asyncHandler = require('../../utils/asyncHandler');
 
 /**
  * Controller: Upload một ảnh lên Cloudinary và trả về URL
- * HTTP Method: POST /api/upload/image
+ * HTTP Method: POST /api/upload/image?folder=<tours|articles|categories|banners|destinations|settings|reviews|souvenirs|avatars>
  */
 const uploadImage = asyncHandler(async (req, res) => {
   if (!req.file) {
     return ApiResponse.error(res, 400, 'Vui lòng chọn file ảnh để upload');
   }
 
-  const result = await uploadToCloudinary(req.file.buffer, 'tour-booking');
+  const targetFolder = resolveCloudinaryFolder(req.query.folder || req.body?.folder);
+  const result = await uploadToCloudinary(req.file.buffer, targetFolder);
 
   ApiResponse.success(res, 200, 'Upload ảnh thành công', {
     url: result.secure_url,
@@ -21,15 +23,16 @@ const uploadImage = asyncHandler(async (req, res) => {
 
 /**
  * Controller: Upload nhiều ảnh lên Cloudinary và trả về danh sách URL
- * HTTP Method: POST /api/upload/images
+ * HTTP Method: POST /api/upload/images?folder=<tours|articles|categories|banners|destinations|settings|reviews|souvenirs|avatars>
  */
 const uploadMultipleImages = asyncHandler(async (req, res) => {
   if (!req.files || req.files.length === 0) {
     return ApiResponse.error(res, 400, 'Vui lòng chọn ít nhất 1 file ảnh để upload');
   }
 
+  const targetFolder = resolveCloudinaryFolder(req.query.folder || req.body?.folder);
   const uploadPromises = req.files.map((file) =>
-    uploadToCloudinary(file.buffer, 'tour-booking')
+    uploadToCloudinary(file.buffer, targetFolder)
   );
   const results = await Promise.all(uploadPromises);
 
@@ -42,4 +45,3 @@ const uploadMultipleImages = asyncHandler(async (req, res) => {
 });
 
 module.exports = { uploadImage, uploadMultipleImages };
-

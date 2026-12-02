@@ -1,13 +1,21 @@
 const Review = require('./review.model');
 const Order = require('../order/order.model');
 const mongoose = require('mongoose');
+const { uploadToCloudinary } = require('../../middlewares/upload.middleware');
+const { CLOUDINARY_FOLDERS } = require('../../config/cloudinaryFolders');
+const { deleteImages, extractPublicIdFromUrl } = require('../../utils/cloudinaryHelper');
+const { shortenDisplayName, buildRatingStats } = require('./review.helper');
+
+const MAX_REVIEW_IMAGES = 5;
 
 class ReviewService {
   /**
    * Lấy danh sách đánh giá của 1 Tour (Public) kèm thống kê rating
    */
   async getReviewsByTour(tourId, queryParams = {}) {
-    const { page = 1, limit = 10, rating } = queryParams;
+    const safePage = Math.max(1, Number(queryParams.page) || 1);
+    const safeLimit = Math.min(50, Math.max(1, Number(queryParams.limit) || 10));
+    const { rating } = queryParams;
 
     const filter = {
       tour_id: new mongoose.Types.ObjectId(tourId),
@@ -19,28 +27,43 @@ class ReviewService {
       filter.rating = Number(rating);
     }
 
-    const skip = (Number(page) - 1) * Number(limit);
+    const skip = (safePage - 1) * safeLimit;
 
-    const [reviews, total, stats] = await Promise.all([
+    const [rawReviews, total, stats] = await Promise.all([
       Review.find(filter)
-        .populate('user_id', 'full_name avatar email')
+        .populate('user_id', 'full_name avatar_url')
         .populate('reply.replied_by', 'full_name')
-        .sort({ created_at: -1 })
+        .sort({ created_at: -1, _id: -1 })
         .skip(skip)
-        .limit(Number(limit))
+        .limit(safeLimit)
         .lean(),
       Review.countDocuments(filter),
       this.getReviewStats(tourId),
     ]);
 
+    const reviews = rawReviews.map((rev) => ({
+      ...rev,
+      user_id: rev.user_id
+        ? {
+            _id: rev.user_id._id,
+            full_name: shortenDisplayName(rev.user_id.full_name),
+            avatar_url: rev.user_id.avatar_url || null,
+          }
+        : null,
+    }));
+
+    const totalPages = total > 0 ? Math.ceil(total / safeLimit) : 0;
+
     return {
       reviews,
       stats,
       pagination: {
-        page: Number(page),
-        limit: Number(limit),
+        page: safePage,
+        limit: safeLimit,
         total,
-        totalPages: Math.ceil(total / Number(limit)) || 1,
+        totalPages: totalPages || 1,
+        hasNextPage: safePage < totalPages,
+        hasPrevPage: safePage > 1 && totalPages > 0,
       },
     };
   }
@@ -67,25 +90,7 @@ class ReviewService {
       },
     ]);
 
-    const distribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-    let totalReviews = 0;
-    let totalScore = 0;
-
-    aggregateResult.forEach((item) => {
-      if (item._id >= 1 && item._id <= 5) {
-        distribution[item._id] = item.count;
-        totalReviews += item.count;
-        totalScore += item._id * item.count;
-      }
-    });
-
-    const averageRating = totalReviews > 0 ? Number((totalScore / totalReviews).toFixed(1)) : 0;
-
-    return {
-      averageRating,
-      totalReviews,
-      distribution,
-    };
+    return buildRatingStats(aggregateResult);
   }
 
   /**
@@ -116,10 +121,10 @@ class ReviewService {
       };
     }
 
+    // DEC-11: Tính cả bản ghi đã xóa mềm để không cho đánh giá lại cùng đơn/tour
     const existingReviews = await Review.find({
       user_id: userId,
       tour_id: tourObjectId,
-      deleted_at: null,
     })
       .select('order_id')
       .lean();
@@ -146,12 +151,11 @@ class ReviewService {
   }
 
   /**
-   * Lấy danh sách cặp (order_id, tour_id) mà user đã đánh giá
+   * Lấy danh sách cặp (order_id, tour_id) mà user đã đánh giá (gồm cả xóa mềm theo DEC-11)
    */
   async getMyReviewedKeys(userId) {
     const reviews = await Review.find({
       user_id: userId,
-      deleted_at: null,
       order_id: { $ne: null },
     })
       .select('order_id tour_id')
@@ -161,10 +165,82 @@ class ReviewService {
   }
 
   /**
-   * Tạo đánh giá mới cho Tour (User đăng nhập & đã hoàn thành tour)
+   * Upload danh sách file buffer lên thư mục tour-booking/reviews (có dọn dẹp nếu lỗi giữa chừng)
    */
-  async createReview(userId, data) {
-    const { tour_id, order_id, rating, comment, images = [] } = data;
+  async uploadFilesToReviewFolder(files = []) {
+    const settled = await Promise.allSettled(
+      files.map((file) => uploadToCloudinary(file.buffer, CLOUDINARY_FOLDERS.REVIEWS))
+    );
+
+    const succeeded = settled.filter((item) => item.status === 'fulfilled').map((item) => item.value);
+    const failed = settled.find((item) => item.status === 'rejected');
+
+    if (failed) {
+      if (succeeded.length > 0) {
+        await deleteImages(succeeded.map((r) => r.public_id));
+      }
+      const error = new Error('Không thể tải ảnh đánh giá lên hệ thống. Vui lòng thử lại.');
+      error.statusCode = 502;
+      throw error;
+    }
+
+    return succeeded.map((res) => ({
+      url: res.secure_url,
+      public_id: res.public_id,
+    }));
+  }
+
+  /**
+   * API riêng tải ảnh đánh giá cho khách đủ điều kiện (lưu vào tour-booking/reviews)
+   */
+  async uploadReviewImages(userId, data = {}, files = []) {
+    if (!Array.isArray(files) || files.length === 0) {
+      const error = new Error('Vui lòng chọn ít nhất 1 ảnh để tải lên');
+      error.statusCode = 400;
+      throw error;
+    }
+    if (files.length > MAX_REVIEW_IMAGES) {
+      const error = new Error(`Tối đa ${MAX_REVIEW_IMAGES} ảnh cho mỗi đánh giá`);
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const eligibility = await this.checkReviewEligibility(userId, data.tour_id, data.order_id || null);
+    if (!eligibility.canReview) {
+      const error = new Error(eligibility.message);
+      error.statusCode = eligibility.reason === 'ALREADY_REVIEWED' ? 400 : 403;
+      throw error;
+    }
+
+    return this.uploadFilesToReviewFolder(files);
+  }
+
+  /**
+   * Tạo đánh giá mới cho Tour (hỗ trợ tải ảnh trực tiếp vào tour-booking/reviews & tự rollback nếu lỗi)
+   */
+  async createReview(userId, data, files = []) {
+    const { tour_id, order_id, rating, comment } = data;
+    const rawImages = Array.isArray(data.images) ? data.images.filter(Boolean) : [];
+    const safeFiles = Array.isArray(files) ? files : [];
+    const trimmedComment = typeof comment === 'string' ? comment.trim() : '';
+
+    if (!trimmedComment) {
+      const error = new Error('Nội dung đánh giá không được để trống');
+      error.statusCode = 400;
+      throw error;
+    }
+
+    if (trimmedComment.length > 1000) {
+      const error = new Error('Nội dung đánh giá không quá 1000 ký tự');
+      error.statusCode = 400;
+      throw error;
+    }
+
+    if (rawImages.length + safeFiles.length > MAX_REVIEW_IMAGES) {
+      const error = new Error(`Tối đa ${MAX_REVIEW_IMAGES} ảnh cho mỗi đánh giá`);
+      error.statusCode = 400;
+      throw error;
+    }
 
     const eligibility = await this.checkReviewEligibility(userId, tour_id, order_id || null);
     if (!eligibility.canReview) {
@@ -173,136 +249,39 @@ class ReviewService {
       throw error;
     }
 
-    const review = await Review.create({
-      tour_id,
-      user_id: userId,
-      order_id: eligibility.eligibleOrderId,
-      rating,
-      comment: comment || '',
-      images,
-      status: 'approved',
-    });
-
-    return review;
-  }
-
-  /**
-   * Lấy danh sách đánh giá mới nhất đã duyệt (Public cho Trang chủ)
-   */
-  async getLatestPublicReviews(limit = 3) {
-    const safeLimit = Math.min(12, Math.max(1, Number(limit) || 3));
-    const reviews = await Review.find({
-      status: 'approved',
-      deleted_at: null,
-    })
-      .populate('user_id', 'full_name avatar_url')
-      .populate('tour_id', 'title destination_location')
-      .sort({ created_at: -1 })
-      .limit(safeLimit)
-      .lean();
-
-    return reviews;
-  }
-
-  /**
-   * [Admin] Lấy danh sách tất cả đánh giá kèm bộ lọc & thống kê trạng thái
-   */
-  async getAdminReviews(queryParams = {}) {
-    const { page = 1, limit = 15, tourId, rating, status, search } = queryParams;
-
-    const filter = { deleted_at: null };
-    if (tourId && mongoose.Types.ObjectId.isValid(tourId)) {
-      filter.tour_id = new mongoose.Types.ObjectId(tourId);
-    }
-    if (rating) {
-      filter.rating = Number(rating);
-    }
-    if (status && ['pending', 'approved', 'rejected'].includes(status)) {
-      filter.status = status;
-    }
-    if (search && search.trim()) {
-      filter.comment = { $regex: search.trim(), $options: 'i' };
-    }
-
-    const skip = (Number(page) - 1) * Number(limit);
-
-    const [reviews, total, statusCounts] = await Promise.all([
-      Review.find(filter)
-        .populate('user_id', 'full_name email phone')
-        .populate('tour_id', 'title code destination_location')
-        .populate('order_id', 'order_code')
-        .populate('reply.replied_by', 'full_name')
-        .sort({ created_at: -1 })
-        .skip(skip)
-        .limit(Number(limit))
-        .lean(),
-      Review.countDocuments(filter),
-      Review.aggregate([
-        { $match: { deleted_at: null } },
-        { $group: { _id: '$status', count: { $sum: 1 } } },
-      ]),
-    ]);
-
-    const summary = { total: 0, approved: 0, pending: 0, rejected: 0 };
-    statusCounts.forEach((item) => {
-      if (item._id in summary) {
-        summary[item._id] = item.count;
+    const uploadedItems = safeFiles.length > 0 ? await this.uploadFilesToReviewFolder(safeFiles) : [];
+    const finalUrls = [...rawImages, ...uploadedItems.map((item) => item.url)];
+    const finalPublicIds = finalUrls.map((url, idx) => {
+      if (idx >= rawImages.length) {
+        return uploadedItems[idx - rawImages.length]?.public_id || '';
       }
-      summary.total += item.count;
+      return extractPublicIdFromUrl(url) || '';
     });
 
-    return {
-      reviews,
-      summary,
-      pagination: {
-        page: Number(page),
-        limit: Number(limit),
-        total,
-        totalPages: Math.ceil(total / Number(limit)) || 1,
-      },
-    };
-  }
+    try {
+      const review = await Review.create({
+        tour_id,
+        user_id: userId,
+        order_id: eligibility.eligibleOrderId,
+        rating: Number(rating),
+        comment: trimmedComment,
+        images: finalUrls,
+        images_public_ids: finalPublicIds,
+        status: 'approved',
+      });
 
-  /**
-   * [Admin] Cập nhật trạng thái duyệt/ẩn của đánh giá
-   */
-  async updateReviewStatus(reviewId, status) {
-    const review = await Review.findOne({ _id: reviewId, deleted_at: null });
-    if (!review) {
-      const error = new Error('Không tìm thấy đánh giá');
-      error.statusCode = 404;
-      throw error;
+      return review;
+    } catch (err) {
+      if (uploadedItems.length > 0) {
+        await deleteImages(uploadedItems.map((item) => item.public_id));
+      }
+      if (err && err.code === 11000) {
+        const dupError = new Error('Bạn đã đánh giá chuyến đi này rồi. Cảm ơn bạn đã chia sẻ!');
+        dupError.statusCode = 400;
+        throw dupError;
+      }
+      throw err;
     }
-
-    review.status = status;
-    await review.save();
-    return review;
-  }
-
-  /**
-   * [Admin] Phản hồi đánh giá của khách hàng
-   */
-  async replyToReview(reviewId, adminUserId, content) {
-    const review = await Review.findOne({ _id: reviewId, deleted_at: null });
-    if (!review) {
-      const error = new Error('Không tìm thấy đánh giá');
-      error.statusCode = 404;
-      throw error;
-    }
-
-    review.reply = {
-      content: content.trim(),
-      replied_by: adminUserId,
-      replied_at: new Date(),
-    };
-    await review.save();
-
-    return Review.findById(review._id)
-      .populate('user_id', 'full_name email phone')
-      .populate('tour_id', 'title code destination_location')
-      .populate('order_id', 'order_code')
-      .populate('reply.replied_by', 'full_name')
-      .lean();
   }
 }
 

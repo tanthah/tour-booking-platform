@@ -3,6 +3,7 @@ const userService = require('./user.service');
 const ApiResponse = require('../../utils/apiResponse');
 const asyncHandler = require('../../utils/asyncHandler');
 const { uploadToCloudinary } = require('../../middlewares/upload.middleware');
+const { CLOUDINARY_FOLDERS } = require('../../config/cloudinaryFolders');
 const { safeDeleteFromCloudinary } = require('../../utils/cloudinaryHelper');
 
 /**
@@ -117,7 +118,7 @@ const updateProfile = asyncHandler(async (req, res) => {
   let uploadedResult = null;
 
   if (req.file) {
-    uploadedResult = await uploadToCloudinary(req.file.buffer, 'tour-booking/avatars');
+    uploadedResult = await uploadToCloudinary(req.file.buffer, CLOUDINARY_FOLDERS.AVATARS);
     updateData.avatar_url = uploadedResult.secure_url;
     updateData.avatar_public_id = uploadedResult.public_id;
   }
@@ -142,7 +143,7 @@ const updateAvatar = asyncHandler(async (req, res) => {
     return ApiResponse.error(res, 400, 'Vui lòng chọn file ảnh đại diện để cập nhật');
   }
 
-  const uploadedResult = await uploadToCloudinary(req.file.buffer, 'tour-booking/avatars');
+  const uploadedResult = await uploadToCloudinary(req.file.buffer, CLOUDINARY_FOLDERS.AVATARS);
 
   try {
     const user = await userService.updateProfile(req.user._id, {

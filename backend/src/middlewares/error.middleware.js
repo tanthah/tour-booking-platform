@@ -29,6 +29,18 @@ const errorMiddleware = (err, req, res, next) => {
     message = `${field === 'email' ? 'Email' : field === 'phone' ? 'Số điện thoại' : field} đã tồn tại trong hệ thống`;
   }
 
+  // Xử lý lỗi upload file từ Multer (vượt dung lượng, quá số lượng file, sai field)
+  if (err.name === 'MulterError') {
+    statusCode = 400;
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      message = 'Kích thước mỗi ảnh không được vượt quá 5MB';
+    } else if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') {
+      message = 'Số lượng ảnh tải lên vượt quá giới hạn cho phép';
+    } else {
+      message = 'File ảnh tải lên không hợp lệ';
+    }
+  }
+
   // Xử lý lỗi ép kiểu dữ liệu sai định dạng (ví dụ: ObjectId không hợp lệ)
   if (err.name === 'CastError') {
     statusCode = 400;

@@ -266,6 +266,7 @@ function TourForm() {
             <div className="form-group">
               <label className="form-label">Ảnh đại diện</label>
               <ImageUploader
+                folder="tours"
                 value={formData.main_image}
                 onChange={(url, publicId) =>
                   setFields({ main_image: url, main_image_public_id: publicId || '' })
@@ -277,6 +278,7 @@ function TourForm() {
             <div className="form-group">
               <label className="form-label">Thư viện ảnh (Gallery - chọn cùng lúc tối đa 5 ảnh)</label>
               <ImageUploader
+                folder="tours"
                 multiple={true}
                 maxBatch={5}
                 images={formData.gallery || []}

@@ -3,6 +3,7 @@ import { Modal, Button, Form, Badge, Spinner, Alert } from 'react-bootstrap';
 import { Star, MessageSquare, CheckCircle, EyeOff, RefreshCw, Send } from 'lucide-react';
 import axiosAdmin from '../config/axiosAdmin';
 import { AdminPageHeader } from '../components/common';
+import ReviewImageGallery from '../../user/modules/review/components/ReviewImageGallery';
 
 const STATUS_META = {
   approved: { label: 'Đang hiển thị', bg: 'success' },
@@ -154,11 +155,12 @@ function Reviews() {
       <div className="card p-3 mb-4 border-0 shadow-sm">
         <div className="row g-2 align-items-end">
           <div className="col-md-3">
-            <label className="form-label small fw-semibold mb-1">Tìm theo nội dung</label>
+            <label className="form-label small fw-semibold mb-1">Tìm kiếm</label>
             <input
               type="text"
               className="form-control form-control-sm"
-              placeholder="Nhập từ khóa nhận xét..."
+              maxLength={100}
+              placeholder="Nội dung, khách hàng, tên/mã tour..."
               value={searchText}
               onChange={(e) => {
                 setSearchText(e.target.value);
@@ -287,6 +289,7 @@ function Reviews() {
                           <span className="ms-1 small fw-semibold">({rev.rating}/5)</span>
                         </div>
                         <p className="mb-1 small text-dark">{rev.comment || <em className="text-muted">(Không có nhận xét)</em>}</p>
+                        <ReviewImageGallery images={rev.images} thumbSize={52} />
 
                         {rev.reply?.content && (
                           <div className="mt-2 p-2 rounded bg-light border-start border-3 border-warning small">

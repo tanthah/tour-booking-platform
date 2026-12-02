@@ -6,6 +6,7 @@ const TourDeparture = require('../../tour/tourDeparture.model');
 const Tour = require('../../tour/tour.model');
 const TourJourney = require('../../journey/tourJourney.model');
 const { uploadToCloudinary } = require('../../../middlewares/upload.middleware');
+const { CLOUDINARY_FOLDERS } = require('../../../config/cloudinaryFolders');
 const cloudinary = require('../../../config/cloudinary');
 const { resolvePublicId, safeDeleteFromCloudinary } = require('../../../utils/cloudinaryHelper');
 const {
@@ -279,7 +280,7 @@ class AlbumService {
 
     for (const file of files) {
       try {
-        const uploadResult = await uploadToCloudinary(file.buffer, 'tourgo/souvenirs/albums');
+        const uploadResult = await uploadToCloudinary(file.buffer, CLOUDINARY_FOLDERS.SOUVENIRS);
 
         // Tạo URL thumbnail 300x300
         const thumbnailUrl = cloudinary.url(uploadResult.public_id, {
