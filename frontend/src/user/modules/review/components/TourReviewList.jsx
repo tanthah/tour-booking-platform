@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button, Spinner } from 'react-bootstrap';
 import { Star } from 'lucide-react';
+import ReviewImageGallery from './ReviewImageGallery';
 
 const isSafeUrl = (url) => typeof url === 'string' && /^https?:\/\//i.test(url.trim());
 
@@ -99,6 +100,8 @@ const TourReviewList = ({ reviews = [], pagination, loadingMore, onLoadMore }) =
             <p style={{ fontSize: '13.5px', color: '#475569', margin: 0, whiteSpace: 'pre-line' }}>
               {rev.comment}
             </p>
+
+            <ReviewImageGallery images={rev.images} thumbSize={74} />
 
             {rev.reply?.content && (
               <div

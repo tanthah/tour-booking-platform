@@ -50,11 +50,46 @@ const reviewService = {
   },
 
   /**
-   * Gửi đánh giá mới
+   * Tải ảnh đánh giá riêng lên thư mục tour-booking/reviews
+   */
+  async uploadReviewImages({ tour_id, order_id, files = [] }) {
+    try {
+      const formData = new FormData();
+      formData.append('tour_id', tour_id);
+      if (order_id) formData.append('order_id', order_id);
+      files.forEach((file) => formData.append('images', file));
+
+      return await axiosClient.post('/reviews/upload-images', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 60000,
+      });
+    } catch (error) {
+      throw new Error(error?.message || 'Không thể tải ảnh đánh giá lên hệ thống.');
+    }
+  },
+
+  /**
+   * Gửi đánh giá mới (tự chuyển sang multipart/form-data khi có file ảnh đính kèm)
    */
   async createReview(payload) {
     try {
-      return await axiosClient.post('/reviews', payload);
+      const { files = [], ...jsonFields } = payload || {};
+
+      if (Array.isArray(files) && files.length > 0) {
+        const formData = new FormData();
+        formData.append('tour_id', jsonFields.tour_id);
+        if (jsonFields.order_id) formData.append('order_id', jsonFields.order_id);
+        formData.append('rating', String(jsonFields.rating));
+        formData.append('comment', jsonFields.comment);
+        files.forEach((file) => formData.append('images', file));
+
+        return await axiosClient.post('/reviews', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+          timeout: 60000,
+        });
+      }
+
+      return await axiosClient.post('/reviews', jsonFields);
     } catch (error) {
       throw new Error(error?.message || 'Không thể gửi đánh giá. Vui lòng thử lại.');
     }

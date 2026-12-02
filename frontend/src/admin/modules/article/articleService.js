@@ -78,6 +78,7 @@ const articleService = {
     formData.append('image', file);
     return axiosAdmin.post('/upload/image', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      params: { folder: 'articles' },
     });
   },
 

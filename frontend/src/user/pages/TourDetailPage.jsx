@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import TourBookingCard from '../modules/tours/components/TourBookingCard';
 import TourReviewList from '../modules/review/components/TourReviewList';
+import ReviewImagePicker from '../modules/review/components/ReviewImagePicker';
+import reviewService from '../modules/review/reviewService';
 import axiosClient from '../config/axiosClient';
 import bannerDetailImg from '../assets/banner_detail_tour.png';
 import '../assets/styles/tour.css';
@@ -59,6 +61,7 @@ const TourDetailPage = () => {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewHoverRating, setReviewHoverRating] = useState(0);
   const [reviewComment, setReviewComment] = useState('');
+  const [reviewFiles, setReviewFiles] = useState([]);
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewFeedback, setReviewFeedback] = useState(null);
   const [ratingFilter, setRatingFilter] = useState(null);
@@ -210,14 +213,16 @@ const TourDetailPage = () => {
 
     try {
       setSubmittingReview(true);
-      await axiosClient.post('/reviews', {
+      await reviewService.createReview({
         tour_id: tour._id,
         order_id: reviewEligibility?.eligibleOrderId || undefined,
         rating: reviewRating,
-        comment: reviewComment.trim(),
+        comment: trimmedComment,
+        files: reviewFiles,
       });
 
       setReviewComment('');
+      setReviewFiles([]);
       setReviewRating(5);
       setReviewFeedback({ type: 'success', text: 'Gửi đánh giá thành công! Cảm ơn bạn đã phản hồi.' });
 
@@ -910,6 +915,15 @@ const TourDetailPage = () => {
                           {reviewComment.length}/1000 ký tự
                         </div>
                       </div>
+
+                      <ReviewImagePicker
+                        files={reviewFiles}
+                        onChange={setReviewFiles}
+                        disabled={submittingReview}
+                        onError={(msg) => {
+                          if (msg) setReviewFeedback({ type: 'danger', text: msg });
+                        }}
+                      />
 
                       {reviewFeedback && (
                         <Alert variant={reviewFeedback.type} className="py-2 mb-3" style={{ fontSize: '13.5px' }}>

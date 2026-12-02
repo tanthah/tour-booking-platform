@@ -38,6 +38,10 @@ const reviewSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    images_public_ids: {
+      type: [String],
+      default: [],
+    },
     status: {
       type: String,
       enum: ['pending', 'approved', 'rejected'],

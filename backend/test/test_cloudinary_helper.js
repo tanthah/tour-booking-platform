@@ -33,6 +33,10 @@ const {
   replaceImage,
   cleanupRemovedImages,
 } = require('../src/utils/cloudinaryHelper');
+const {
+  CLOUDINARY_FOLDERS,
+  resolveCloudinaryFolder,
+} = require('../src/config/cloudinaryFolders');
 
 async function runTests() {
   // 1. extractPublicIdFromUrl tests
@@ -111,7 +115,41 @@ async function runTests() {
   assert.strictEqual(skipped.skipped, true);
   assert.strictEqual(deletedCalls.length, 0);
 
-  console.log('✅ All cloudinaryHelper tests passed!');
+  // 7. resolveCloudinaryFolder & subfolder public_id extraction tests
+  assert.strictEqual(resolveCloudinaryFolder(), 'tour-booking');
+  assert.strictEqual(resolveCloudinaryFolder(''), 'tour-booking');
+  assert.strictEqual(resolveCloudinaryFolder(null), 'tour-booking');
+  assert.strictEqual(resolveCloudinaryFolder('avatars'), 'tour-booking/avatars');
+  assert.strictEqual(resolveCloudinaryFolder('TOURS'), 'tour-booking/tours');
+  assert.strictEqual(resolveCloudinaryFolder('  articles '), 'tour-booking/articles');
+  assert.strictEqual(resolveCloudinaryFolder('souvenirs'), 'tour-booking/souvenirs');
+  assert.strictEqual(resolveCloudinaryFolder('reviews'), 'tour-booking/reviews');
+  assert.strictEqual(resolveCloudinaryFolder('categories'), 'tour-booking/categories');
+  assert.strictEqual(resolveCloudinaryFolder('banners'), 'tour-booking/banners');
+  assert.strictEqual(resolveCloudinaryFolder('destinations'), 'tour-booking/destinations');
+  assert.strictEqual(resolveCloudinaryFolder('settings'), 'tour-booking/settings');
+  assert.strictEqual(CLOUDINARY_FOLDERS.REVIEWS, 'tour-booking/reviews');
+  assert.strictEqual(CLOUDINARY_FOLDERS.SOUVENIRS, 'tour-booking/souvenirs');
+
+  assert.throws(
+    () => resolveCloudinaryFolder('../hack'),
+    (err) => err.statusCode === 400
+  );
+  assert.throws(
+    () => resolveCloudinaryFolder('unknown_module'),
+    (err) => err.statusCode === 400
+  );
+
+  assert.strictEqual(
+    extractPublicIdFromUrl('https://res.cloudinary.com/demo/image/upload/v1712345678/tour-booking/tours/halong_01.webp'),
+    'tour-booking/tours/halong_01'
+  );
+  assert.strictEqual(
+    extractPublicIdFromUrl('https://res.cloudinary.com/demo/image/upload/v1712345678/tour-booking/souvenirs/photo_99.jpg'),
+    'tour-booking/souvenirs/photo_99'
+  );
+
+  console.log('✅ All cloudinaryHelper & cloudinaryFolders tests passed!');
 }
 
 runTests().catch((err) => {

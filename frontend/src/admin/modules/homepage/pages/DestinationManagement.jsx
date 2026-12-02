@@ -397,6 +397,7 @@ function DestinationManagement() {
                     Ảnh đại diện thẻ <span className="text-danger">*</span>
                   </Form.Label>
                   <ImageUploader
+                    folder="destinations"
                     value={formData.image_url}
                     onChange={(url, publicId) =>
                       setFormData((prev) => ({

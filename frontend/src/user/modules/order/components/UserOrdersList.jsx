@@ -3,6 +3,8 @@ import { Spinner, Badge, Alert, Form, InputGroup, Modal, Button } from 'react-bo
 import { useNavigate } from 'react-router-dom';
 import { Star, CheckCircle2 } from 'lucide-react';
 import axiosClient from '../../../config/axiosClient';
+import reviewService from '../../review/reviewService';
+import ReviewImagePicker from '../../review/components/ReviewImagePicker';
 
 const FILTER_TABS = [
   { id: 'ALL', label: 'Tất cả' },
@@ -29,6 +31,7 @@ const UserOrdersList = () => {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewHover, setReviewHover] = useState(0);
   const [reviewComment, setReviewComment] = useState('');
+  const [reviewFiles, setReviewFiles] = useState([]);
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewError, setReviewError] = useState('');
 
@@ -58,6 +61,7 @@ const UserOrdersList = () => {
     setReviewRating(5);
     setReviewHover(0);
     setReviewComment('');
+    setReviewFiles([]);
     setReviewError('');
   };
 
@@ -77,15 +81,17 @@ const UserOrdersList = () => {
     try {
       setSubmittingReview(true);
       setReviewError('');
-      await axiosClient.post('/reviews', {
+      await reviewService.createReview({
         tour_id: reviewTarget.tourId,
         order_id: reviewTarget.orderId,
         rating: reviewRating,
-        comment: reviewComment.trim(),
+        comment: trimmed,
+        files: reviewFiles,
       });
 
       const key = `${reviewTarget.orderId}_${reviewTarget.tourId}`;
       setReviewedKeys((prev) => (prev.includes(key) ? prev : [...prev, key]));
+      setReviewFiles([]);
       setReviewTarget(null);
     } catch (err) {
       setReviewError(err?.message || 'Không thể gửi đánh giá. Vui lòng thử lại.');
@@ -419,6 +425,13 @@ const UserOrdersList = () => {
                 {reviewComment.length}/1000 ký tự
               </div>
             </Form.Group>
+
+            <ReviewImagePicker
+              files={reviewFiles}
+              onChange={setReviewFiles}
+              disabled={submittingReview}
+              onError={(msg) => setReviewError(msg || '')}
+            />
 
             {reviewError && (
               <Alert variant="danger" className="py-2 mt-2 mb-0" style={{ fontSize: '13px' }}>

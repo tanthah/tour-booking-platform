@@ -96,8 +96,28 @@ const createReviewValidation = [
 
   body('images')
     .optional()
-    .isArray()
-    .withMessage('Danh sách ảnh phải là mảng URL'),
+    .isArray({ max: 5 })
+    .withMessage('Danh sách ảnh tối đa 5 ảnh'),
+
+  body('images.*')
+    .optional()
+    .isString()
+    .trim()
+    .isURL({ protocols: ['http', 'https'], require_protocol: true })
+    .withMessage('URL ảnh đánh giá không hợp lệ'),
+];
+
+const uploadReviewImagesValidation = [
+  body('tour_id')
+    .notEmpty()
+    .withMessage('Tour ID là bắt buộc')
+    .isMongoId()
+    .withMessage('Tour ID không hợp lệ'),
+
+  body('order_id')
+    .optional()
+    .isMongoId()
+    .withMessage('Order ID không hợp lệ'),
 ];
 
 const updateReviewStatusValidation = [
@@ -124,6 +144,7 @@ module.exports = {
   getReviewsValidation,
   checkEligibilityValidation,
   createReviewValidation,
+  uploadReviewImagesValidation,
   updateReviewStatusValidation,
   replyReviewValidation,
 };

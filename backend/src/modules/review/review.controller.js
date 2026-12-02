@@ -58,12 +58,22 @@ const getMyReviewedKeys = asyncHandler(async (req, res) => {
 });
 
 /**
- * Controller: Tạo đánh giá mới
+ * Controller: Upload ảnh đính kèm đánh giá vào tour-booking/reviews
+ * POST /api/reviews/upload-images
+ */
+const uploadReviewImages = asyncHandler(async (req, res) => {
+  if (!handleValidation(req, res)) return;
+  const uploaded = await reviewService.uploadReviewImages(req.user._id, req.body, req.files || []);
+  ApiResponse.success(res, 200, 'Tải ảnh đánh giá thành công', uploaded);
+});
+
+/**
+ * Controller: Tạo đánh giá mới (kèm ảnh nếu gửi multipart/form-data)
  * POST /api/reviews
  */
 const createReview = asyncHandler(async (req, res) => {
   if (!handleValidation(req, res)) return;
-  const review = await reviewService.createReview(req.user._id, req.body);
+  const review = await reviewService.createReview(req.user._id, req.body, req.files || []);
   ApiResponse.success(res, 201, 'Gửi đánh giá thành công', review);
 });
 
@@ -105,6 +115,7 @@ module.exports = {
   getTourReviews,
   checkEligibility,
   getMyReviewedKeys,
+  uploadReviewImages,
   createReview,
   getAdminReviews,
   updateReviewStatus,

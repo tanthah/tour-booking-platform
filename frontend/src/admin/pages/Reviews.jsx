@@ -3,6 +3,7 @@ import { Modal, Button, Form, Badge, Spinner, Alert } from 'react-bootstrap';
 import { Star, MessageSquare, CheckCircle, EyeOff, RefreshCw, Send } from 'lucide-react';
 import axiosAdmin from '../config/axiosAdmin';
 import { AdminPageHeader } from '../components/common';
+import ReviewImageGallery from '../../user/modules/review/components/ReviewImageGallery';
 
 const STATUS_META = {
   approved: { label: 'Đang hiển thị', bg: 'success' },
@@ -288,6 +289,7 @@ function Reviews() {
                           <span className="ms-1 small fw-semibold">({rev.rating}/5)</span>
                         </div>
                         <p className="mb-1 small text-dark">{rev.comment || <em className="text-muted">(Không có nhận xét)</em>}</p>
+                        <ReviewImageGallery images={rev.images} thumbSize={52} />
 
                         {rev.reply?.content && (
                           <div className="mt-2 p-2 rounded bg-light border-start border-3 border-warning small">

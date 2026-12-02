@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge } from 'react-bootstrap';
 import { Star, MapPin, ArrowUpRight, MessageSquare } from 'lucide-react';
+import ReviewImageGallery from './ReviewImageGallery';
 
 const MAX_PREVIEW_LENGTH = 350;
 
@@ -166,26 +167,8 @@ const ReviewCard = ({ review }) => {
         </button>
       )}
 
-      {/* Ảnh đính kèm nếu có dữ liệu hợp lệ */}
-      {validImages.length > 0 && (
-        <div className="d-flex flex-wrap gap-2 mt-3">
-          {validImages.map((imgUrl, idx) => (
-            <img
-              key={`${review._id}-img-${idx}`}
-              src={imgUrl}
-              alt={`Ảnh đánh giá ${idx + 1}`}
-              loading="lazy"
-              style={{
-                width: '84px',
-                height: '84px',
-                objectFit: 'cover',
-                borderRadius: '8px',
-                border: '1px solid #e2e8f0',
-              }}
-            />
-          ))}
-        </div>
-      )}
+      {/* Ảnh đính kèm có phóng to xem ảnh */}
+      <ReviewImageGallery images={validImages} thumbSize={84} />
 
       {/* Phản hồi chính thức từ TourGo */}
       {review?.reply?.content && (

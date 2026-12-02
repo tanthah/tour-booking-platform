@@ -1,7 +1,12 @@
 const Review = require('./review.model');
 const Order = require('../order/order.model');
 const mongoose = require('mongoose');
+const { uploadToCloudinary } = require('../../middlewares/upload.middleware');
+const { CLOUDINARY_FOLDERS } = require('../../config/cloudinaryFolders');
+const { deleteImages, extractPublicIdFromUrl } = require('../../utils/cloudinaryHelper');
 const { shortenDisplayName, buildRatingStats } = require('./review.helper');
+
+const MAX_REVIEW_IMAGES = 5;
 
 class ReviewService {
   /**
@@ -160,10 +165,63 @@ class ReviewService {
   }
 
   /**
-   * Tạo đánh giá mới cho Tour (User đăng nhập & đã hoàn thành tour)
+   * Upload danh sách file buffer lên thư mục tour-booking/reviews (có dọn dẹp nếu lỗi giữa chừng)
    */
-  async createReview(userId, data) {
-    const { tour_id, order_id, rating, comment, images = [] } = data;
+  async uploadFilesToReviewFolder(files = []) {
+    const settled = await Promise.allSettled(
+      files.map((file) => uploadToCloudinary(file.buffer, CLOUDINARY_FOLDERS.REVIEWS))
+    );
+
+    const succeeded = settled.filter((item) => item.status === 'fulfilled').map((item) => item.value);
+    const failed = settled.find((item) => item.status === 'rejected');
+
+    if (failed) {
+      if (succeeded.length > 0) {
+        await deleteImages(succeeded.map((r) => r.public_id));
+      }
+      const error = new Error('Không thể tải ảnh đánh giá lên hệ thống. Vui lòng thử lại.');
+      error.statusCode = 502;
+      throw error;
+    }
+
+    return succeeded.map((res) => ({
+      url: res.secure_url,
+      public_id: res.public_id,
+    }));
+  }
+
+  /**
+   * API riêng tải ảnh đánh giá cho khách đủ điều kiện (lưu vào tour-booking/reviews)
+   */
+  async uploadReviewImages(userId, data = {}, files = []) {
+    if (!Array.isArray(files) || files.length === 0) {
+      const error = new Error('Vui lòng chọn ít nhất 1 ảnh để tải lên');
+      error.statusCode = 400;
+      throw error;
+    }
+    if (files.length > MAX_REVIEW_IMAGES) {
+      const error = new Error(`Tối đa ${MAX_REVIEW_IMAGES} ảnh cho mỗi đánh giá`);
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const eligibility = await this.checkReviewEligibility(userId, data.tour_id, data.order_id || null);
+    if (!eligibility.canReview) {
+      const error = new Error(eligibility.message);
+      error.statusCode = eligibility.reason === 'ALREADY_REVIEWED' ? 400 : 403;
+      throw error;
+    }
+
+    return this.uploadFilesToReviewFolder(files);
+  }
+
+  /**
+   * Tạo đánh giá mới cho Tour (hỗ trợ tải ảnh trực tiếp vào tour-booking/reviews & tự rollback nếu lỗi)
+   */
+  async createReview(userId, data, files = []) {
+    const { tour_id, order_id, rating, comment } = data;
+    const rawImages = Array.isArray(data.images) ? data.images.filter(Boolean) : [];
+    const safeFiles = Array.isArray(files) ? files : [];
     const trimmedComment = typeof comment === 'string' ? comment.trim() : '';
 
     if (!trimmedComment) {
@@ -178,6 +236,12 @@ class ReviewService {
       throw error;
     }
 
+    if (rawImages.length + safeFiles.length > MAX_REVIEW_IMAGES) {
+      const error = new Error(`Tối đa ${MAX_REVIEW_IMAGES} ảnh cho mỗi đánh giá`);
+      error.statusCode = 400;
+      throw error;
+    }
+
     const eligibility = await this.checkReviewEligibility(userId, tour_id, order_id || null);
     if (!eligibility.canReview) {
       const error = new Error(eligibility.message);
@@ -185,19 +249,32 @@ class ReviewService {
       throw error;
     }
 
+    const uploadedItems = safeFiles.length > 0 ? await this.uploadFilesToReviewFolder(safeFiles) : [];
+    const finalUrls = [...rawImages, ...uploadedItems.map((item) => item.url)];
+    const finalPublicIds = finalUrls.map((url, idx) => {
+      if (idx >= rawImages.length) {
+        return uploadedItems[idx - rawImages.length]?.public_id || '';
+      }
+      return extractPublicIdFromUrl(url) || '';
+    });
+
     try {
       const review = await Review.create({
         tour_id,
         user_id: userId,
         order_id: eligibility.eligibleOrderId,
-        rating,
+        rating: Number(rating),
         comment: trimmedComment,
-        images,
+        images: finalUrls,
+        images_public_ids: finalPublicIds,
         status: 'approved',
       });
 
       return review;
     } catch (err) {
+      if (uploadedItems.length > 0) {
+        await deleteImages(uploadedItems.map((item) => item.public_id));
+      }
       if (err && err.code === 11000) {
         const dupError = new Error('Bạn đã đánh giá chuyến đi này rồi. Cảm ơn bạn đã chia sẻ!');
         dupError.statusCode = 400;

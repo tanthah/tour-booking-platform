@@ -112,6 +112,7 @@ const ItineraryEditor = ({ items = [], onChange }) => {
                     Ảnh minh họa cho ngày này (chọn tối đa 5 ảnh / lần tải)
                   </label>
                   <ImageUploader
+                    folder="tours"
                     multiple={true}
                     maxBatch={5}
                     images={dayImages}

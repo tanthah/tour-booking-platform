@@ -170,6 +170,7 @@ function CategoryForm() {
           <div className="form-group">
             <label className="form-label">Ảnh đại diện</label>
             <ImageUploader
+              folder="categories"
               value={formData.image}
               onChange={(url, publicId) =>
                 setFormData((prev) => ({
