@@ -32,7 +32,7 @@ const reviewSchema = new mongoose.Schema(
       type: String,
       default: '',
       trim: true,
-      maxlength: [2000, 'Nội dung đánh giá không quá 2000 ký tự'],
+      maxlength: [1000, 'Nội dung đánh giá không quá 1000 ký tự'],
     },
     images: {
       type: [String],
@@ -73,6 +73,15 @@ const reviewSchema = new mongoose.Schema(
 );
 
 reviewSchema.index({ tour_id: 1, status: 1, created_at: -1 });
+reviewSchema.index({ status: 1, deleted_at: 1, created_at: -1, _id: -1 });
+reviewSchema.index({ tour_id: 1, status: 1, deleted_at: 1, rating: 1, created_at: -1, _id: -1 });
+reviewSchema.index(
+  { order_id: 1, tour_id: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { order_id: { $type: 'objectId' } },
+  }
+);
 
 const Review = mongoose.model('Review', reviewSchema);
 

@@ -12,6 +12,7 @@ import OrderDetailPage from './pages/OrderDetailPage';
 import UserProfilePage from './pages/UserProfilePage';
 import ArticleListPage from './pages/ArticleListPage';
 import ArticleDetailPage from './pages/ArticleDetailPage';
+import ReviewsPage from './modules/review/pages/ReviewsPage';
 import JourneyDetail from './modules/journey/pages/JourneyDetail';
 import SouvenirCardViewPage from './modules/souvenir/pages/SouvenirCardViewPage';
 import AuthModal from './modules/user/components/AuthModal';
@@ -118,6 +119,7 @@ function App() {
                     <Route path="/khuyen-mai" element={<PromotionPage />} />
                     <Route path="/tin-tuc" element={<ArticleListPage />} />
                     <Route path="/tin-tuc/:slug" element={<ArticleDetailPage />} />
+                    <Route path="/reviews" element={<ReviewsPage />} />
                     <Route path="/tour/:id" element={<TourDetailPage />} />
                     <Route path="/tours/:id" element={<TourDetailPage />} />
                     <Route path="/gio-hang" element={<CartPage />} />
