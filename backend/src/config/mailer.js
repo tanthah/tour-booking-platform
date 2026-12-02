@@ -1,50 +1,52 @@
-const nodemailer = require('nodemailer');
-const { MAIL_HOST, MAIL_PORT, MAIL_USER, MAIL_PASS, MAIL_FROM } = require('./env');
+const { Resend } = require('resend');
+const { MAIL_PASS, MAIL_FROM } = require('./env');
 
-// Khởi tạo Transporter cho Nodemailer để gửi mail qua Gmail SMTP với App Password
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  host: MAIL_HOST,
-  port: Number(MAIL_PORT),
-  secure: false,
-  auth: {
-    user: MAIL_USER,
-    pass: (MAIL_PASS || '').replace(/\s/g, ''), // Loại bỏ khoảng trắng trong App Password nếu có
-  },
-  tls: {
-    rejectUnauthorized: false, // Bỏ qua lỗi TLS certificate trong môi trường Development
-  },
-});
+// Khởi tạo Resend Client (gửi qua HTTPS cổng 443, tận dụng biến MAIL_PASS chứa API Key)
+let resendClient = null;
+
+const getResendClient = () => {
+  const apiKey = (MAIL_PASS || process.env.RESEND_API_KEY || '').trim();
+  if (!apiKey) {
+    throw new Error('Chưa cấu hình Resend API Key (MAIL_PASS).');
+  }
+  if (!resendClient) {
+    resendClient = new Resend(apiKey);
+  }
+  return resendClient;
+};
 
 /**
- * Hàm gửi email chung cho hệ thống
+ * Hàm gửi email chung cho hệ thống qua Resend API (HTTPS)
  * @param {string} to - Địa chỉ email người nhận
  * @param {string} subject - Tiêu đề (Subject) của email
  * @param {string} html - Nội dung HTML của email
  */
 const sendMail = async (to, subject, html) => {
   try {
-    const info = await transporter.sendMail({
+    if (!MAIL_FROM) {
+      throw new Error('Chưa cấu hình địa chỉ gửi email (MAIL_FROM).');
+    }
+
+    const resend = getResendClient();
+    const { data, error } = await resend.emails.send({
       from: MAIL_FROM,
       to,
       subject,
       html,
-      // Headers bổ sung để giảm khả năng bị lọc vào Spam
       replyTo: MAIL_FROM,
-      priority: 'high',
-      headers: {
-        'X-Mailer': 'Tour Booking Platform Mailer',
-        'X-Priority': '1',
-      },
     });
-    // Log cả địa chỉ người nhận để dễ debug
-    console.log(`[Mailer] Email sent to: ${to} | MessageId: ${info.messageId}`);
-    return info;
+
+    if (error) {
+      throw new Error(error.message || 'Gửi email qua Resend thất bại');
+    }
+
+    const messageId = data?.id || null;
+    console.log(`[Mailer] Email sent to: ${to} | MessageId: ${messageId}`);
+    return { messageId, id: messageId, data };
   } catch (error) {
     console.error(`[Mailer] Send email error to ${to}: ${error.message}`);
     throw error;
   }
 };
 
-
-module.exports = { transporter, sendMail };
+module.exports = { getResendClient, sendMail };
