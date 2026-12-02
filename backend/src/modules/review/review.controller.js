@@ -1,5 +1,7 @@
 const { validationResult } = require('express-validator');
 const reviewService = require('./review.service');
+const reviewPublicService = require('./reviewPublic.service');
+const reviewAdminService = require('./reviewAdmin.service');
 const ApiResponse = require('../../utils/apiResponse');
 const asyncHandler = require('../../utils/asyncHandler');
 
@@ -17,8 +19,9 @@ const handleValidation = (req, res) => {
 };
 
 const getLatestPublicReviews = asyncHandler(async (req, res) => {
-  const reviews = await reviewService.getLatestPublicReviews(req.query.limit);
-  ApiResponse.success(res, 200, 'Lấy danh sách đánh giá mới nhất thành công', reviews);
+  if (!handleValidation(req, res)) return;
+  const result = await reviewPublicService.getPublicReviews(req.query);
+  ApiResponse.success(res, 200, 'Lấy danh sách đánh giá thành công', result);
 });
 
 /**
@@ -36,6 +39,7 @@ const getTourReviews = asyncHandler(async (req, res) => {
  * GET /api/reviews/eligibility/:tourId
  */
 const checkEligibility = asyncHandler(async (req, res) => {
+  if (!handleValidation(req, res)) return;
   const result = await reviewService.checkReviewEligibility(
     req.user._id,
     req.params.tourId,
@@ -68,7 +72,7 @@ const createReview = asyncHandler(async (req, res) => {
  * GET /api/reviews/admin
  */
 const getAdminReviews = asyncHandler(async (req, res) => {
-  const result = await reviewService.getAdminReviews(req.query);
+  const result = await reviewAdminService.getAdminReviews(req.query);
   ApiResponse.success(res, 200, 'Lấy danh sách đánh giá quản trị thành công', result);
 });
 
@@ -78,7 +82,7 @@ const getAdminReviews = asyncHandler(async (req, res) => {
  */
 const updateReviewStatus = asyncHandler(async (req, res) => {
   if (!handleValidation(req, res)) return;
-  const review = await reviewService.updateReviewStatus(req.params.id, req.body.status);
+  const review = await reviewAdminService.updateReviewStatus(req.params.id, req.body.status);
   ApiResponse.success(res, 200, 'Cập nhật trạng thái đánh giá thành công', review);
 });
 
@@ -88,7 +92,11 @@ const updateReviewStatus = asyncHandler(async (req, res) => {
  */
 const replyToReview = asyncHandler(async (req, res) => {
   if (!handleValidation(req, res)) return;
-  const review = await reviewService.replyToReview(req.params.id, req.user._id, req.body.content);
+  const review = await reviewAdminService.replyToReview(
+    req.params.id,
+    req.user._id,
+    req.body.content
+  );
   ApiResponse.success(res, 200, 'Gửi phản hồi đánh giá thành công', review);
 });
 

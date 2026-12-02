@@ -64,8 +64,13 @@ const UserOrdersList = () => {
   const handleSubmitOrderReview = async (e) => {
     e.preventDefault();
     if (!reviewTarget) return;
-    if (!reviewComment.trim()) {
+    const trimmed = reviewComment.trim();
+    if (!trimmed) {
       setReviewError('Vui lòng nhập nội dung nhận xét.');
+      return;
+    }
+    if (trimmed.length > 1000) {
+      setReviewError('Nội dung nhận xét không được vượt quá 1000 ký tự.');
       return;
     }
 
@@ -404,12 +409,15 @@ const UserOrdersList = () => {
               <Form.Control
                 as="textarea"
                 rows={4}
-                maxLength={2000}
+                maxLength={1000}
                 placeholder="Chia sẻ trải nghiệm thực tế của bạn về hướng dẫn viên, lịch trình, dịch vụ..."
                 value={reviewComment}
                 onChange={(e) => setReviewComment(e.target.value)}
                 disabled={submittingReview}
               />
+              <div className="text-end text-muted mt-1" style={{ fontSize: '12px' }}>
+                {reviewComment.length}/1000 ký tự
+              </div>
             </Form.Group>
 
             {reviewError && (

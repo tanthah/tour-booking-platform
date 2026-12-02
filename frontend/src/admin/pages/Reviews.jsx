@@ -154,11 +154,12 @@ function Reviews() {
       <div className="card p-3 mb-4 border-0 shadow-sm">
         <div className="row g-2 align-items-end">
           <div className="col-md-3">
-            <label className="form-label small fw-semibold mb-1">Tìm theo nội dung</label>
+            <label className="form-label small fw-semibold mb-1">Tìm kiếm</label>
             <input
               type="text"
               className="form-control form-control-sm"
-              placeholder="Nhập từ khóa nhận xét..."
+              maxLength={100}
+              placeholder="Nội dung, khách hàng, tên/mã tour..."
               value={searchText}
               onChange={(e) => {
                 setSearchText(e.target.value);

@@ -11,6 +11,7 @@
     "test:order": "node test/test_order_module.js",
     "test:journey": "node test/test_journey_module.js",
     "test:souvenir": "node test/test_souvenir_module.js",
+    "test:review": "node test/test_review_module.js",
     "seed:notification-demo": "node src/scripts/seed_notification_demo.js"
   },
   "dependencies": {

@@ -146,7 +146,9 @@ const HomePage = () => {
         const articleList = Array.isArray(articlesRes?.data)
           ? articlesRes.data
           : (articlesRes?.data?.articles || []);
-        const reviewList = Array.isArray(reviewsRes?.data) ? reviewsRes.data : [];
+        const reviewList = Array.isArray(reviewsRes?.data?.items)
+          ? reviewsRes.data.items
+          : (Array.isArray(reviewsRes?.data) ? reviewsRes.data : []);
 
         setBanners(bannerList);
         setFeaturedDestinations(destinationList);
@@ -739,7 +741,8 @@ const HomePage = () => {
             iconTone="amber"
             title="Đánh giá từ khách hàng"
             subtitle="Cảm nhận thực tế từ những người đã trải nghiệm cùng TourGo"
-            viewAllTo="/tours"
+            viewAllTo="/reviews"
+            viewAllLabel="Xem tất cả đánh giá"
           />
 
           {loading ? (
@@ -749,13 +752,15 @@ const HomePage = () => {
           ) : latestReviews.length > 0 ? (
             <Row className="gy-4">
               {latestReviews.map((rev) => {
-                const reviewerName = rev.user_id?.full_name || 'Khách hàng TourGo';
-                const reviewerAvatar = rev.user_id?.avatar_url;
+                const reviewer = rev.user || rev.user_id || {};
+                const tourInfo = rev.tour || rev.tour_id || {};
+                const reviewerName = reviewer.full_name || 'Khách hàng TourGo';
+                const reviewerAvatar = reviewer.avatar_url;
                 const ratingCount = Math.min(5, Math.max(1, Number(rev.rating) || 5));
                 const reviewDate = rev.created_at
                   ? new Date(rev.created_at).toLocaleDateString('vi-VN')
                   : '';
-                const destinationName = rev.tour_id?.destination_location || rev.tour_id?.title || '';
+                const destinationName = tourInfo.destination_location || tourInfo.title || '';
 
                 return (
                   <Col key={rev._id} lg={4} md={4} xs={12}>
