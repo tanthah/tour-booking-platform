@@ -3,7 +3,7 @@ const { MAIL_HOST, MAIL_PORT, MAIL_USER, MAIL_PASS, MAIL_FROM } = require('./env
 
 // Khởi tạo Transporter cho Nodemailer để gửi mail qua Gmail SMTP với App Password
 const transporter = nodemailer.createTransport({
-  service: 'gmail',
+  //service: 'gmail',
   host: MAIL_HOST,
   port: Number(MAIL_PORT),
   secure: false,
