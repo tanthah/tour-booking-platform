@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const cartController = require('./cart.controller');
-const { authenticate, authorize } = require('../../middlewares/auth.middleware');
+const { authenticate, authorize } = require('../authorization/middlewares/authenticate');
 const {
   addItemValidation,
   updateItemValidation,

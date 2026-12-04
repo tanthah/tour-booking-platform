@@ -22,4 +22,6 @@ module.exports = {
   CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
   CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
   CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
+  // Cờ tương thích ngược trong quá trình migration sang mô hình phòng ban
+  LEGACY_STAFF_FALLBACK: process.env.LEGACY_STAFF_FALLBACK === 'true',
 };

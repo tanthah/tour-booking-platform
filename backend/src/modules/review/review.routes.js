@@ -1,7 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const reviewController = require('./review.controller');
-const { authenticate, authorize } = require('../../middlewares/auth.middleware');
+const { authenticate } = require('../authorization/middlewares/authenticate');
+const requirePermission = require('../authorization/middlewares/requirePermission');
+const { PERMISSIONS } = require('../authorization/constants/permissionCodes');
 const { upload } = require('../../middlewares/upload.middleware');
 const { createRateLimiter } = require('../../middlewares/rateLimit.middleware');
 const {
@@ -31,18 +33,18 @@ const optionalReviewUpload = (req, res, next) => {
 };
 
 // ========== ADMIN ROUTES ==========
-router.get('/admin', authenticate, authorize('ADMIN', 'STAFF'), reviewController.getAdminReviews);
+router.get('/admin', authenticate, requirePermission(PERMISSIONS.REVIEW_MANAGE), reviewController.getAdminReviews);
 router.patch(
   '/admin/:id/status',
   authenticate,
-  authorize('ADMIN', 'STAFF'),
+  requirePermission(PERMISSIONS.REVIEW_MANAGE),
   updateReviewStatusValidation,
   reviewController.updateReviewStatus
 );
 router.patch(
   '/admin/:id/reply',
   authenticate,
-  authorize('ADMIN', 'STAFF'),
+  requirePermission(PERMISSIONS.REVIEW_MANAGE),
   replyReviewValidation,
   reviewController.replyToReview
 );

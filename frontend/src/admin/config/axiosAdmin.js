@@ -3,7 +3,7 @@ import env from '../../config/env';
 
 /**
  * Axios Client cho Admin Panel
- * Tự động đính kèm JWT Token và xử lý response/error tập trung
+ * Tự động đính kèm JWT Token và xử lý lỗi 401 / 403 chuẩn hóa
  */
 const axiosAdmin = axios.create({
   baseURL: env.API_URL,
@@ -35,6 +35,12 @@ axiosAdmin.interceptors.response.use(
       localStorage.removeItem('user');
       window.location.href = '/';
     }
+    if (response && response.status === 403) {
+      const code = response.data?.code;
+      if (code === 'PASSWORD_CHANGE_REQUIRED' || code === 'PERMISSION_DENIED') {
+        window.dispatchEvent(new Event('tourgo:refresh-auth'));
+      }
+    }
     const errorData = response?.data || {
       success: false,
       message: 'Không thể kết nối đến server. Vui lòng thử lại.',
@@ -44,4 +50,3 @@ axiosAdmin.interceptors.response.use(
 );
 
 export default axiosAdmin;
-

@@ -1,49 +1,42 @@
 const express = require('express');
 const router = express.Router();
 const paymentController = require('./payment.controller');
-const { authenticate, authorize } = require('../../middlewares/auth.middleware');
+const { authenticate } = require('../authorization/middlewares/authenticate');
+const requirePermission = require('../authorization/middlewares/requirePermission');
+const { PERMISSIONS } = require('../authorization/constants/permissionCodes');
 const {
   createPaymentValidation,
   getPaymentStatusValidation,
   processRefundValidation,
 } = require('./payment.validation');
 
-const customerAuth = [authenticate, authorize('CUSTOMER', 'ADMIN', 'STAFF')];
-const adminAuth = [authenticate, authorize('ADMIN')];
-
 // 1. Tạo giao dịch thanh toán ZaloPay (Customer)
 router.post(
   '/zalopay/create',
-  ...customerAuth,
+  authenticate,
   createPaymentValidation,
   paymentController.createPayment
 );
 
 // 2. IPN Callback nhận từ ZaloPay Server (Công khai, không dùng JWT auth)
-router.post(
-  '/zalopay/callback',
-  paymentController.handleZaloPayCallback
-);
+router.post('/zalopay/callback', paymentController.handleZaloPayCallback);
 
-// 3. Kiểm tra trạng thái giao dịch & countdown QR (Customer / Admin)
+// 3. Kiểm tra trạng thái giao dịch & countdown QR (Customer / Staff có payment.view)
 router.get(
   '/:paymentId/status',
-  ...customerAuth,
+  authenticate,
   getPaymentStatusValidation,
   paymentController.getPaymentStatus
 );
 
-// 4. Lịch sử các lần thanh toán theo đơn hàng (Customer / Admin)
-router.get(
-  '/order/:orderId',
-  ...customerAuth,
-  paymentController.getPaymentsByOrder
-);
+// 4. Lịch sử các lần thanh toán theo đơn hàng (Customer / Staff có payment.view)
+router.get('/order/:orderId', authenticate, paymentController.getPaymentsByOrder);
 
-// 5. Admin thực hiện hoàn tiền ZaloPay khi đơn hủy
+// 5. Thực hiện hoàn tiền ZaloPay khi đơn hủy (HEAD_ONLY opt-in refund.process hoặc Admin)
 router.post(
   '/admin/refunds/:cancellationId',
-  ...adminAuth,
+  authenticate,
+  requirePermission(PERMISSIONS.REFUND_PROCESS),
   processRefundValidation,
   paymentController.processRefund
 );

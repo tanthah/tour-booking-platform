@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { authenticate } = require('../../middlewares/auth.middleware');
+const { authenticate } = require('../authorization/middlewares/authenticate');
 const ctrl = require('./notification.controller');
 
 // Tất cả endpoint đều yêu cầu đăng nhập

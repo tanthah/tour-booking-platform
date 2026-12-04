@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('./user.model');
-const Role = require('../role/role.model');
+const Role = require('../authorization/models/role.model');
 const OtpVerification = require('./otp.model');
 const { JWT_SECRET, JWT_EXPIRES_IN } = require('../../config/env');
 const { generateOTP } = require('../../utils/otpGenerator');
@@ -10,7 +10,7 @@ const {
   sendRegistrationWelcomeEmail,
 } = require('../email/email.service');
 const notificationEmailService = require('../email/notificationEmail.service');
-const permissionService = require('../../services/permissionService');
+const permissionService = require('../authorization/services/permission.service');
 const { extractPublicIdFromUrl, cleanupRemovedImages } = require('../../utils/cloudinaryHelper');
 
 class UserService {
@@ -115,7 +115,12 @@ class UserService {
 
   // Đăng nhập người dùng và khởi tạo JWT Access Token
   async login({ email, password }) {
-    const user = await User.findOne({ email, deleted_at: null }).populate('role_id');
+    const user = await User.findOne({ email, deleted_at: null })
+      .populate('role_id')
+      .populate({
+        path: 'department_id',
+        populate: { path: 'head_id', select: 'full_name email phone' },
+      });
     if (!user) {
       const error = new Error('Email hoặc mật khẩu không đúng');
       error.statusCode = 401;
@@ -149,18 +154,8 @@ class UserService {
     // Tạo JWT Access Token
     const token = this._generateToken(user._id);
 
-    // Tính toán quyền hiệu lực trả về cho client
-    const permissions = await permissionService.getEffectivePermissions(user);
-    const userObj = user.toJSON();
-    userObj.permissions = permissions;
-
-    if (user.role_id) {
-      userObj.role = {
-        _id: user.role_id._id,
-        code: user.role_id.code,
-        name: user.role_id.name,
-      };
-    }
+    // Chuẩn hóa payload user gồm role, department, position, permissions, can_access_admin, must_change_password, grantable_permissions
+    const userObj = await permissionService.buildAuthUserPayload(user);
 
     return {
       token,
@@ -246,16 +241,63 @@ class UserService {
   }
 
   /**
-   * Lấy thông tin chi tiết hồ sơ cá nhân người dùng (Profile)
+   * Lấy thông tin chi tiết hồ sơ cá nhân người dùng (Profile) kèm quyền hiệu lực (FR-AU-03)
    */
   async getProfile(userId) {
-    const user = await User.findOne({ _id: userId, deleted_at: null }).select('-password_hash');
+    const user = await User.findOne({ _id: userId, deleted_at: null })
+      .populate('role_id')
+      .populate({
+        path: 'department_id',
+        populate: { path: 'head_id', select: 'full_name email phone' },
+      })
+      .select('-password_hash');
     if (!user) {
       const error = new Error('Tài khoản không tồn tại');
       error.statusCode = 404;
       throw error;
     }
-    return user;
+    return await permissionService.buildAuthUserPayload(user);
+  }
+
+  /**
+   * Đổi mật khẩu tạm lần đầu cho tài khoản nhân viên mới được tạo (FR-AU-07)
+   */
+  async changeFirstPassword(userId, { current_password, new_password }) {
+    const user = await User.findOne({ _id: userId, deleted_at: null })
+      .populate('role_id')
+      .populate({
+        path: 'department_id',
+        populate: { path: 'head_id', select: 'full_name email phone' },
+      });
+
+    if (!user) {
+      const error = new Error('Tài khoản không tồn tại');
+      error.statusCode = 404;
+      throw error;
+    }
+
+    const isMatch = await user.comparePassword(current_password);
+    if (!isMatch) {
+      const error = new Error('Mật khẩu hiện tại không đúng');
+      error.statusCode = 400;
+      throw error;
+    }
+
+    if (current_password === new_password) {
+      const error = new Error('Mật khẩu mới không được trùng với mật khẩu tạm');
+      error.statusCode = 400;
+      throw error;
+    }
+
+    user.password_hash = new_password;
+    user.must_change_password = false;
+    await user.save();
+
+    const userObj = await permissionService.buildAuthUserPayload(user);
+    return {
+      message: 'Đổi mật khẩu lần đầu thành công',
+      user: userObj,
+    };
   }
 
   /**

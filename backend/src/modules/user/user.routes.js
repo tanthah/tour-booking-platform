@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const userController = require('./user.controller');
-const { authenticate } = require('../../middlewares/auth.middleware');
+const { authenticate } = require('../authorization/middlewares/authenticate');
 const { upload } = require('../../middlewares/upload.middleware');
 const {
   registerValidation,
@@ -10,6 +10,7 @@ const {
   resendOtpValidation,
   forgotPasswordValidation,
   resetPasswordValidation,
+  changeFirstPasswordValidation,
 } = require('./user.validation');
 
 // ============ PUBLIC ROUTES (Không yêu cầu xác thực JWT) ============
@@ -36,6 +37,9 @@ router.post('/reset-password', resetPasswordValidation, userController.resetPass
 
 // Endpoint Đăng xuất tài khoản
 router.post('/logout', authenticate, userController.logout);
+
+// Endpoint Đổi mật khẩu tạm lần đầu cho tài khoản nhân viên mới
+router.post('/change-first-password', authenticate, changeFirstPasswordValidation, userController.changeFirstPassword);
 
 // Endpoint Lấy thông tin hồ sơ người dùng hiện tại (Profile)
 router.get('/me', authenticate, userController.getProfile);

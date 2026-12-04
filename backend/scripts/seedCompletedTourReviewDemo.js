@@ -11,13 +11,13 @@ const bcrypt = require('bcryptjs');
 const dotenv = require('dotenv');
 dotenv.config();
 
-const { MONGO_URI } = require('./src/config/env');
-const User = require('./src/modules/user/user.model');
-const Role = require('./src/modules/role/role.model');
-const Category = require('./src/modules/category/category.model');
-const Tour = require('./src/modules/tour/tour.model');
-const TourDeparture = require('./src/modules/tour/tourDeparture.model');
-const Order = require('./src/modules/order/order.model');
+const { MONGO_URI } = require('../src/config/env');
+const User = require('../src/modules/user/user.model');
+const Role = require('../src/modules/authorization/models/role.model');
+const Category = require('../src/modules/category/category.model');
+const Tour = require('../src/modules/tour/tour.model');
+const TourDeparture = require('../src/modules/tour/tourDeparture.model');
+const Order = require('../src/modules/order/order.model');
 
 const DEMO_CUSTOMER = {
   email: 'khachhang.test@tourbooking.com',

@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { authenticate, authorize } = require('../../middlewares/auth.middleware');
+const { authenticate, authorize } = require('../authorization/middlewares/authenticate');
 const validate = require('../../middlewares/validate.middleware');
 const wishlistController = require('./wishlist.controller');
 const { tourIdValidation } = require('./wishlist.validation');

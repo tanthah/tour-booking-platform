@@ -1,9 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const categoryController = require('./category.controller');
-const { authenticate } = require('../../middlewares/auth.middleware');
-const requirePermission = require('../../middlewares/requirePermission');
-const { PERMISSIONS } = require('../../utils/permissionCodes');
+const { authenticate } = require('../authorization/middlewares/authenticate');
+const requirePermission = require('../authorization/middlewares/requirePermission');
+const { PERMISSIONS } = require('../authorization/constants/permissionCodes');
 const {
   createCategoryValidation,
   updateCategoryValidation,

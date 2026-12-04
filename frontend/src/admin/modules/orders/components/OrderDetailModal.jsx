@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { X, CheckCircle, AlertTriangle, MessageSquare, Clock } from 'lucide-react';
 import axiosAdmin from '../../..//config/axiosAdmin';
 import { StatusBadge } from '../../../components/common';
+import Can from '../../../auth/Can';
 
 const ORDER_STATUS_MAP = {
   PENDING_PAYMENT: { bg: '#fef3c7', color: '#92400e', label: 'Chờ thanh toán' },
@@ -193,29 +194,35 @@ function OrderDetailModal({ order, updating, onClose, onUpdateStatus }) {
 
           {/* Action buttons */}
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            {isPending && (
-              <>
-                <button className="btn btn-warning btn-sm" disabled={updating || localUpdating} onClick={handleConfirmDeposit}>Xác nhận cọc 30%</button>
+            <Can perform="booking.manage">
+              {isPending && (
+                <>
+                  <button className="btn btn-warning btn-sm" disabled={updating || localUpdating} onClick={handleConfirmDeposit}>Xác nhận cọc 30%</button>
+                  <button className="btn btn-primary btn-sm" disabled={updating || localUpdating} onClick={() => onUpdateStatus(order._id, { payment_status: 'PAID' })}><CheckCircle size={14} /> Xác nhận đủ 100%</button>
+                </>
+              )}
+              {order.order_status === 'DEPOSIT_CONFIRMED' && (
                 <button className="btn btn-primary btn-sm" disabled={updating || localUpdating} onClick={() => onUpdateStatus(order._id, { payment_status: 'PAID' })}><CheckCircle size={14} /> Xác nhận đủ 100%</button>
-              </>
-            )}
-            {order.order_status === 'DEPOSIT_CONFIRMED' && (
-              <button className="btn btn-primary btn-sm" disabled={updating || localUpdating} onClick={() => onUpdateStatus(order._id, { payment_status: 'PAID' })}><CheckCircle size={14} /> Xác nhận đủ 100%</button>
-            )}
-            {isAwaitingStaff && (
-              <div style={{ display: 'flex', gap: '6px', background: '#fef2f2', padding: '8px', borderRadius: '8px', width: '100%' }}>
-                <span style={{ fontSize: '13px', fontWeight: 700, color: '#b91c1c' }}>Xử lý quá hạn:</span>
-                <button className="btn btn-outline-primary btn-sm" onClick={() => handleResolve('EXTEND')}>Gia hạn</button>
-                <button className="btn btn-outline-success btn-sm" onClick={() => handleResolve('CONFIRM_PAID')}>Xác nhận đủ</button>
-                <button className="btn btn-outline-danger btn-sm" onClick={() => handleResolve('CANCEL')}>Hủy đơn</button>
-              </div>
-            )}
-            {['PENDING_PAYMENT', 'DEPOSIT_CONFIRMED', 'CONFIRMED'].includes(order.order_status) && (
-              <button className="btn btn-outline-danger btn-sm" disabled={updating || localUpdating} onClick={handleCompanyCancel}>Công ty hủy tour (Hoàn 100%)</button>
-            )}
-            {order.order_status === 'CONFIRMED' && (
-              <button className="btn btn-success btn-sm" disabled={updating || localUpdating} onClick={() => onUpdateStatus(order._id, { order_status: 'COMPLETED' })}>Hoàn thành</button>
-            )}
+              )}
+              {order.order_status === 'CONFIRMED' && (
+                <button className="btn btn-success btn-sm" disabled={updating || localUpdating} onClick={() => onUpdateStatus(order._id, { order_status: 'COMPLETED' })}>Hoàn thành</button>
+              )}
+            </Can>
+            <Can perform={['booking.manage', 'booking.cancel_review']}>
+              {isAwaitingStaff && (
+                <div style={{ display: 'flex', gap: '6px', background: '#fef2f2', padding: '8px', borderRadius: '8px', width: '100%' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#b91c1c' }}>Xử lý quá hạn:</span>
+                  <button className="btn btn-outline-primary btn-sm" onClick={() => handleResolve('EXTEND')}>Gia hạn</button>
+                  <button className="btn btn-outline-success btn-sm" onClick={() => handleResolve('CONFIRM_PAID')}>Xác nhận đủ</button>
+                  <button className="btn btn-outline-danger btn-sm" onClick={() => handleResolve('CANCEL')}>Hủy đơn</button>
+                </div>
+              )}
+            </Can>
+            <Can perform="refund.approve">
+              {['PENDING_PAYMENT', 'DEPOSIT_CONFIRMED', 'CONFIRMED'].includes(order.order_status) && (
+                <button className="btn btn-outline-danger btn-sm" disabled={updating || localUpdating} onClick={handleCompanyCancel}>Công ty hủy tour (Hoàn 100%)</button>
+              )}
+            </Can>
           </div>
         </>
       )}
@@ -229,21 +236,23 @@ function OrderDetailModal({ order, updating, onClose, onUpdateStatus }) {
                 <span style={{ fontWeight: 700 }}>{rf.status}</span>
               </div>
               <div style={{ color: '#64748b', fontSize: '12px' }}>Phương thức: {rf.refund_method} | Tạo: {new Date(rf.created_at).toLocaleString('vi-VN')}</div>
-              <div style={{ display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
-                {rf.status === 'PENDING' && (
-                  <>
-                    <button className="btn btn-outline-primary btn-sm" disabled={localUpdating} onClick={() => handleZaloPayRefund(rf._id)}>Hoàn tiền ZaloPay Gateway ⚡</button>
-                    <button className="btn btn-secondary btn-sm" disabled={localUpdating} onClick={() => handleRefundAction(rf._id, 'process')}>Duyệt thủ công</button>
-                  </>
-                )}
-                {rf.status === 'PROCESSING' && (
-                  <>
-                    <button className="btn btn-outline-primary btn-sm" disabled={localUpdating} onClick={() => handleZaloPayRefund(rf._id)}>Hoàn tiền ZaloPay Gateway ⚡</button>
-                    <button className="btn btn-success btn-sm" disabled={localUpdating} onClick={() => handleRefundAction(rf._id, 'complete')}>Hoàn tất</button>
-                    <button className="btn btn-danger btn-sm" disabled={localUpdating} onClick={() => handleRefundAction(rf._id, 'fail')}>Thất bại</button>
-                  </>
-                )}
-              </div>
+              <Can perform="refund.process">
+                <div style={{ display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
+                  {rf.status === 'PENDING' && (
+                    <>
+                      <button className="btn btn-outline-primary btn-sm" disabled={localUpdating} onClick={() => handleZaloPayRefund(rf._id)}>Hoàn tiền ZaloPay Gateway ⚡</button>
+                      <button className="btn btn-secondary btn-sm" disabled={localUpdating} onClick={() => handleRefundAction(rf._id, 'process')}>Duyệt thủ công</button>
+                    </>
+                  )}
+                  {rf.status === 'PROCESSING' && (
+                    <>
+                      <button className="btn btn-outline-primary btn-sm" disabled={localUpdating} onClick={() => handleZaloPayRefund(rf._id)}>Hoàn tiền ZaloPay Gateway ⚡</button>
+                      <button className="btn btn-success btn-sm" disabled={localUpdating} onClick={() => handleRefundAction(rf._id, 'complete')}>Hoàn tất</button>
+                      <button className="btn btn-danger btn-sm" disabled={localUpdating} onClick={() => handleRefundAction(rf._id, 'fail')}>Thất bại</button>
+                    </>
+                  )}
+                </div>
+              </Can>
             </div>
           ))}
         </div>
@@ -251,10 +260,12 @@ function OrderDetailModal({ order, updating, onClose, onUpdateStatus }) {
 
       {activeTab === 'LOGS' && (
         <div style={{ fontSize: '13px' }}>
-          <form onSubmit={handleAddNote} style={{ display: 'flex', gap: '8px', marginBottom: '14px' }}>
-            <input type="text" className="form-control form-control-sm" placeholder="Thêm ghi chú nội bộ..." value={noteContent} onChange={(e) => setNoteContent(e.target.value)} />
-            <button type="submit" className="btn btn-primary btn-sm" disabled={localUpdating || !noteContent.trim()}><MessageSquare size={14} /> Lưu</button>
-          </form>
+          <Can perform="booking.manage">
+            <form onSubmit={handleAddNote} style={{ display: 'flex', gap: '8px', marginBottom: '14px' }}>
+              <input type="text" className="form-control form-control-sm" placeholder="Thêm ghi chú nội bộ..." value={noteContent} onChange={(e) => setNoteContent(e.target.value)} />
+              <button type="submit" className="btn btn-primary btn-sm" disabled={localUpdating || !noteContent.trim()}><MessageSquare size={14} /> Lưu</button>
+            </form>
+          </Can>
           {logs.map((l) => (
             <div key={l._id} style={{ borderBottom: '1px solid #f1f5f9', paddingBottom: '8px', marginBottom: '8px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b', fontSize: '12px' }}>

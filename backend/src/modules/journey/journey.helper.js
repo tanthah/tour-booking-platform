@@ -1,8 +1,8 @@
 const Order = require('../order/order.model');
 const TourJourney = require('./tourJourney.model');
 const JourneyStop = require('./journeyStop.model');
-const permissionService = require('../../services/permissionService');
-const { PERMISSIONS } = require('../../utils/permissionCodes');
+const permissionService = require('../authorization/services/permission.service');
+const { PERMISSIONS } = require('../authorization/constants/permissionCodes');
 
 const VALID_CUSTOMER_ORDER_STATUSES = ['DEPOSIT_CONFIRMED', 'CONFIRMED', 'COMPLETED'];
 
@@ -18,12 +18,48 @@ async function isJourneyAdmin(user) {
 }
 
 /**
- * Kiểm tra user có phải hướng dẫn viên được phân công của hành trình không
+ * Kiểm tra user có phải hướng dẫn viên được phân công của hành trình không (hỗ trợ cả guide_id cũ và assigned_guides[] GĐ10)
  */
 function isAssignedGuide(user, journey) {
-  if (!user || !journey || !journey.guide_id) return false;
-  const guideId = journey.guide_id._id ? journey.guide_id._id.toString() : journey.guide_id.toString();
-  return guideId === user._id.toString();
+  if (!user || !journey) return false;
+  const userIdStr = user._id.toString();
+
+  if (Array.isArray(journey.assigned_guides) && journey.assigned_guides.length > 0) {
+    const found = journey.assigned_guides.some((g) => {
+      const gId = g.guide_id?._id ? g.guide_id._id.toString() : g.guide_id?.toString();
+      return gId === userIdStr;
+    });
+    if (found) return true;
+  }
+
+  if (journey.guide_id) {
+    const guideId = journey.guide_id._id ? journey.guide_id._id.toString() : journey.guide_id.toString();
+    if (guideId === userIdStr) return true;
+  }
+
+  return false;
+}
+
+/**
+ * Kiểm tra user có phải Trưởng đoàn tạm thời (LEAD) của đúng hành trình này không (GĐ10, BR-16)
+ */
+function isTourLead(user, journey) {
+  if (!user || !journey) return false;
+  const userIdStr = user._id.toString();
+
+  if (Array.isArray(journey.assigned_guides) && journey.assigned_guides.length > 0) {
+    return journey.assigned_guides.some((g) => {
+      const gId = g.guide_id?._id ? g.guide_id._id.toString() : g.guide_id?.toString();
+      return gId === userIdStr && g.tour_role === 'LEAD';
+    });
+  }
+
+  if (journey.guide_id) {
+    const guideId = journey.guide_id._id ? journey.guide_id._id.toString() : journey.guide_id.toString();
+    return guideId === userIdStr;
+  }
+
+  return false;
 }
 
 /**
@@ -159,6 +195,7 @@ module.exports = {
   VALID_CUSTOMER_ORDER_STATUSES,
   isJourneyAdmin,
   isAssignedGuide,
+  isTourLead,
   hasValidOrderForDeparture,
   canUserViewJourney,
   getJourneyRecipientIds,

@@ -1,9 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const featuredDestinationController = require('./featuredDestination.controller');
-const { authenticate } = require('../../middlewares/auth.middleware');
-const requirePermission = require('../../middlewares/requirePermission');
-const { PERMISSIONS } = require('../../utils/permissionCodes');
+const { authenticate } = require('../authorization/middlewares/authenticate');
+const requirePermission = require('../authorization/middlewares/requirePermission');
+const { PERMISSIONS } = require('../authorization/constants/permissionCodes');
 
 // Public route: Trang chủ lấy danh sách điểm đến nổi bật đang bật
 router.get('/public', featuredDestinationController.getPublicDestinations);

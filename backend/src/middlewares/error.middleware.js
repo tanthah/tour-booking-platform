@@ -11,6 +11,11 @@ const errorMiddleware = (err, req, res, next) => {
   let statusCode = err.statusCode || 500;
   let message = err.message || 'Lỗi hệ thống';
   let errors = [];
+  let extra = null;
+
+  if (err.errorCode) {
+    extra = { code: err.errorCode, ...(err.details || {}) };
+  }
 
   // Xử lý lỗi validation dữ liệu từ Mongoose Schema (Mongoose ValidationError)
   if (err.name === 'ValidationError') {
@@ -27,6 +32,9 @@ const errorMiddleware = (err, req, res, next) => {
     statusCode = 409;
     const field = Object.keys(err.keyValue)[0];
     message = `${field === 'email' ? 'Email' : field === 'phone' ? 'Số điện thoại' : field} đã tồn tại trong hệ thống`;
+    if (field === 'email') {
+      extra = { code: 'EMAIL_ALREADY_EXISTS' };
+    }
   }
 
   // Xử lý lỗi upload file từ Multer (vượt dung lượng, quá số lượng file, sai field)
@@ -52,7 +60,7 @@ const errorMiddleware = (err, req, res, next) => {
     message = 'Lỗi hệ thống. Vui lòng thử lại sau.';
   }
 
-  return ApiResponse.error(res, statusCode, message, errors);
+  return ApiResponse.error(res, statusCode, message, errors, extra);
 };
 
 module.exports = errorMiddleware;

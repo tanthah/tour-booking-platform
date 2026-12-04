@@ -25,6 +25,34 @@ const tourJourneySchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    assigned_guides: [
+      {
+        guide_id: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'User',
+          required: true,
+        },
+        tour_role: {
+          type: String,
+          enum: ['LEAD', 'GUIDE'],
+          default: 'GUIDE',
+        },
+        assigned_by: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'User',
+          default: null,
+        },
+        assigned_at: {
+          type: Date,
+          default: Date.now,
+        },
+        note: {
+          type: String,
+          default: '',
+          trim: true,
+        },
+      },
+    ],
     status: {
       type: String,
       enum: ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'],
@@ -72,6 +100,7 @@ const tourJourneySchema = new mongoose.Schema(
 );
 
 tourJourneySchema.index({ guide_id: 1, status: 1 });
+tourJourneySchema.index({ 'assigned_guides.guide_id': 1 });
 tourJourneySchema.index({ created_at: -1 });
 
 const TourJourney = mongoose.models.TourJourney || mongoose.model('TourJourney', tourJourneySchema);

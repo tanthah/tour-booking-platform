@@ -168,6 +168,22 @@ const logout = asyncHandler(async (req, res) => {
   ApiResponse.success(res, 200, 'Đăng xuất thành công', null);
 });
 
+/**
+ * Controller: Đổi mật khẩu tạm lần đầu cho tài khoản nhân viên mới (FR-AU-07)
+ * HTTP Method: POST /api/auth/change-first-password
+ */
+const changeFirstPassword = asyncHandler(async (req, res) => {
+  if (!handleValidation(req, res)) return;
+
+  const { current_password, new_password } = req.body;
+  const result = await userService.changeFirstPassword(req.user._id, {
+    current_password,
+    new_password,
+  });
+
+  ApiResponse.success(res, 200, result.message, { user: result.user });
+});
+
 module.exports = {
   register,
   verifyOtp,
@@ -179,4 +195,5 @@ module.exports = {
   updateProfile,
   updateAvatar,
   logout,
+  changeFirstPassword,
 };

@@ -25,12 +25,16 @@ class ApiResponse {
    * @param {string} message - Thông điệp báo lỗi
    * @param {array} errors - Danh sách chi tiết lỗi Validation (nếu có)
    */
-  static error(res, statusCode = 500, message = 'Lỗi hệ thống', errors = []) {
-    return res.status(statusCode).json({
+  static error(res, statusCode = 500, message = 'Lỗi hệ thống', errors = [], extra = null) {
+    const payload = {
       success: false,
       message,
       errors,
-    });
+    };
+    if (extra && typeof extra === 'object') {
+      Object.assign(payload, extra);
+    }
+    return res.status(statusCode).json(payload);
   }
 }
 

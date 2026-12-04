@@ -74,12 +74,14 @@ function App() {
     setUser(loggedInUser);
     window.dispatchEvent(new Event('cartUpdated'));
 
-    // Chuyển hướng sang trang quản lý nếu là ADMIN hoặc STAFF
+    // Chuyển hướng sang trang quản lý dựa trên can_access_admin (FR-AU-04)
     const roleCode = loggedInUser.role?.code?.toLowerCase() || '';
-    const isAdmin = (Array.isArray(loggedInUser.roles) && loggedInUser.roles.includes('ADMIN')) || roleCode === 'admin';
-    const isStaff = (Array.isArray(loggedInUser.roles) && loggedInUser.roles.includes('STAFF')) || roleCode.includes('staff');
+    const canAccessAdmin =
+      loggedInUser.can_access_admin === true ||
+      roleCode === 'admin' ||
+      (roleCode === 'staff' && Boolean(loggedInUser.department || loggedInUser.department_id));
 
-    if (isAdmin || isStaff) {
+    if (canAccessAdmin) {
       window.location.href = '/admin';
     }
   }, []);

@@ -1,30 +1,35 @@
 const express = require('express');
 const router = express.Router();
 
+const adminDepartmentRoutes = require('../authorization/routes/adminDepartment.routes');
+const adminStaffRoutes = require('../authorization/routes/adminStaff.routes');
+const adminCustomerRoutes = require('../authorization/routes/adminCustomer.routes');
+const adminPermissionRoutes = require('../authorization/routes/adminPermission.routes');
 const adminUserRoutes = require('./adminUser.routes');
 const adminRoleRoutes = require('./adminRole.routes');
 const adminAuditRoutes = require('./adminAudit.routes');
-const adminRoleController = require('./adminRole.controller');
 const articleAdminRoutes = require('../article/articleAdmin.routes');
 const articleCategoryAdminRoutes = require('../article/articleCategoryAdmin.routes');
 const journeyAdminRoutes = require('../journey/journeyAdmin.routes');
-const { authenticate } = require('../../middlewares/auth.middleware');
-const requirePermission = require('../../middlewares/requirePermission');
-const { PERMISSIONS } = require('../../utils/permissionCodes');
+const guideRoutes = require('../journey/guide.routes');
 
-// Quản lý người dùng: /api/admin/users
+// Quản lý phòng ban: /api/admin/departments
+router.use('/departments', adminDepartmentRoutes);
+
+// Quản lý tài khoản nhân viên (tách riêng): /api/admin/staff
+router.use('/staff', adminStaffRoutes);
+
+// Quản lý tài khoản khách hàng (tách riêng): /api/admin/customers
+router.use('/customers', adminCustomerRoutes);
+
+// Danh mục quyền catalog kèm metadata (level, optIn, requires): /api/admin/permissions
+router.use('/permissions', adminPermissionRoutes);
+
+// Alias tạm cho người dùng cũ (giữ tương thích đến GĐ9): /api/admin/users
 router.use('/users', adminUserRoutes);
 
-// Quản lý vai trò: /api/admin/roles
+// Vai trò hệ thống (giữ tương thích đến GĐ9): /api/admin/roles
 router.use('/roles', adminRoleRoutes);
-
-// Danh mục quyền catalog: /api/admin/permissions
-router.get(
-  '/permissions',
-  authenticate,
-  requirePermission(PERMISSIONS.ROLE_MANAGE),
-  adminRoleController.getPermissionCatalog
-);
 
 // Nhật ký kiểm toán: /api/admin/audit-logs
 router.use('/audit-logs', adminAuditRoutes);
@@ -37,5 +42,8 @@ router.use('/article-categories', articleCategoryAdminRoutes);
 
 // Quản lý Hành trình Tour (Admin): /api/admin/journeys
 router.use('/journeys', journeyAdminRoutes);
+
+// Quản lý Hướng dẫn viên & Phân công nhiều HDV / Trưởng đoàn tạm thời (GĐ10): /api/admin/guides, /api/admin/departures/:id/guides
+router.use('/', guideRoutes);
 
 module.exports = router;

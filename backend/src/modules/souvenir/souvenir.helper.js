@@ -1,8 +1,8 @@
 const Order = require('../order/order.model');
 const TourDeparture = require('../tour/tourDeparture.model');
 const TourJourney = require('../journey/tourJourney.model');
-const permissionService = require('../../services/permissionService');
-const { PERMISSIONS } = require('../../utils/permissionCodes');
+const permissionService = require('../authorization/services/permission.service');
+const { PERMISSIONS } = require('../authorization/constants/permissionCodes');
 const cloudinary = require('../../config/cloudinary');
 
 const VALID_ORDER_STATUSES = ['DEPOSIT_CONFIRMED', 'CONFIRMED', 'COMPLETED'];

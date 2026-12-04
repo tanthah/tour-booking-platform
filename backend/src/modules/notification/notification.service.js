@@ -206,6 +206,38 @@ const emitToCustomer = (userId, eventName, payload) => {
   });
 };
 
+/**
+ * Gửi thông báo nội bộ cho Admin / Trưởng phòng / Nhân viên (FR-ST-09, FR-LG-03)
+ */
+const sendAdminNotification = async ({
+  recipientId,
+  eventType,
+  title,
+  body,
+  link = '/admin',
+  metadata = {},
+}) => {
+  if (!recipientId) return null;
+  try {
+    const doc = await Notification.create({
+      recipientId,
+      recipientType: 'admin',
+      eventType,
+      title,
+      body,
+      link,
+      metadata,
+    });
+    if (_io) {
+      _io.to(`customer:${recipientId.toString()}`).emit('notification:new', doc);
+    }
+    return doc;
+  } catch (err) {
+    console.error('[NotificationService] Lỗi gửi admin notification:', err.message);
+    return null;
+  }
+};
+
 // ============================================================
 //  CÁC HÀM TIỆN ÍCH CHO CONTROLLER (CRUD)
 // ============================================================
@@ -299,6 +331,7 @@ const deleteNotification = async (notificationId, userId) => {
 module.exports = {
   setIO,
   sendCustomerNotification,
+  sendAdminNotification,
   emitToCustomer,
   getNotificationsForUser,
   getUnreadCount,

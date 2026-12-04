@@ -1,4 +1,51 @@
 import { NavLink } from 'react-router-dom';
+import {
+  Compass,
+  Map,
+  Grid,
+  ShoppingBag,
+  Ticket,
+  Settings,
+  Users,
+  UserCheck,
+  UserCog,
+  Building2,
+  ClipboardList,
+  FileText,
+  Inbox,
+  Navigation,
+  Camera,
+  Sparkles,
+  Image,
+  MapPin,
+  MessageSquare,
+  Flag,
+} from 'lucide-react';
+import { usePermission } from '../auth/usePermission';
+import { SIDEBAR_MENU_ITEMS } from '../config/routePermissions';
+
+const ICON_MAP = {
+  Compass,
+  Map,
+  Grid,
+  ShoppingBag,
+  Ticket,
+  Settings,
+  Users,
+  UserCheck,
+  UserCog,
+  Building2,
+  ClipboardList,
+  FileText,
+  Inbox,
+  Navigation,
+  Camera,
+  Sparkles,
+  Image,
+  MapPin,
+  MessageSquare,
+  Flag,
+};
 import { Compass, Map, Grid, ShoppingBag, Ticket, Settings as SettingsIcon, Users as UsersIcon, ShieldCheck, FileText, Inbox, Navigation, Camera, Sparkles, Image, MapPin, MessageSquare, HelpCircle } from 'lucide-react';
 
 function getStoredUser() {
@@ -10,20 +57,9 @@ function getStoredUser() {
 }
 
 function Sidebar() {
-  const user = getStoredUser();
-  const permissions = Array.isArray(user.permissions) ? user.permissions : [];
-  const isAdmin = user.role?.code === 'admin' || (Array.isArray(user.roles) && user.roles.includes('ADMIN'));
-  const isStaff =
-    user.role?.code?.includes('staff') ||
-    (Array.isArray(user.roles) && user.roles.includes('STAFF'));
+  const { hasPerm } = usePermission();
 
-  const hasPerm = (requiredPerms) => {
-    if (isAdmin) return true;
-    if (Array.isArray(requiredPerms)) {
-      return requiredPerms.some((p) => permissions.includes(p));
-    }
-    return permissions.includes(requiredPerms);
-  };
+  const visibleItems = SIDEBAR_MENU_ITEMS.filter((item) => hasPerm(item.required));
 
   return (
     <aside className="sidebar">
@@ -32,6 +68,9 @@ function Sidebar() {
         <span>TourBooking</span>
       </div>
       <nav className="sidebar-menu">
+        {visibleItems.map((item) => {
+          const IconComponent = ICON_MAP[item.icon] || FileText;
+          return (
         {hasPerm(['tour.view', 'tour.create', 'tour.update']) && (
           <NavLink 
             to="/admin/tours" 
@@ -202,21 +241,15 @@ function Sidebar() {
               <span>Banner Trang Chủ</span>
             </NavLink>
             <NavLink
-              to="/admin/homepage/destinations"
+              key={item.key}
+              to={item.to}
               className={({ isActive }) => `menu-item ${isActive ? 'active' : ''}`}
             >
-              <MapPin size={20} />
-              <span>Điểm đến Trang Chủ</span>
+              <IconComponent size={20} />
+              <span>{item.label}</span>
             </NavLink>
-            <NavLink 
-              to="/admin/settings" 
-              className={({ isActive }) => `menu-item ${isActive ? 'active' : ''}`}
-            >
-              <SettingsIcon size={20} />
-              <span>Quản lý chung</span>
-            </NavLink>
-          </>
-        )}
+          );
+        })}
       </nav>
     </aside>
   );

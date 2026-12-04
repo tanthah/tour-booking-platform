@@ -1,14 +1,16 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Edit2, Trash2, Calendar, Eye, RefreshCw } from 'lucide-react';
-import axiosAdmin from '../../..//config/axiosAdmin';
+import axiosAdmin from '../../../config/axiosAdmin';
+import Can from '../../../auth/Can';
+import { usePermission } from '../../../auth/usePermission';
 import {
   AdminPageHeader,
   AdminFilterBar,
   AdminDataTable,
   StatusBadge,
   ActionButtons,
-} from '../../..//components/common';
+} from '../../../components/common';
 
 const STATUS_MAP = {
   ACTIVE: { label: 'Hoạt động', className: 'status-active' },
@@ -22,6 +24,7 @@ const STATUS_MAP = {
  */
 function Tours() {
   const navigate = useNavigate();
+  const { hasPerm } = usePermission();
   const [tours, setTours] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -211,28 +214,28 @@ function Tours() {
               to: `/tour/${tour._id}`,
               variant: 'view',
             },
-            {
+            hasPerm(['schedule.view', 'schedule.create', 'schedule.update']) && {
               key: 'departures',
               icon: Calendar,
               title: 'Quản lý lịch khởi hành',
               onClick: () => navigate(`/admin/tours/edit/${tour._id}?tab=departures`),
               variant: 'calendar',
             },
-            {
+            hasPerm('tour.update') && {
               key: 'edit',
               icon: Edit2,
               title: 'Chỉnh sửa thông tin Tour',
               onClick: () => navigate(`/admin/tours/edit/${tour._id}`),
               variant: 'edit',
             },
-            {
+            hasPerm('tour.delete') && {
               key: 'delete',
               icon: Trash2,
               title: 'Xóa Tour',
               onClick: () => handleDelete(tour._id),
               variant: 'delete',
             },
-          ]}
+          ].filter(Boolean)}
         />
       ),
     },
@@ -250,10 +253,12 @@ function Tours() {
               <RefreshCw size={16} className={loading ? 'spinning' : ''} />
               <span>Làm mới</span>
             </button>
-            <button className="btn btn-primary" onClick={() => navigate('/admin/tours/create')}>
-              <Plus size={18} />
-              <span>Thêm Tour mới</span>
-            </button>
+            <Can perform="tour.create">
+              <button className="btn btn-primary" onClick={() => navigate('/admin/tours/create')}>
+                <Plus size={18} />
+                <span>Thêm Tour mới</span>
+              </button>
+            </Can>
           </>
         }
       />

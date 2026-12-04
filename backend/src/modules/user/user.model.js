@@ -68,6 +68,56 @@ const userSchema = new mongoose.Schema(
       ref: 'Role',
       default: null,
     },
+    department_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Department',
+      default: null,
+    },
+    position: {
+      type: String,
+      enum: ['HEAD', 'MEMBER', null],
+      default: null,
+    },
+    joined_department_at: {
+      type: Date,
+      default: null,
+    },
+    created_by: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    must_change_password: {
+      type: Boolean,
+      default: false,
+    },
+    version: {
+      type: Number,
+      default: 1,
+    },
+    is_tour_guide: {
+      type: Boolean,
+      default: false,
+    },
+    guide_profile: {
+      license_number: {
+        type: String,
+        default: '',
+        trim: true,
+      },
+      languages: {
+        type: [String],
+        default: [],
+      },
+      specialties: {
+        type: [String],
+        default: [],
+      },
+      is_available: {
+        type: Boolean,
+        default: true,
+      },
+    },
     permission_overrides: [
       {
         permission: {
@@ -79,6 +129,28 @@ const userSchema = new mongoose.Schema(
           type: String,
           enum: ['ALLOW', 'DENY'],
           required: true,
+        },
+        granted_by: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'User',
+          default: null,
+        },
+        granted_at: {
+          type: Date,
+          default: Date.now,
+        },
+        reason: {
+          type: String,
+          default: '',
+          trim: true,
+        },
+        expires_at: {
+          type: Date,
+          default: null,
+        },
+        locked_by_admin: {
+          type: Boolean,
+          default: false,
         },
       },
     ],
@@ -96,6 +168,9 @@ const userSchema = new mongoose.Schema(
 //userSchema.index({ email: 1 });
 userSchema.index({ phone: 1 });
 userSchema.index({ role_id: 1 });
+userSchema.index({ department_id: 1 });
+userSchema.index({ position: 1 });
+userSchema.index({ is_tour_guide: 1 });
 userSchema.index({ status: 1 });
 userSchema.index({ deleted_at: 1 });
 
