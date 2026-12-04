@@ -124,13 +124,25 @@ class ArticleAdminService {
   }
 
   /**
-   * Phê duyệt bài viết (Approve)
+   * Phê duyệt bài viết (Approve) — áp dụng tách nhiệm BR-11 (người tạo không tự duyệt; Admin được miễn)
    */
-  async approveArticle(articleId, reviewerId, note = '') {
+  async approveArticle(articleId, reviewerOrId, note = '') {
+    const reviewerId = reviewerOrId?._id || reviewerOrId;
+    const isAdminActor =
+      reviewerOrId?.role_id?.code === 'admin' ||
+      (Array.isArray(reviewerOrId?.roles) && reviewerOrId.roles.includes('ADMIN'));
+
     const article = await Article.findOne({ _id: articleId, deleted_at: null });
     if (!article) {
       const error = new Error('Không tìm thấy bài viết');
       error.statusCode = 404;
+      throw error;
+    }
+
+    if (!isAdminActor && article.created_by && article.created_by.toString() === reviewerId.toString()) {
+      const error = new Error('Người soạn bài không được tự phê duyệt bài viết của chính mình');
+      error.statusCode = 403;
+      error.errorCode = 'PERMISSION_DENIED';
       throw error;
     }
 
@@ -200,13 +212,25 @@ class ArticleAdminService {
   }
 
   /**
-   * Xuất bản bài viết đã được phê duyệt (Publish)
+   * Xuất bản bài viết đã được phê duyệt (Publish) — áp dụng tách nhiệm BR-11 (Admin được miễn)
    */
-  async publishArticle(articleId, publisherId) {
+  async publishArticle(articleId, publisherOrId) {
+    const publisherId = publisherOrId?._id || publisherOrId;
+    const isAdminActor =
+      publisherOrId?.role_id?.code === 'admin' ||
+      (Array.isArray(publisherOrId?.roles) && publisherOrId.roles.includes('ADMIN'));
+
     const article = await Article.findOne({ _id: articleId, deleted_at: null });
     if (!article) {
       const error = new Error('Không tìm thấy bài viết');
       error.statusCode = 404;
+      throw error;
+    }
+
+    if (!isAdminActor && article.created_by && article.created_by.toString() === publisherId.toString()) {
+      const error = new Error('Người soạn bài không được tự xuất bản bài viết của chính mình');
+      error.statusCode = 403;
+      error.errorCode = 'PERMISSION_DENIED';
       throw error;
     }
 

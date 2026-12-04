@@ -1,5 +1,11 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider } from './auth/AuthContext';
+import ProtectedRoute from './auth/ProtectedRoute';
+import PermissionGuard from './auth/PermissionGuard';
+import { usePermission } from './auth/usePermission';
+import { ROUTE_PERMISSIONS, getFirstAllowedAdminRoute } from './config/routePermissions';
 import AdminLayout from './layouts/AdminLayout';
+
 import Categories from './modules/categories/pages/CategoryManagement';
 import CategoryForm from './modules/categories/pages/CategoryForm';
 import Tours from './modules/tours/pages/TourManagement';
@@ -8,9 +14,6 @@ import Orders from './modules/orders/pages/OrderManagement';
 import Settings from './pages/Settings';
 import Coupons from './modules/coupons/pages/CouponManagement';
 import CouponForm from './modules/coupons/pages/CouponForm';
-import Users from './pages/Users';
-import Roles from './pages/Roles';
-import AuditLogs from './pages/AuditLogs';
 import Articles from './modules/article/pages/ArticleManagement';
 import ArticleForm from './modules/article/pages/ArticleForm';
 import ArticleCategories from './modules/article/pages/ArticleCategories';
@@ -23,68 +26,97 @@ import SouvenirReviewQueue from './modules/souvenir/pages/SouvenirReviewQueue';
 import BannerManagement from './modules/homepage/pages/BannerManagement';
 import DestinationManagement from './modules/homepage/pages/DestinationManagement';
 import Reviews from './pages/Reviews';
+
+// Module Authorization v2.0 (Phòng ban, Nhân viên, Khách hàng, Nhóm của tôi, Nhật ký)
+import Departments from './modules/authorization/pages/Departments';
+import DepartmentDetail from './modules/authorization/pages/DepartmentDetail';
+import StaffList from './modules/authorization/pages/StaffList';
+import CustomerList from './modules/authorization/pages/CustomerList';
+import MyTeam from './modules/authorization/pages/MyTeam';
+import AuditLogs from './modules/authorization/pages/AuditLogs';
+import NoPermission from './modules/authorization/pages/NoPermission';
+import Forbidden from './modules/authorization/pages/Forbidden';
+import GuideManagement from './modules/journey/pages/GuideManagement';
+
 import './index.css';
+
+function AdminIndexRedirect() {
+  const { hasPerm, isAdmin, loading } = usePermission();
+  if (loading) return null;
+  const target = getFirstAllowedAdminRoute(hasPerm, isAdmin);
+  return <Navigate to={target} replace />;
+}
+
+const guard = (required, element) => <PermissionGuard required={required}>{element}</PermissionGuard>;
 
 function App() {
   return (
-    <Routes>
-      <Route path="/" element={<AdminLayout />}>
-        {/* Redirect trang chủ admin vào trang tours */}
-        <Route index element={<Navigate to="tours" replace />} />
+    <AuthProvider>
+      <Routes>
+        <Route element={<ProtectedRoute />}>
+          <Route path="/" element={<AdminLayout />}>
+            <Route index element={<AdminIndexRedirect />} />
 
-        {/* Routes quản lý Đơn hàng */}
-        <Route path="orders" element={<Orders />} />
+            {/* Trang trạng thái phân quyền */}
+            <Route path="no-permission" element={<NoPermission />} />
+            <Route path="forbidden" element={<Forbidden />} />
 
-        {/* Routes quản lý Đánh giá Tour */}
-        <Route path="reviews" element={<Reviews />} />
+            {/* Quản lý Đơn hàng */}
+            <Route path="orders" element={guard(ROUTE_PERMISSIONS.orders, <Orders />)} />
 
-        {/* Routes Hành trình Tour (Admin giám sát & Staff điều hành) */}
-        <Route path="journeys" element={<JourneyList />} />
-        <Route path="my-journeys" element={<JourneyList mode="staff" />} />
-        <Route path="journeys/:journeyId" element={<JourneyManage />} />
+            {/* Quản lý Đánh giá Tour */}
+            <Route path="reviews" element={guard(ROUTE_PERMISSIONS.reviews, <Reviews />)} />
 
-        {/* Routes Thiệp điện tử & Album kỷ niệm */}
-        <Route path="souvenirs" element={<SouvenirDepartures />} />
-        <Route path="souvenirs/albums/:albumId" element={<AlbumManage />} />
-        <Route path="souvenirs/review-queue" element={<SouvenirReviewQueue />} />
+            {/* Quản lý Hành trình & Hướng dẫn viên */}
+            <Route path="journeys" element={guard(ROUTE_PERMISSIONS.journeysMonitor, <JourneyList />)} />
+            <Route path="my-journeys" element={guard(ROUTE_PERMISSIONS.myJourneys, <JourneyList mode="staff" />)} />
+            <Route path="journeys/:journeyId" element={guard(ROUTE_PERMISSIONS.journeyDetail, <JourneyManage />)} />
+            <Route path="guides" element={guard(ROUTE_PERMISSIONS.guides, <GuideManagement />)} />
 
-        {/* Routes quản lý Tin tức */}
-        <Route path="articles" element={<Articles />} />
-        <Route path="articles/review-queue" element={<ArticleReviewQueue />} />
-        <Route path="articles/create" element={<ArticleForm />} />
-        <Route path="articles/edit/:id" element={<ArticleForm />} />
-        <Route path="article-categories" element={<ArticleCategories />} />
+            {/* Thiệp điện tử & Album kỷ niệm */}
+            <Route path="souvenirs" element={guard(ROUTE_PERMISSIONS.souvenirs, <SouvenirDepartures />)} />
+            <Route path="souvenirs/albums/:albumId" element={guard(ROUTE_PERMISSIONS.souvenirs, <AlbumManage />)} />
+            <Route path="souvenirs/review-queue" element={guard(ROUTE_PERMISSIONS.souvenirsReviewQueue, <SouvenirReviewQueue />)} />
 
-        {/* Routes quản lý Mã giảm giá (Coupon) */}
-        <Route path="coupons" element={<Coupons />} />
-        <Route path="coupons/create" element={<CouponForm />} />
-        <Route path="coupons/edit/:id" element={<CouponForm />} />
+            {/* Quản lý Tin tức */}
+            <Route path="articles" element={guard(ROUTE_PERMISSIONS.articles, <Articles />)} />
+            <Route path="articles/review-queue" element={guard(ROUTE_PERMISSIONS.articlesReviewQueue, <ArticleReviewQueue />)} />
+            <Route path="articles/create" element={guard(ROUTE_PERMISSIONS.articlesCreate, <ArticleForm />)} />
+            <Route path="articles/edit/:id" element={guard(ROUTE_PERMISSIONS.articlesEdit, <ArticleForm />)} />
+            <Route path="article-categories" element={guard(ROUTE_PERMISSIONS.articleCategories, <ArticleCategories />)} />
 
-        {/* Routes quản lý Tour */}
-        <Route path="tours" element={<Tours />} />
-        <Route path="tours/create" element={<TourForm />} />
-        <Route path="tours/edit/:id" element={<TourForm />} />
+            {/* Quản lý Mã giảm giá (Coupon) */}
+            <Route path="coupons" element={guard(ROUTE_PERMISSIONS.coupons, <Coupons />)} />
+            <Route path="coupons/create" element={guard(ROUTE_PERMISSIONS.couponsCreate, <CouponForm />)} />
+            <Route path="coupons/edit/:id" element={guard(ROUTE_PERMISSIONS.couponsEdit, <CouponForm />)} />
 
-        {/* Routes quản lý Danh mục */}
-        <Route path="categories" element={<Categories />} />
-        <Route path="categories/create" element={<CategoryForm />} />
-        <Route path="categories/edit/:id" element={<CategoryForm />} />
+            {/* Quản lý Tour */}
+            <Route path="tours" element={guard(ROUTE_PERMISSIONS.tours, <Tours />)} />
+            <Route path="tours/create" element={guard(ROUTE_PERMISSIONS.toursCreate, <TourForm />)} />
+            <Route path="tours/edit/:id" element={guard(ROUTE_PERMISSIONS.toursEdit, <TourForm />)} />
 
-        {/* Routes Quản lý Tài khoản & Nhân viên */}
-        <Route path="users" element={<Users />} />
+            {/* Quản lý Danh mục */}
+            <Route path="categories" element={guard(ROUTE_PERMISSIONS.categories, <Categories />)} />
+            <Route path="categories/create" element={guard(ROUTE_PERMISSIONS.categories, <CategoryForm />)} />
+            <Route path="categories/edit/:id" element={guard(ROUTE_PERMISSIONS.categories, <CategoryForm />)} />
 
-        {/* Routes Quản lý Vai trò & Phân quyền */}
-        <Route path="roles" element={<Roles />} />
+            {/* Phân quyền Phòng ban, Nhân viên, Khách hàng, Nhóm của tôi & Nhật ký */}
+            <Route path="departments" element={guard(ROUTE_PERMISSIONS.departments, <Departments />)} />
+            <Route path="departments/:id" element={guard(ROUTE_PERMISSIONS.departments, <DepartmentDetail />)} />
+            <Route path="staff" element={guard(ROUTE_PERMISSIONS.staff, <StaffList />)} />
+            <Route path="users" element={<Navigate to="/admin/staff" replace />} />
+            <Route path="customers" element={guard(ROUTE_PERMISSIONS.customers, <CustomerList />)} />
+            <Route path="my-team" element={guard(ROUTE_PERMISSIONS.myTeam, <MyTeam />)} />
+            <Route path="audit-logs" element={guard(ROUTE_PERMISSIONS.auditLogs, <AuditLogs />)} />
 
-        {/* Routes Nhật ký hệ thống */}
-        <Route path="audit-logs" element={<AuditLogs />} />
-
-        {/* Routes Cài đặt chung & Trang chủ */}
-        <Route path="homepage/banners" element={<BannerManagement />} />
-        <Route path="homepage/destinations" element={<DestinationManagement />} />
-        <Route path="settings" element={<Settings />} />
-      </Route>
-    </Routes>
+            {/* Cài đặt chung & Trang chủ */}
+            <Route path="homepage/banners" element={guard(ROUTE_PERMISSIONS.settings, <BannerManagement />)} />
+            <Route path="homepage/destinations" element={guard(ROUTE_PERMISSIONS.settings, <DestinationManagement />)} />
+            <Route path="settings" element={guard(ROUTE_PERMISSIONS.settings, <Settings />)} />
+          </Route>
+        </Route>
+      </Routes>
+    </AuthProvider>
   );
 }
 

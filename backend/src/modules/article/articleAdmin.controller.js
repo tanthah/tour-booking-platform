@@ -35,7 +35,7 @@ const approveArticle = asyncHandler(async (req, res) => {
   if (!handleValidation(req, res)) return;
   const article = await articleAdminService.approveArticle(
     req.params.id,
-    req.user._id,
+    req.user,
     req.body.comment
   );
   ApiResponse.success(res, 200, 'Phê duyệt bài viết thành công', article);
@@ -55,7 +55,7 @@ const requestChanges = asyncHandler(async (req, res) => {
 // Xuất bản bài viết
 const publishArticle = asyncHandler(async (req, res) => {
   if (!handleValidation(req, res)) return;
-  const article = await articleAdminService.publishArticle(req.params.id, req.user._id);
+  const article = await articleAdminService.publishArticle(req.params.id, req.user);
   ApiResponse.success(res, 200, 'Xuất bản bài viết thành công', article);
 });
 

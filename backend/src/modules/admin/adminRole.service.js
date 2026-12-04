@@ -1,7 +1,7 @@
-const Role = require('../role/role.model');
+const Role = require('../authorization/models/role.model');
 const User = require('../user/user.model');
 const auditLogService = require('../audit/auditLog.service');
-const { ALL_PERMISSIONS, PERMISSION_GROUPS } = require('../../utils/permissionCodes');
+const { ALL_PERMISSIONS, PERMISSION_GROUPS } = require('../authorization/constants/permissionCodes');
 
 class AdminRoleService {
   /**

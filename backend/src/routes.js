@@ -15,6 +15,7 @@ const paymentRoutes = require('./modules/payment/payment.routes');
 const articleRoutes = require('./modules/article/article.routes');
 const reviewRoutes = require('./modules/review/review.routes');
 const adminRoutes = require('./modules/admin/admin.routes');
+const manageTeamRoutes = require('./modules/authorization/routes/manageTeam.routes');
 const journeyRoutes = require('./modules/journey/journey.routes');
 const souvenirRoutes = require('./modules/souvenir/souvenir.routes');
 const notificationRoutes = require('./modules/notification/notification.routes');
@@ -60,6 +61,9 @@ router.use('/reviews', reviewRoutes);
 
 // Đăng ký các Endpoint Quản trị phân quyền & tài khoản theo prefix /admin
 router.use('/admin', adminRoutes);
+
+// Đăng ký các Endpoint Ủy quyền & Quản trị nhóm cho Trưởng phòng theo prefix /manage
+router.use('/manage', manageTeamRoutes);
 
 // Đăng ký các Endpoint phân hệ Hành trình Tour (Tour Journey Tracking)
 router.use('/journeys', journeyRoutes);

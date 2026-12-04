@@ -7,10 +7,12 @@ class AuditLogService {
   async log({
     actor_user_id,
     target_user_id = null,
+    department_id = null,
     action,
     resource,
     old_value = null,
     new_value = null,
+    metadata = null,
     reason = '',
     ip_address = '',
     user_agent = '',
@@ -19,10 +21,12 @@ class AuditLogService {
       const record = new AuditLog({
         actor_user_id,
         target_user_id,
+        department_id,
         action,
         resource,
         old_value,
         new_value,
+        metadata,
         reason,
         ip_address,
         user_agent,
@@ -43,6 +47,7 @@ class AuditLogService {
     limit = 20,
     actor_id,
     target_id,
+    department_id,
     action,
     resource,
     from_date,
@@ -52,6 +57,7 @@ class AuditLogService {
 
     if (actor_id) filter.actor_user_id = actor_id;
     if (target_id) filter.target_user_id = target_id;
+    if (department_id) filter.department_id = department_id;
     if (action) filter.action = action;
     if (resource) filter.resource = resource;
 
@@ -67,8 +73,9 @@ class AuditLogService {
 
     const [logs, total] = await Promise.all([
       AuditLog.find(filter)
-        .populate('actor_user_id', 'full_name email roles')
-        .populate('target_user_id', 'full_name email roles')
+        .populate('actor_user_id', 'full_name email roles position')
+        .populate('target_user_id', 'full_name email roles position')
+        .populate('department_id', 'name code')
         .sort({ created_at: -1 })
         .skip(skip)
         .limit(limitNum)

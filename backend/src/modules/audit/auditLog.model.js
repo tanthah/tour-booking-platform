@@ -12,6 +12,11 @@ const auditLogSchema = new mongoose.Schema(
       ref: 'User',
       default: null,
     },
+    department_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Department',
+      default: null,
+    },
     action: {
       type: String,
       required: [true, 'Hành động là bắt buộc'],
@@ -27,6 +32,10 @@ const auditLogSchema = new mongoose.Schema(
       default: null,
     },
     new_value: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    metadata: {
       type: mongoose.Schema.Types.Mixed,
       default: null,
     },
@@ -53,6 +62,7 @@ const auditLogSchema = new mongoose.Schema(
 
 auditLogSchema.index({ actor_user_id: 1, created_at: -1 });
 auditLogSchema.index({ target_user_id: 1, created_at: -1 });
+auditLogSchema.index({ department_id: 1, created_at: -1 });
 auditLogSchema.index({ action: 1 });
 auditLogSchema.index({ resource: 1 });
 auditLogSchema.index({ created_at: -1 });

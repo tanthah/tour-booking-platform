@@ -2,9 +2,9 @@ const express = require('express');
 const router = express.Router();
 const articleController = require('./article.controller');
 const articleAdminController = require('./articleAdmin.controller');
-const { authenticate } = require('../../middlewares/auth.middleware');
-const requirePermission = require('../../middlewares/requirePermission');
-const { PERMISSIONS } = require('../../utils/permissionCodes');
+const { authenticate } = require('../authorization/middlewares/authenticate');
+const requirePermission = require('../authorization/middlewares/requirePermission');
+const { PERMISSIONS } = require('../authorization/constants/permissionCodes');
 const {
   createArticleValidation,
   updateArticleValidation,

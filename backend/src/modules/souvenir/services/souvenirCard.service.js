@@ -443,6 +443,16 @@ class SouvenirCardService {
       throw createHttpError(404, 'Không tìm thấy thiệp');
     }
 
+    // Tách nhiệm BR-11: người tạo thiệp không được tự duyệt (Admin được miễn)
+    const isAdminActor =
+      user?.role_id?.code === 'admin' ||
+      (Array.isArray(user?.roles) && user.roles.includes('ADMIN'));
+    if (!isAdminActor && card.created_by && card.created_by.toString() === user._id.toString()) {
+      const err = createHttpError(403, 'Người tạo thiệp không được tự phê duyệt thiệp của chính mình');
+      err.errorCode = 'PERMISSION_DENIED';
+      throw err;
+    }
+
     if (card.status !== 'PENDING_REVIEW') {
       throw createHttpError(400, `Chỉ có thể duyệt thiệp ở trạng thái PENDING_REVIEW (hiện tại: ${card.status})`);
     }
@@ -526,6 +536,16 @@ class SouvenirCardService {
     const card = await SouvenirCard.findOne({ _id: cardId, deleted_at: null });
     if (!card) {
       throw createHttpError(404, 'Không tìm thấy thiệp');
+    }
+
+    // Tách nhiệm BR-11: người tạo thiệp không được tự phát hành (Admin được miễn)
+    const isAdminActor =
+      user?.role_id?.code === 'admin' ||
+      (Array.isArray(user?.roles) && user.roles.includes('ADMIN'));
+    if (!isAdminActor && card.created_by && card.created_by.toString() === user._id.toString()) {
+      const err = createHttpError(403, 'Người tạo thiệp không được tự phát hành thiệp của chính mình');
+      err.errorCode = 'PERMISSION_DENIED';
+      throw err;
     }
 
     if (card.status !== 'APPROVED') {

@@ -155,6 +155,30 @@ const resetPasswordValidation = [
     }),
 ];
 
+const changeFirstPasswordValidation = [
+  body('current_password')
+    .notEmpty()
+    .withMessage('Mật khẩu hiện tại (mật khẩu tạm) là bắt buộc'),
+
+  body('new_password')
+    .notEmpty()
+    .withMessage('Mật khẩu mới là bắt buộc')
+    .isLength({ min: 8 })
+    .withMessage('Mật khẩu mới phải có ít nhất 8 ký tự')
+    .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#^()_+\-=\[\]{};':"|,.<>\/?]).{8,}$/)
+    .withMessage('Mật khẩu mới phải chứa chữ thường, chữ hoa, số và ký tự đặc biệt'),
+
+  body('confirm_password')
+    .notEmpty()
+    .withMessage('Vui lòng nhập lại mật khẩu mới')
+    .custom((value, { req }) => {
+      if (value !== req.body.new_password) {
+        throw new Error('Mật khẩu nhập lại không khớp');
+      }
+      return true;
+    }),
+];
+
 module.exports = {
   registerValidation,
   loginValidation,
@@ -162,4 +186,5 @@ module.exports = {
   resendOtpValidation,
   forgotPasswordValidation,
   resetPasswordValidation,
+  changeFirstPasswordValidation,
 };

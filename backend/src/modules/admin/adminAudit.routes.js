@@ -1,9 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const auditLogService = require('../audit/auditLog.service');
-const { authenticate } = require('../../middlewares/auth.middleware');
-const requirePermission = require('../../middlewares/requirePermission');
-const { PERMISSIONS } = require('../../utils/permissionCodes');
+const { authenticate } = require('../authorization/middlewares/authenticate');
+const requirePermission = require('../authorization/middlewares/requirePermission');
+const { PERMISSIONS } = require('../authorization/constants/permissionCodes');
 const ApiResponse = require('../../utils/apiResponse');
 const asyncHandler = require('../../utils/asyncHandler');
 
@@ -15,12 +15,13 @@ router.get(
   '/',
   requirePermission(PERMISSIONS.AUDIT_VIEW),
   asyncHandler(async (req, res) => {
-    const { page, limit, actor_id, target_id, action, resource, from_date, to_date } = req.query;
+    const { page, limit, actor_id, target_id, department_id, action, resource, from_date, to_date } = req.query;
     const result = await auditLogService.getLogs({
       page,
       limit,
       actor_id,
       target_id,
+      department_id,
       action,
       resource,
       from_date,

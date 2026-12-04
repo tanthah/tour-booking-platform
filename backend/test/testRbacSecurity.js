@@ -9,13 +9,13 @@ dotenv.config();
 
 const { MONGO_URI } = require('../src/config/env');
 const User = require('../src/modules/user/user.model');
-const Role = require('../src/modules/role/role.model');
+const Role = require('../src/modules/authorization/models/role.model');
 const AuditLog = require('../src/modules/audit/auditLog.model');
-const permissionService = require('../src/services/permissionService');
+const permissionService = require('../src/modules/authorization/services/permission.service');
 const adminUserService = require('../src/modules/admin/adminUser.service');
 const adminRoleService = require('../src/modules/admin/adminRole.service');
 const userService = require('../src/modules/user/user.service');
-const { PERMISSIONS } = require('../src/utils/permissionCodes');
+const { PERMISSIONS } = require('../src/modules/authorization/constants/permissionCodes');
 
 let passedTests = 0;
 let totalTests = 0;

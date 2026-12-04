@@ -2,7 +2,7 @@ const jwt = require('jsonwebtoken');
 const { JWT_SECRET } = require('../../config/env');
 const User = require('../user/user.model');
 const TourJourney = require('./tourJourney.model');
-const permissionService = require('../../services/permissionService');
+const permissionService = require('../authorization/services/permission.service');
 const { canUserViewJourney } = require('./journey.helper');
 
 /**
@@ -28,13 +28,16 @@ function initJourneySocket(io) {
       const decoded = jwt.verify(rawToken, JWT_SECRET);
       const user = await User.findOne({ _id: decoded.id, deleted_at: null })
         .populate('role_id')
+        .populate('department_id')
         .select('-password_hash');
 
       if (!user || user.status !== 'ACTIVE') {
         return next(new Error('Unauthorized: Tài khoản không hợp lệ hoặc bị khóa'));
       }
 
+      user.department = user.department_id || null;
       user.permissions = await permissionService.getEffectivePermissions(user);
+      user._permissionsComputed = true;
       socket.user = user;
       next();
     } catch (err) {

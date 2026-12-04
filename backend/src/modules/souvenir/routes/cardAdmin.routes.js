@@ -1,9 +1,9 @@
 const express = require('express');
 const router = express.Router();
-const { authenticate } = require('../../../middlewares/auth.middleware');
-const requirePermission = require('../../../middlewares/requirePermission');
+const { authenticate } = require('../../authorization/middlewares/authenticate');
+const requirePermission = require('../../authorization/middlewares/requirePermission');
 const validate = require('../../../middlewares/validate.middleware');
-const { PERMISSIONS } = require('../../../utils/permissionCodes');
+const { PERMISSIONS } = require('../../authorization/constants/permissionCodes');
 const cardAdminController = require('../controllers/cardAdmin.controller');
 const cardEmailController = require('../controllers/cardEmail.controller');
 const {

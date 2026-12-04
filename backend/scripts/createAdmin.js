@@ -7,10 +7,10 @@ const mongoose = require('mongoose');
 const dotenv = require('dotenv');
 dotenv.config();
 
-const User = require('./src/modules/user/user.model');
-const Role = require('./src/modules/role/role.model');
-const { MONGO_URI } = require('./src/config/env');
-const { PERMISSIONS, ALL_PERMISSIONS } = require('./src/utils/permissionCodes');
+const User = require('../src/modules/user/user.model');
+const Role = require('../src/modules/authorization/models/role.model');
+const { MONGO_URI } = require('../src/config/env');
+const { PERMISSIONS, ALL_PERMISSIONS } = require('../src/modules/authorization/constants/permissionCodes');
 
 // Thông tin tài khoản Admin - lấy từ .env hoặc dùng giá trị mặc định
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@tourbooking.com';

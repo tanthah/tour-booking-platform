@@ -12,7 +12,9 @@ import {
   BarChart3,
   FileText,
 } from 'lucide-react';
-import axiosAdmin from '../../..//config/axiosAdmin';
+import axiosAdmin from '../../../config/axiosAdmin';
+import Can from '../../../auth/Can';
+import { usePermission } from '../../../auth/usePermission';
 import CouponUsagesModal from '../components/CouponUsagesModal';
 import CouponReportModal from '../components/CouponReportModal';
 import {
@@ -26,6 +28,7 @@ const API_URL = '/coupons/admin';
 
 function Coupons() {
   const navigate = useNavigate();
+  const { hasPerm } = usePermission();
   const [coupons, setCoupons] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -235,21 +238,21 @@ function Coupons() {
               onClick: () => setSelectedCouponForUsage(c),
               variant: 'view',
             },
-            {
+            hasPerm('coupon.manage') && {
               key: 'edit',
               icon: Edit2,
               title: 'Chỉnh sửa mã giảm giá',
               onClick: () => navigate(`/admin/coupons/edit/${c._id}`),
               variant: 'edit',
             },
-            {
+            hasPerm('coupon.manage') && {
               key: 'delete',
               icon: Trash2,
               title: 'Xóa mã giảm giá',
               onClick: () => handleDelete(c._id),
               variant: 'delete',
             },
-          ]}
+          ].filter(Boolean)}
         />
       ),
     },
@@ -278,10 +281,12 @@ function Coupons() {
               <FileText size={17} />
               <span>Lịch Sử Dùng</span>
             </button>
-            <button className="btn btn-primary" onClick={() => navigate('/admin/coupons/create')}>
-              <Plus size={18} />
-              <span>Thêm Coupon mới</span>
-            </button>
+            <Can perform="coupon.manage">
+              <button className="btn btn-primary" onClick={() => navigate('/admin/coupons/create')}>
+                <Plus size={18} />
+                <span>Thêm Coupon mới</span>
+              </button>
+            </Can>
           </>
         }
       />
