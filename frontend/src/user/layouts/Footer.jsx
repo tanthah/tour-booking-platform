@@ -119,7 +119,7 @@ const Footer = ({ settings }) => {
               <li><Link to="/gioi-thieu">Giới thiệu</Link></li>
               <li><Link to="/dieu-khoan">Điều khoản sử dụng</Link></li>
               <li><Link to="/chinh-sach-bao-mat">Chính sách bảo mật</Link></li>
-              <li><Link to="/tin-tuc">Câu hỏi thường gặp</Link></li>
+              <li><Link to="/cau-hoi-thuong-gap">Câu hỏi thường gặp</Link></li>
             </ul>
           </Col>
 
@@ -127,9 +127,9 @@ const Footer = ({ settings }) => {
           <Col lg={2} md={3} xs={6}>
             <h4 className="footer-col-title">Hỗ trợ khách hàng</h4>
             <ul className="footer-links-list">
-              <li><Link to="/tours">Hướng dẫn đặt tour</Link></li>
-              <li><Link to="/gio-hang">Thanh toán</Link></li>
-              <li><Link to="/ho-so-ca-nhan">Hoàn/Hủy tour</Link></li>
+              <li><Link to="/ho-tro?tab=booking">Hướng dẫn đặt tour</Link></li>
+              <li><Link to="/ho-tro?tab=payment">Thanh toán</Link></li>
+              <li><Link to="/ho-tro?tab=refund">Hoàn/Hủy tour</Link></li>
               <li><Link to="/lien-he">Liên hệ</Link></li>
             </ul>
           </Col>

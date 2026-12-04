@@ -13,6 +13,11 @@ import UserProfilePage from './pages/UserProfilePage';
 import ArticleListPage from './pages/ArticleListPage';
 import ArticleDetailPage from './pages/ArticleDetailPage';
 import ReviewsPage from './modules/review/pages/ReviewsPage';
+import AboutPage from './modules/support/pages/AboutPage';
+import LegalPage from './modules/support/pages/LegalPage';
+import FaqPage from './modules/support/pages/FaqPage';
+import SupportGuidePage from './modules/support/pages/SupportGuidePage';
+import ContactPage from './modules/support/pages/ContactPage';
 import JourneyDetail from './modules/journey/pages/JourneyDetail';
 import SouvenirCardViewPage from './modules/souvenir/pages/SouvenirCardViewPage';
 import AuthModal from './modules/user/components/AuthModal';
@@ -122,6 +127,12 @@ function App() {
                     <Route path="/tin-tuc" element={<ArticleListPage />} />
                     <Route path="/tin-tuc/:slug" element={<ArticleDetailPage />} />
                     <Route path="/reviews" element={<ReviewsPage />} />
+                    <Route path="/gioi-thieu" element={<AboutPage />} />
+                    <Route path="/dieu-khoan" element={<LegalPage defaultTab="terms" />} />
+                    <Route path="/chinh-sach-bao-mat" element={<LegalPage defaultTab="privacy" />} />
+                    <Route path="/cau-hoi-thuong-gap" element={<FaqPage />} />
+                    <Route path="/ho-tro" element={<SupportGuidePage />} />
+                    <Route path="/lien-he" element={<ContactPage settings={settings} />} />
                     <Route path="/tour/:id" element={<TourDetailPage />} />
                     <Route path="/tours/:id" element={<TourDetailPage />} />
                     <Route path="/gio-hang" element={<CartPage />} />

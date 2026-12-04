@@ -38,6 +38,7 @@ import NoPermission from './modules/authorization/pages/NoPermission';
 import Forbidden from './modules/authorization/pages/Forbidden';
 import GuideManagement from './modules/journey/pages/GuideManagement';
 
+import SupportManagement from './modules/support/pages/SupportManagement';
 import './index.css';
 
 function AdminIndexRedirect() {
