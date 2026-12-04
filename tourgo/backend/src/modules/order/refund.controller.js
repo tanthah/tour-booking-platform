@@ -1,7 +1,10 @@
 const refundService = require('./refund.service');
 const Order = require('./order.model');
-const ApiResponse = require('../../utils/apiResponse');
-const asyncHandler = require('../../utils/asyncHandler');
+const ApiResponse = require('../../common/utils/api-response');
+const asyncHandler = require('../../common/utils/async-handler');
+const { getUserRoleCode } = require('../../common/middlewares/role.middleware');
+const { ROLES } = require('../../common/constants/roles');
+const { PERMISSIONS } = require('../../common/constants/permission-keys');
 
 /**
  * Controller: Xem danh sách hoàn tiền của đơn hàng
@@ -16,7 +19,12 @@ const getOrderRefunds = asyncHandler(async (req, res) => {
   }
 
   const isOwner = order.user_id.toString() === req.user._id.toString();
-  const isStaffOrAdmin = (req.user.roles || []).some((r) => ['ADMIN', 'STAFF'].includes(r));
+  const roleCode = getUserRoleCode(req.user);
+  const permissions = Array.isArray(req.user.permissions) ? req.user.permissions : [];
+  const isStaffOrAdmin =
+    roleCode === ROLES.ADMIN ||
+    permissions.includes(PERMISSIONS.REFUND_VIEW) ||
+    permissions.includes(PERMISSIONS.BOOKING_VIEW);
   if (!isOwner && !isStaffOrAdmin) {
     return ApiResponse.error(res, 403, 'Bạn không có quyền xem thông tin hoàn tiền của đơn này.');
   }

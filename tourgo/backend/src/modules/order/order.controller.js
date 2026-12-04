@@ -1,6 +1,19 @@
 const orderService = require('./order.service');
 const ApiResponse = require('../../common/utils/api-response');
 const asyncHandler = require('../../common/utils/async-handler');
+const { getUserRoleCode } = require('../../common/middlewares/role.middleware');
+const { ROLES } = require('../../common/constants/roles');
+const { PERMISSIONS } = require('../../common/constants/permission-keys');
+
+/**
+ * Kiểm tra tài khoản có quyền xem đơn hàng ở vai trò quản trị theo RBAC v2.0
+ */
+const hasBookingViewAccess = (user) => {
+  const roleCode = getUserRoleCode(user);
+  if (roleCode === ROLES.ADMIN) return true;
+  const permissions = Array.isArray(user?.permissions) ? user.permissions : [];
+  return permissions.includes(PERMISSIONS.BOOKING_VIEW);
+};
 
 const checkout = asyncHandler(async (req, res) => {
   await orderService.expirePendingOrders();
@@ -15,8 +28,12 @@ const getMyOrders = asyncHandler(async (req, res) => {
 });
 
 const getOrderDetail = asyncHandler(async (req, res) => {
-  const userRoles = req.user.roles || [];
-  const order = await orderService.getOrderDetail(req.user._id, req.params.id, userRoles);
+  const isStaff = hasBookingViewAccess(req.user);
+  const order = await orderService.getOrderDetail(
+    req.user._id,
+    req.params.id,
+    isStaff ? ['ADMIN', 'STAFF'] : []
+  );
   ApiResponse.success(res, 200, 'Lấy chi tiết đơn hàng thành công', order);
 });
 
@@ -57,7 +74,11 @@ const addOrderNote = asyncHandler(async (req, res) => {
 });
 
 const getOrderLogs = asyncHandler(async (req, res) => {
-  const logs = await orderService.getOrderLogs(req.params.id);
+  const isStaff = hasBookingViewAccess(req.user);
+  const logs = await orderService.getOrderLogs(req.params.id, {
+    userId: req.user._id,
+    isStaff,
+  });
   ApiResponse.success(res, 200, 'Lấy nhật ký đơn hàng thành công', logs);
 });
 

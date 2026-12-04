@@ -113,8 +113,8 @@ router.get('/', authenticate, listOrdersQueryValidation, orderController.getMyOr
 // Lịch sử hoàn tiền của một đơn
 router.get('/:id/refunds', authenticate, getOrderByIdValidation, refundController.getOrderRefunds);
 
-// Xem nhật ký xử lý của đơn (chủ đơn hoặc nhân viên)
-router.get('/:id/logs', authenticate, getOrderByIdValidation, orderController.getOrderLogs);
+// Xem nhật ký xử lý của đơn (chủ đơn hoặc nhân viên có quyền booking.view — kiểm soát IDOR & ẩn STAFF_NOTE với khách)
+router.get('/:id/logs', authenticate, getOrderByIdValidation, validate, orderController.getOrderLogs);
 
 // Chi tiết đơn hàng
 router.get('/:id', authenticate, getOrderByIdValidation, validate, orderController.getOrderDetail);

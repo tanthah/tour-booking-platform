@@ -1,13 +1,26 @@
 const crypto = require('crypto');
-const { sendMail } = require('../../../config/mailer');
+const { sendMail } = require('../../../config/mail.config');
+const { FRONTEND_URL } = require('../../../config/app.config');
 const CardEmailLog = require('../models/cardEmailLog.model');
 const SouvenirCard = require('../models/souvenirCard.model');
 const { createHttpError } = require('../souvenir.helper');
 
 /**
+ * Lấy FRONTEND_URL hợp lệ từ biến môi trường (HIGH-05: không hardcode localhost:5173)
+ */
+function resolveWebBaseUrl(overrideUrl) {
+  const raw = (overrideUrl || process.env.FRONTEND_URL || FRONTEND_URL || '').trim();
+  if (!raw) {
+    throw createHttpError(500, 'Chưa cấu hình FRONTEND_URL để tạo đường dẫn thiệp điện tử');
+  }
+  return raw.replace(/\/+$/, '');
+}
+
+/**
  * Tạo giao diện HTML cho email thông báo thiệp kỷ niệm
  */
-function buildSouvenirEmailHtml({ recipientName, tourName, cards = [], webBaseUrl = 'http://localhost:5173' }) {
+function buildSouvenirEmailHtml({ recipientName, tourName, cards = [], webBaseUrl }) {
+  const baseUrl = resolveWebBaseUrl(webBaseUrl);
   const cardsHtml = cards
     .map(
       (c) => `
@@ -15,7 +28,7 @@ function buildSouvenirEmailHtml({ recipientName, tourName, cards = [], webBaseUr
         <div style="flex:1;">
           <h4 style="margin:0 0 6px; color:#1e293b; font-size:16px;">👤 Thiệp dành cho: <strong>${c.recipient_name}</strong></h4>
           <p style="margin:0 0 8px; font-size:13px; color:#64748b;">Tour: ${tourName}</p>
-          <a href="${webBaseUrl}/account/souvenirs/${c.public_code}" 
+          <a href="${baseUrl}/account/souvenirs/${c.public_code}" 
              style="display:inline-block; background:#2563eb; color:#ffffff; text-decoration:none; padding:8px 18px; border-radius:8px; font-weight:600; font-size:13px;">
              ✨ Mở xem thiệp kỷ niệm
           </a>
@@ -128,6 +141,7 @@ class CardEmailService {
           recipientName: group.recipientName,
           tourName: group.tourName,
           cards: group.cards,
+          webBaseUrl: resolveWebBaseUrl(),
         });
 
         const sendResult = await sendMail(
@@ -199,5 +213,9 @@ class CardEmailService {
   }
 }
 
-module.exports = new CardEmailService();
+const cardEmailService = new CardEmailService();
+cardEmailService.buildSouvenirEmailHtml = buildSouvenirEmailHtml;
+cardEmailService.resolveWebBaseUrl = resolveWebBaseUrl;
+
+module.exports = cardEmailService;
 

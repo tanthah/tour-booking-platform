@@ -15,7 +15,7 @@ const updateArticle = asyncHandler(async (req, res) => {
 });
 
 const togglePublishStatus = asyncHandler(async (req, res) => {
-  const article = await articleService.togglePublishStatus(req.params.id, req.body.publish);
+  const article = await articleService.togglePublishStatus(req.params.id, req.body.publish, req.user);
   const msg = article.status === 'PUBLISHED' ? 'Xuất bản bài viết thành công' : 'Chuyển bài viết về bản nháp';
   ApiResponse.success(res, 200, msg, article);
 });

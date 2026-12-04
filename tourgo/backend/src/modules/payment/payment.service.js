@@ -8,6 +8,7 @@ const {
 } = require('./zalopay.service');
 const { verifyCallbackMac } = require('./zalopay.signature');
 const { confirmSlotsForOrder } = require('../order/order.helper');
+const couponService = require('../coupon/coupon.service');
 const { processZaloPayRefund, expirePendingPayments } = require('./paymentRefund.service');
 const notificationService = require('../notification/notification.service');
 const EVENTS = require('../notification/notificationEvents');
@@ -140,22 +141,44 @@ async function createPayment(userId, { orderId, paymentType = 'deposit' }) {
 }
 
 /**
- * Cập nhật Order sau khi ZaloPay báo thanh toán thành công
+ * Cập nhật Order sau khi ZaloPay báo thanh toán thành công.
+ * Dùng cập nhật nguyên tử (atomic) chuyển status pending -> success để chống race condition IPN ↔ polling (CRIT-05).
  */
 async function updateOrderOnPaymentSuccess(payment, zp_trans_id, dataJson) {
-  payment.status = 'success';
-  payment.zp_trans_id = zp_trans_id ? String(zp_trans_id) : '';
-  payment.paid_at = new Date();
-  payment.raw_response = dataJson;
-  await payment.save();
+  const paidAt = new Date();
+  const zpTransIdStr = zp_trans_id ? String(zp_trans_id) : '';
 
-  const order = await Order.findById(payment.order_id);
-  if (!order) return;
+  const lockedPayment = await Payment.findOneAndUpdate(
+    { _id: payment._id, status: 'pending' },
+    {
+      $set: {
+        status: 'success',
+        zp_trans_id: zpTransIdStr,
+        paid_at: paidAt,
+        raw_response: dataJson,
+      },
+    },
+    { new: true }
+  );
 
-  order.paid_amount = (order.paid_amount || 0) + payment.amount;
+  // Nếu không chuyển được trạng thái -> đã có tiến trình khác (IPN hoặc polling) xử lý trước đó
+  if (!lockedPayment) {
+    return null;
+  }
+
+  // Đồng bộ lại trạng thái trên object payment hiện tại cho caller
+  payment.status = lockedPayment.status;
+  payment.zp_trans_id = lockedPayment.zp_trans_id;
+  payment.paid_at = lockedPayment.paid_at;
+  payment.raw_response = lockedPayment.raw_response;
+
+  const order = await Order.findById(lockedPayment.order_id);
+  if (!order) return lockedPayment;
+
+  order.paid_amount = (order.paid_amount || 0) + lockedPayment.amount;
   order.remaining_amount = Math.max(0, order.total_amount - order.paid_amount);
 
-  if (payment.payment_type === 'deposit') {
+  if (lockedPayment.payment_type === 'deposit') {
     order.order_status = 'DEPOSIT_CONFIRMED';
     order.payment_status = 'DEPOSIT_PAID';
   } else if (order.remaining_amount === 0) {
@@ -166,16 +189,23 @@ async function updateOrderOnPaymentSuccess(payment, zp_trans_id, dataJson) {
   try {
     await confirmSlotsForOrder(order);
   } catch {
-    // Đã giữ chỗ trước đó
+    // Đã chốt chỗ trước đó
   }
   await order.save();
 
+  // Xác nhận lượt sử dụng coupon (RESERVED -> USED) sau thanh toán ZaloPay thành công (MED-04)
+  try {
+    await couponService.confirmCouponUsed(order._id);
+  } catch (couponErr) {
+    console.error('[Payment] confirmCouponUsed error:', couponErr.message);
+  }
+
   await OrderLog.create({
     order_id: order._id,
-    performed_by: payment.customer_id,
-    action: payment.payment_type === 'deposit' ? 'DEPOSIT_PAID' : 'FULL_PAID',
-    description: `ZaloPay xác nhận thanh toán thành công: ${payment.amount.toLocaleString('vi-VN')} đ. Mã GD: ${zp_trans_id}`,
-    metadata: { app_trans_id: payment.app_trans_id, zp_trans_id, amount: payment.amount },
+    performed_by: lockedPayment.customer_id,
+    action: lockedPayment.payment_type === 'deposit' ? 'DEPOSIT_PAID' : 'FULL_PAID',
+    description: `ZaloPay xác nhận thanh toán thành công: ${lockedPayment.amount.toLocaleString('vi-VN')} đ. Mã GD: ${zp_trans_id}`,
+    metadata: { app_trans_id: lockedPayment.app_trans_id, zp_trans_id, amount: lockedPayment.amount },
   });
 
   // Thông báo thanh toán thành công cho khách
@@ -184,12 +214,14 @@ async function updateOrderOnPaymentSuccess(payment, zp_trans_id, dataJson) {
     orderId: order._id.toString(),
     orderCode: order.order_code,
     tourName: firstTourName,
-    paidAmount: payment.amount,
-    transactionId: zp_trans_id ? String(zp_trans_id) : payment.app_trans_id,
+    paidAmount: lockedPayment.amount,
+    transactionId: zpTransIdStr || lockedPayment.app_trans_id,
     paymentMethod: order.payment_method || 'ZaloPay',
     recipientName: order.customer_info?.full_name,
     recipientEmail: order.customer_info?.email,
   });
+
+  return lockedPayment;
 }
 
 /**
@@ -251,7 +283,15 @@ async function getPaymentStatus(paymentId, userId, userRoles = []) {
     try {
       const queryRes = await queryZaloPayTransaction(payment.app_trans_id);
       if (queryRes.return_code === 1) {
-        await updateOrderOnPaymentSuccess(payment, queryRes.zp_trans_id, queryRes);
+        const updated = await updateOrderOnPaymentSuccess(payment, queryRes.zp_trans_id, queryRes);
+        if (!updated) {
+          // Trường hợp IPN vừa xử lý song song thành công -> đọc lại bản ghi mới nhất
+          const refreshed = await Payment.findById(payment._id);
+          if (refreshed) {
+            payment.status = refreshed.status;
+            payment.paid_at = refreshed.paid_at;
+          }
+        }
       }
     } catch {
       // Tiếp tục trả trạng thái hiện tại nếu query lỗi

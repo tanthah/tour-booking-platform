@@ -3,17 +3,31 @@ const {
   generateQueryOrderMac,
   generateRefundMac,
 } = require('./zalopay.signature');
+const { getZaloPayConfig } = require('../../config/zalopay.config');
 
-const getConfig = () => ({
-  app_id: process.env.ZALOPAY_APP_ID || '2554',
-  key1: process.env.ZALOPAY_KEY1 || 'sdngKKJmqEMzvh5QQcdD2A9XBSKUNaYn',
-  key2: process.env.ZALOPAY_KEY2 || 'trMrHtvjo6myautxDUiAcYsVtaeQ8nhf',
-  createEndpoint: process.env.ZALOPAY_CREATE_ENDPOINT || 'https://sb-openapi.zalopay.vn/v2/create',
-  queryEndpoint: process.env.ZALOPAY_QUERY_ENDPOINT || 'https://sb-openapi.zalopay.vn/v2/query',
-  refundEndpoint: process.env.ZALOPAY_REFUND_ENDPOINT || 'https://sb-openapi.zalopay.vn/v2/refund',
-  callbackUrl: process.env.ZALOPAY_CALLBACK_URL || 'https://your-public-domain.ngrok-free.app/api/payments/zalopay/callback',
-  frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
-});
+/**
+ * Đọc cấu hình ZaloPay bắt buộc từ biến môi trường (CRIT-05: không hardcode secret/URL mẫu)
+ */
+const getConfig = ({ requireCallback = false } = {}) => {
+  const config = getZaloPayConfig();
+  const missing = [];
+
+  if (!config.app_id) missing.push('ZALOPAY_APP_ID');
+  if (!config.key1) missing.push('ZALOPAY_KEY1');
+  if (!config.key2) missing.push('ZALOPAY_KEY2');
+  if (requireCallback && !config.callbackUrl) missing.push('ZALOPAY_CALLBACK_URL');
+  if (requireCallback && !config.frontendUrl) missing.push('FRONTEND_URL');
+
+  if (missing.length > 0) {
+    const err = new Error(
+      `Thiếu cấu hình biến môi trường ZaloPay bắt buộc: ${missing.join(', ')}.`
+    );
+    err.statusCode = 500;
+    throw err;
+  }
+
+  return config;
+};
 
 function getYYMMDD() {
   const now = new Date();
@@ -27,7 +41,7 @@ function getYYMMDD() {
  * Gọi ZaloPay API v2 tạo giao dịch thanh toán
  */
 async function createZaloPayTransaction({ orderId, orderCode, customerId, amount, paymentType }) {
-  const config = getConfig();
+  const config = getConfig({ requireCallback: true });
   const transID = Math.floor(100000 + Math.random() * 900000);
   const app_trans_id = `${getYYMMDD()}_${transID}`;
   const app_time = Date.now();
