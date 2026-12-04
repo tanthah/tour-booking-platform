@@ -29,6 +29,7 @@ export const ROUTE_PERMISSIONS = {
   staff: 'user.view',
   customers: 'customer.view',
   auditLogs: 'audit.view',
+  support: 'support.manage',
   settings: 'settings.manage',
 };
 
@@ -161,6 +162,13 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/audit-logs',
     icon: 'ClipboardList',
     required: ROUTE_PERMISSIONS.auditLogs,
+  },
+  {
+    key: 'support',
+    label: 'Trang thông tin & Hỗ trợ',
+    to: '/admin/support',
+    icon: 'HelpCircle',
+    required: ROUTE_PERMISSIONS.support,
   },
   {
     key: 'banners',

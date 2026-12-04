@@ -1,7 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const supportController = require('./support.controller');
-const { authenticate, authorize } = require('../../middlewares/auth.middleware');
+const { authenticate } = require('../authorization/middlewares/authenticate');
+const requirePermission = require('../authorization/middlewares/requirePermission');
+const { PERMISSIONS } = require('../authorization/constants/permissionCodes');
 const { createRateLimiter } = require('../../middlewares/rateLimit.middleware');
 const {
   updatePageValidation,
@@ -22,25 +24,25 @@ router.get('/faqs', supportController.getPublicFaqs);
 router.post('/contacts', contactLimiter, createContactValidation, supportController.createContact);
 
 // ========== ADMIN & STAFF ROUTES ==========
-router.get('/admin/pages', authenticate, authorize('ADMIN', 'STAFF'), supportController.getAdminPages);
+router.get('/admin/pages', authenticate, requirePermission(PERMISSIONS.SUPPORT_MANAGE), supportController.getAdminPages);
 router.put(
   '/admin/pages/:slug',
   authenticate,
-  authorize('ADMIN', 'STAFF'),
+  requirePermission(PERMISSIONS.SUPPORT_MANAGE),
   updatePageValidation,
   supportController.updateAdminPage
 );
 
-router.get('/admin/faqs', authenticate, authorize('ADMIN', 'STAFF'), supportController.getAdminFaqs);
-router.post('/admin/faqs', authenticate, authorize('ADMIN', 'STAFF'), faqBodyValidation, supportController.createAdminFaq);
-router.put('/admin/faqs/:id', authenticate, authorize('ADMIN', 'STAFF'), faqBodyValidation, supportController.updateAdminFaq);
-router.delete('/admin/faqs/:id', authenticate, authorize('ADMIN', 'STAFF'), supportController.deleteAdminFaq);
+router.get('/admin/faqs', authenticate, requirePermission(PERMISSIONS.SUPPORT_MANAGE), supportController.getAdminFaqs);
+router.post('/admin/faqs', authenticate, requirePermission(PERMISSIONS.SUPPORT_MANAGE), faqBodyValidation, supportController.createAdminFaq);
+router.put('/admin/faqs/:id', authenticate, requirePermission(PERMISSIONS.SUPPORT_MANAGE), faqBodyValidation, supportController.updateAdminFaq);
+router.delete('/admin/faqs/:id', authenticate, requirePermission(PERMISSIONS.SUPPORT_MANAGE), supportController.deleteAdminFaq);
 
-router.get('/admin/contacts', authenticate, authorize('ADMIN', 'STAFF'), supportController.getAdminContacts);
+router.get('/admin/contacts', authenticate, requirePermission(PERMISSIONS.SUPPORT_MANAGE), supportController.getAdminContacts);
 router.patch(
   '/admin/contacts/:id',
   authenticate,
-  authorize('ADMIN', 'STAFF'),
+  requirePermission(PERMISSIONS.SUPPORT_MANAGE),
   updateContactValidation,
   supportController.updateAdminContact
 );

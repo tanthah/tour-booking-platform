@@ -33,6 +33,9 @@ const PERMISSIONS = {
   // Quản lý Đánh giá Tour
   REVIEW_MANAGE: 'review.manage',
 
+  // Quản lý Trang thông tin & Hỗ trợ
+  SUPPORT_MANAGE: 'support.manage',
+
   // Quản lý Thanh toán & Hoàn tiền
   PAYMENT_VIEW: 'payment.view',
   REFUND_VIEW: 'refund.view',
@@ -147,6 +150,9 @@ const PERMISSION_META = {
   // Review
   [PERMISSIONS.REVIEW_MANAGE]: { group: 'Review', label: 'Quản lý & phản hồi đánh giá Tour', level: DELEGABLE, optIn: false, requires: [] },
 
+  // Support
+  [PERMISSIONS.SUPPORT_MANAGE]: { group: 'Support', label: 'Quản lý trang thông tin, FAQ & liên hệ hỗ trợ', level: DELEGABLE, optIn: false, requires: [] },
+
   // Customer
   [PERMISSIONS.CUSTOMER_VIEW]: { group: 'Customer', label: 'Xem danh sách & lịch sử đặt tour của khách hàng', level: DELEGABLE, optIn: false, requires: [] },
 
@@ -240,6 +246,7 @@ const GROUP_DEFINITIONS = [
   { module: 'Category', name: 'Danh mục Tour' },
   { module: 'Booking', name: 'Đơn hàng (Booking)' },
   { module: 'Review', name: 'Đánh giá Tour' },
+  { module: 'Support', name: 'Thông tin & Hỗ trợ' },
   { module: 'Customer', name: 'Khách hàng' },
   { module: 'Payment', name: 'Thanh toán' },
   { module: 'Refund', name: 'Hoàn tiền' },

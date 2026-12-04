@@ -111,6 +111,7 @@ function App() {
             <Route path="audit-logs" element={guard(ROUTE_PERMISSIONS.auditLogs, <AuditLogs />)} />
 
             {/* Cài đặt chung & Trang chủ */}
+            <Route path="support" element={guard(ROUTE_PERMISSIONS.support, <SupportManagement />)} />
             <Route path="homepage/banners" element={guard(ROUTE_PERMISSIONS.settings, <BannerManagement />)} />
             <Route path="homepage/destinations" element={guard(ROUTE_PERMISSIONS.settings, <DestinationManagement />)} />
             <Route path="settings" element={guard(ROUTE_PERMISSIONS.settings, <Settings />)} />
