@@ -23,6 +23,7 @@ import SouvenirReviewQueue from './modules/souvenir/pages/SouvenirReviewQueue';
 import BannerManagement from './modules/homepage/pages/BannerManagement';
 import DestinationManagement from './modules/homepage/pages/DestinationManagement';
 import Reviews from './pages/Reviews';
+import SupportManagement from './modules/support/pages/SupportManagement';
 import './index.css';
 
 function App() {
@@ -82,6 +83,7 @@ function App() {
         {/* Routes Cài đặt chung & Trang chủ */}
         <Route path="homepage/banners" element={<BannerManagement />} />
         <Route path="homepage/destinations" element={<DestinationManagement />} />
+        <Route path="support" element={<SupportManagement />} />
         <Route path="settings" element={<Settings />} />
       </Route>
     </Routes>

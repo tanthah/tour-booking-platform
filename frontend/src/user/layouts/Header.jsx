@@ -175,14 +175,6 @@ const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout: 
 
               <Nav.Link
                 as={Link}
-                to="/reviews"
-                className={`header-nav-link ${isActive('/reviews') ? 'active' : ''}`}
-              >
-                Đánh Giá
-              </Nav.Link>
-
-              <Nav.Link
-                as={Link}
                 to="/lien-he"
                 className={`header-nav-link ${isActive('/lien-he') ? 'active' : ''}`}
               >
