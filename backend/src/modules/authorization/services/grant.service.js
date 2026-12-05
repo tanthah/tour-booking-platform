@@ -1,7 +1,7 @@
 const User = require('../../user/user.model');
 const Department = require('../models/department.model');
 const auditLogService = require('../../audit/auditLog.service');
-const notificationService = require('../../notification/notification.service');
+const notificationService = require('../../notifications/services/notification.service');
 const permissionService = require('./permission.service');
 const {
   ALL_PERMISSIONS,

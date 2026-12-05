@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Bell, ChevronLeft, ChevronRight, CheckCheck, Inbox } from 'lucide-react';
-import { getMyNotifications } from '../notification.api';
-import { useNotification } from '../NotificationContext';
+import { getMyNotifications } from '../api/notifications.api';
+import { useNotification } from '../hooks/useNotification';
 import NotificationItem from './NotificationItem';
-import '../notification.css';
+import '../styles/notification.css';
 
 const PAGE_SIZE = 10;
 
@@ -19,8 +19,6 @@ const UserNotificationsList = () => {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError('');
 
     getMyNotifications({
       page,
@@ -32,6 +30,7 @@ const UserNotificationsList = () => {
         const result = response?.data || response;
         setNotifications(result?.notifications || []);
         setPagination(result?.pagination || { total: 0, totalPages: 1 });
+        setError('');
       })
       .catch((err) => {
         if (active) setError(err?.message || 'Không thể tải thông báo. Vui lòng thử lại.');
@@ -44,14 +43,17 @@ const UserNotificationsList = () => {
   }, [filter, page, refreshKey]);
 
   const handleFilterChange = (nextFilter) => {
+    setLoading(true);
     setFilter(nextFilter);
     setPage(1);
   };
 
   const handleMarkRead = async (id) => {
     if (await markAsRead(id)) {
-      if (filter === 'unread') setRefreshKey((current) => current + 1);
-      else {
+      if (filter === 'unread') {
+        setLoading(true);
+        setRefreshKey((current) => current + 1);
+      } else {
         setNotifications((current) => current.map((item) => (
           item._id === id ? { ...item, isRead: true } : item
         )));
@@ -61,8 +63,12 @@ const UserNotificationsList = () => {
 
   const handleMarkAllRead = async () => {
     if (await markAllAsRead()) {
-      if (filter === 'unread') setRefreshKey((current) => current + 1);
-      else setNotifications((current) => current.map((item) => ({ ...item, isRead: true })));
+      if (filter === 'unread') {
+        setLoading(true);
+        setRefreshKey((current) => current + 1);
+      } else {
+        setNotifications((current) => current.map((item) => ({ ...item, isRead: true })));
+      }
     }
   };
 
@@ -72,7 +78,10 @@ const UserNotificationsList = () => {
       const total = Math.max(0, pagination.total - 1);
       const nextTotalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
       setPagination((current) => ({ ...current, total, totalPages: nextTotalPages }));
-      if (page > nextTotalPages) setPage(nextTotalPages);
+      if (page > nextTotalPages) {
+        setLoading(true);
+        setPage(nextTotalPages);
+      }
     }
   };
 
@@ -148,7 +157,10 @@ const UserNotificationsList = () => {
             type="button"
             aria-label="Trang trước"
             disabled={page <= 1 || loading}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
+            onClick={() => {
+              setLoading(true);
+              setPage((current) => Math.max(1, current - 1));
+            }}
           >
             <ChevronLeft size={18} />
           </button>
@@ -156,7 +168,10 @@ const UserNotificationsList = () => {
             type="button"
             aria-label="Trang sau"
             disabled={page >= totalPages || loading}
-            onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+            onClick={() => {
+              setLoading(true);
+              setPage((current) => Math.min(totalPages, current + 1));
+            }}
           >
             <ChevronRight size={18} />
           </button>

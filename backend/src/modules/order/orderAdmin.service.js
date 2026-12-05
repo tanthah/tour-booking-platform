@@ -4,8 +4,8 @@ const couponService = require('../promotions/services/coupon.service');
 const refundService = require('./refund.service');
 const { confirmSlotsForOrder, releaseSlotsForOrder } = require('./order.helper');
 const { getCancelFeePercent, calculateRefundAmount } = require('./booking.policy');
-const notificationService = require('../notification/notification.service');
-const EVENTS = require('../notification/notificationEvents');
+const notificationService = require('../notifications/services/notification.service');
+const EVENTS = require('../notifications/events/notification.events');
 
 const getAllOrdersAdmin = async (queryParams) => {
   const page = parseInt(queryParams.page, 10) || 1;

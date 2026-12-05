@@ -1,4 +1,4 @@
-import { NotificationProvider } from '../modules/notification/NotificationContext';
+import { NotificationProvider } from '../features/notifications/context/NotificationContext';
 import { WishlistProvider } from '../features/wishlist/context/WishlistContext';
 
 /**

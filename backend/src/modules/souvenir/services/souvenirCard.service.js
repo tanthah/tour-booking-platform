@@ -8,6 +8,9 @@ const Tour = require('../../tour/tour.model');
 const TourJourney = require('../../journey/tourJourney.model');
 const Order = require('../../order/order.model');
 const auditLogService = require('../../audit/auditLog.service');
+const notificationService = require('../../notifications/services/notification.service');
+const EVENTS = require('../../notifications/events/notification.events');
+const { PERMISSIONS } = require('../../../common/constants/permission-keys');
 const cardEmailService = require('./cardEmail.service');
 const {
   createHttpError,
@@ -405,6 +408,19 @@ class SouvenirCardService {
       action: 'SOUVENIR_CARD_SUBMITTED',
       resource: `SouvenirCard:${card._id}`,
     });
+
+    // Thông báo realtime cho Admin / Người có quyền duyệt thiệp kỷ niệm (HIGH-06)
+    notificationService
+      .notifyAdminsByPermission(PERMISSIONS.SOUVENIR_CARD_REVIEW, {
+        eventType: EVENTS.ADMIN_CARD_REVIEW,
+        excludeUserId: user?._id,
+        metadata: {
+          cardId: card._id.toString(),
+          albumId: card.album_id?.toString(),
+          customerName: card.customer_name || '',
+        },
+      })
+      .catch(() => {});
 
     return card;
   }

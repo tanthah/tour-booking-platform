@@ -1,5 +1,6 @@
-import { Bell, LogOut, RefreshCw, X } from 'lucide-react';
+import { LogOut, RefreshCw, X } from 'lucide-react';
 import { usePermission } from '../shared/hooks/usePermission';
+import NotificationBell from '../features/notifications/components/NotificationBell';
 
 function Header() {
   const { user, isAdmin, isHead, logout, refreshAuth, permissionNotice, dismissNotice } = usePermission();
@@ -33,9 +34,7 @@ function Header() {
           >
             <RefreshCw size={18} />
           </button>
-          <button className="icon-btn" title="Thông báo">
-            <Bell size={20} />
-          </button>
+          <NotificationBell />
           <div className="user-profile" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <div className="avatar">{initial}</div>
             <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>

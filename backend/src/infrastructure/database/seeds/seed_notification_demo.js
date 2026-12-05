@@ -16,7 +16,7 @@ const Order = require('../../../modules/order/order.model');
 const Album = require('../../../modules/souvenir/models/album.model');
 const AlbumPhoto = require('../../../modules/souvenir/models/albumPhoto.model');
 const SouvenirCard = require('../../../modules/souvenir/models/souvenirCard.model');
-const Notification = require('../../../modules/notification/notification.model');
+const Notification = require('../../../modules/notifications/models/notification.model');
 
 const SEED_TAG = 'tourgo-notification-demo-v1';
 const UPCOMING_MEETING_POINT = '[SEED-NOTI] Điểm tập trung tour mẫu';

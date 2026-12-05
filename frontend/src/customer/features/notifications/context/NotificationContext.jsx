@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import {
   getMyNotifications,
   getUnreadCount as fetchUnreadCountApi,
@@ -6,8 +6,8 @@ import {
   markAllNotificationsRead,
   deleteNotification as deleteNotificationApi,
   createNotificationSocket,
-} from './notification.api';
-import { getCustomerToken } from '../../shared/constants/storageKeys';
+} from '../api/notifications.api';
+import { getCustomerToken } from '../../../shared/constants/storageKeys';
 
 const NotificationContext = createContext(null);
 
@@ -20,7 +20,6 @@ export const NotificationProvider = ({ children, user }) => {
 
   const socketRef = useRef(null);
 
-  // 1. Tải số thông báo chưa đọc
   const refreshUnreadCount = useCallback(async () => {
     const token = getCustomerToken();
     if (!token || !user) {
@@ -31,12 +30,11 @@ export const NotificationProvider = ({ children, user }) => {
       const res = await fetchUnreadCountApi();
       const count = res?.data?.unreadCount ?? res?.unreadCount ?? 0;
       setUnreadCount(count);
-    } catch (err) {
-      console.warn('[Notification] Lỗi lấy số chưa đọc:', err?.message || err);
+    } catch {
+      // Bỏ qua lỗi mạng tạm thời khi đồng bộ số chưa đọc
     }
   }, [user]);
 
-  // 2. Tải danh sách thông báo phân trang
   const fetchNotifications = useCallback(async (page = 1, limit = 20) => {
     const token = getCustomerToken();
     if (!token || !user) return;
@@ -52,14 +50,13 @@ export const NotificationProvider = ({ children, user }) => {
       if (typeof data?.unreadCount === 'number') {
         setUnreadCount(data.unreadCount);
       }
-    } catch (err) {
-      console.error('[Notification] Lỗi tải thông báo:', err?.message || err);
+    } catch {
+      // Giữ nguyên state hiện tại nếu request tạm thời lỗi
     } finally {
       setLoading(false);
     }
   }, [user]);
 
-  // 3. Đánh dấu 1 thông báo đã đọc
   const markAsRead = useCallback(async (id) => {
     try {
       await markNotificationRead(id);
@@ -69,26 +66,22 @@ export const NotificationProvider = ({ children, user }) => {
       );
       if (!target || !target.isRead) setUnreadCount((prev) => Math.max(0, prev - 1));
       return true;
-    } catch (err) {
-      console.error('[Notification] Lỗi đánh dấu đã đọc:', err);
+    } catch {
       return false;
     }
   }, [notifications]);
 
-  // 4. Đánh dấu tất cả đã đọc
   const markAllAsRead = useCallback(async () => {
     try {
       await markAllNotificationsRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
       setUnreadCount(0);
       return true;
-    } catch (err) {
-      console.error('[Notification] Lỗi đánh dấu tất cả đã đọc:', err);
+    } catch {
       return false;
     }
   }, []);
 
-  // 5. Xóa 1 thông báo
   const deleteNotification = useCallback(async (id) => {
     try {
       await deleteNotificationApi(id);
@@ -96,18 +89,15 @@ export const NotificationProvider = ({ children, user }) => {
       setNotifications((prev) => prev.filter((n) => n._id !== id));
       if (target && !target.isRead) setUnreadCount((c) => Math.max(0, c - 1));
       return true;
-    } catch (err) {
-      console.error('[Notification] Lỗi xóa thông báo:', err);
+    } catch {
       return false;
     }
   }, [notifications]);
 
-  // 6. Xóa toast notification nhận realtime
   const clearIncomingToast = useCallback(() => {
     setIncomingToast(null);
   }, []);
 
-  // 7. Khởi tạo socket và lắng nghe sự kiện realtime khi user đăng nhập
   useEffect(() => {
     const token = getCustomerToken();
     if (!token || !user) {
@@ -115,34 +105,31 @@ export const NotificationProvider = ({ children, user }) => {
         socketRef.current.disconnect();
         socketRef.current = null;
       }
-      setUnreadCount(0);
-      setNotifications([]);
-      setIncomingToast(null);
-      return;
+      return undefined;
     }
 
-    // Tải dữ liệu ban đầu
-    refreshUnreadCount();
-    fetchNotifications(1, 10);
+    let active = true;
 
-    // Kết nối Socket.IO
+    getMyNotifications({ page: 1, limit: 10 })
+      .then((res) => {
+        if (!active) return;
+        const data = res?.data || res;
+        setNotifications(data?.notifications || []);
+        if (data?.pagination) setPagination(data.pagination);
+        if (typeof data?.unreadCount === 'number') setUnreadCount(data.unreadCount);
+      })
+      .catch(() => {});
+
     const socket = createNotificationSocket();
-    if (!socket) return;
+    if (!socket) return () => { active = false; };
     socketRef.current = socket;
 
-    // Lắng nghe khi có thông báo mới được server emit
     socket.on('notification:new', (newNotif) => {
-
-      // Cập nhật số chưa đọc
+      if (!active) return;
       setUnreadCount((prev) => prev + 1);
-
-      // Thêm vào danh sách thông báo đầu tiên
       setNotifications((prev) => [newNotif, ...prev]);
-
-      // Kích hoạt toast hiển thị góc màn hình
       setIncomingToast(newNotif);
 
-      // Phát audio nhẹ thông báo (tuỳ chọn)
       try {
         const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
         audio.volume = 0.4;
@@ -153,17 +140,19 @@ export const NotificationProvider = ({ children, user }) => {
     });
 
     return () => {
+      active = false;
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [user, refreshUnreadCount, fetchNotifications]);
+  }, [user]);
 
+  const isAuthenticated = Boolean(user && getCustomerToken());
   const value = {
-    unreadCount,
-    notifications,
+    unreadCount: isAuthenticated ? unreadCount : 0,
+    notifications: isAuthenticated ? notifications : [],
     pagination,
     loading,
-    incomingToast,
+    incomingToast: isAuthenticated ? incomingToast : null,
     refreshUnreadCount,
     fetchNotifications,
     markAsRead,

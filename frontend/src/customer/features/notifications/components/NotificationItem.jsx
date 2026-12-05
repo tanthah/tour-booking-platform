@@ -5,15 +5,17 @@ import {
   CheckCheck,
   CheckCircle2,
   Clock,
+  Compass,
   CreditCard,
   MapPin,
+  Newspaper,
   Package,
   Sparkles,
   Trash2,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { formatRelativeTime, getEventBadge } from '../notificationHelper';
-import '../notification.css';
+import { formatRelativeTime, getEventBadge } from '../utils/notificationHelper';
+import '../styles/notification.css';
 
 const eventIcons = {
   AlertCircle,
@@ -22,8 +24,10 @@ const eventIcons = {
   CheckCheck,
   CheckCircle2,
   Clock,
+  Compass,
   CreditCard,
   MapPin,
+  Newspaper,
   Package,
   Sparkles,
 };

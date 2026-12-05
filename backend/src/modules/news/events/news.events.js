@@ -1,7 +1,7 @@
 const User = require('../../user/user.model');
 const Role = require('../../authorization/models/role.model');
-const notificationService = require('../../notification/notification.service');
-const EVENTS = require('../../notification/notificationEvents');
+const notificationService = require('../../notifications/services/notification.service');
+const EVENTS = require('../../notifications/events/notification.events');
 
 /**
  * Phát thông báo Web realtime cho khách hàng đang hoạt động khi có tin tức mới xuất bản (I.7).

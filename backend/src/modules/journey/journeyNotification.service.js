@@ -1,6 +1,8 @@
 const JourneyNotification = require('./journeyNotification.model');
 const { getJourneyRecipientIds } = require('./journey.helper');
 const { emitJourneyEvent } = require('../../infrastructure/realtime/journey.gateway');
+const notificationService = require('../notifications/services/notification.service');
+const EVENTS = require('../notifications/events/notification.events');
 
 class JourneyNotificationService {
   /**
@@ -38,6 +40,25 @@ class JourneyNotificationService {
           },
         });
       }
+
+      // Hợp nhất thông báo hành trình vào hệ thống thông báo tổng (hiện trên chuông NotificationBell — MED-04)
+      await Promise.allSettled(
+        recipientIds.map((recipientId) =>
+          notificationService.sendCustomerNotification(
+            EVENTS.JOURNEY_UPDATED,
+            recipientId.toString(),
+            {
+              journeyId: journeyId ? journeyId.toString() : null,
+              departureId: departureId ? departureId.toString() : null,
+              journeyEventType: type,
+              title,
+              message,
+              metadata,
+              skipEmail: true,
+            }
+          )
+        )
+      );
 
       return created;
     } catch (error) {

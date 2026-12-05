@@ -3,7 +3,7 @@ import { Navbar, Container, Nav, NavDropdown, Button } from 'react-bootstrap';
 import { Link, useLocation } from 'react-router-dom';
 import Logo from '../shared/components/Logo';
 import useCart from '../features/cart/hooks/useCart';
-import NotificationBell from '../modules/notification/components/NotificationBell';
+import NotificationBell from '../features/notifications/components/NotificationBell';
 import '../styles/header.css';
 
 /**

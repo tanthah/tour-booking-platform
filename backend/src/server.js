@@ -6,7 +6,7 @@ const { PORT, FRONTEND_URL } = require('./config/app.config');
 const { validateEnv } = require('./config/env.validation');
 const { initSocket } = require('./infrastructure/realtime/socket');
 const { startScheduler } = require('./infrastructure/scheduler/scheduler');
-const notificationService = require('./modules/notification/notification.service');
+const notificationService = require('./modules/notifications/services/notification.service');
 
 // Kết nối MongoDB database và khởi động HTTP Express + Socket.IO server
 

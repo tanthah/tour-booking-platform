@@ -3,6 +3,9 @@ const ArticleReview = require('../models/articleReview.model');
 const { buildSafeRegex } = require('../../../common/utils/regex.util');
 const { cleanupRemovedImages } = require('../../../infrastructure/storage/cloudinary.service');
 const { notifyCustomersOnNewsPublished } = require('../events/news.events');
+const notificationService = require('../../notifications/services/notification.service');
+const EVENTS = require('../../notifications/events/notification.events');
+const { PERMISSIONS } = require('../../../common/constants/permission-keys');
 const {
   collectArticleImageEntries,
   assertCuratedSources,
@@ -104,6 +107,19 @@ class NewsWorkflowService {
         ? 'Gửi bản chỉnh sửa của bài đã xuất bản yêu cầu phê duyệt'
         : 'Gửi bài viết yêu cầu phê duyệt',
     });
+
+    // Thông báo realtime cho Admin / Biên tập viên có quyền duyệt bài (HIGH-06)
+    notificationService
+      .notifyAdminsByPermission(PERMISSIONS.ARTICLE_REVIEW, {
+        eventType: EVENTS.ADMIN_ARTICLE_REVIEW,
+        excludeUserId: userId,
+        metadata: {
+          articleId: article._id.toString(),
+          title: isDraftRevision ? (article.draft_version?.title || article.title) : article.title,
+          isDraftRevision,
+        },
+      })
+      .catch(() => {});
 
     return this._populateArticle(article._id);
   }

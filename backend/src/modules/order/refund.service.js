@@ -1,8 +1,8 @@
 const Refund = require('./refund.model');
 const Order = require('./order.model');
 const OrderLog = require('./orderLog.model');
-const notificationService = require('../notification/notification.service');
-const EVENTS = require('../notification/notificationEvents');
+const notificationService = require('../notifications/services/notification.service');
+const EVENTS = require('../notifications/events/notification.events');
 
 /**
  * Refund Service — Quản lý quy trình hoàn tiền theo 4 trạng thái

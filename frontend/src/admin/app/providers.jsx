@@ -1,5 +1,6 @@
 import { createContext, useState, useEffect, useCallback, useRef } from 'react';
 import axiosAdmin from '../shared/lib/api-client';
+import { AdminNotificationProvider } from '../features/notifications/context/AdminNotificationContext';
 import {
   getAdminToken,
   getAdminUser,
@@ -118,7 +119,7 @@ export function AuthProvider({ children }) {
         logout,
       }}
     >
-      {children}
+      <AdminNotificationProvider user={user}>{children}</AdminNotificationProvider>
     </AuthContext.Provider>
   );
 }

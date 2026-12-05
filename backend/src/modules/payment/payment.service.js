@@ -10,8 +10,8 @@ const { verifyCallbackMac } = require('../../infrastructure/zalopay/zalopay-sign
 const { confirmSlotsForOrder } = require('../order/order.helper');
 const couponService = require('../promotions/services/coupon.service');
 const { processZaloPayRefund, expirePendingPayments } = require('./paymentRefund.service');
-const notificationService = require('../notification/notification.service');
-const EVENTS = require('../notification/notificationEvents');
+const notificationService = require('../notifications/services/notification.service');
+const EVENTS = require('../notifications/events/notification.events');
 
 /**
  * Tính số tiền cần thanh toán theo loại (cọc 30%, phần còn lại, hoặc toàn bộ)

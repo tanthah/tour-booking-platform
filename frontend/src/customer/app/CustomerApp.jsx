@@ -5,7 +5,7 @@ import AuthModal from '../modules/user/components/AuthModal';
 import useAuthModal from '../modules/user/useAuthModal';
 import apiClient from '../shared/lib/api-client';
 import ScrollToTop from '../shared/components/ScrollToTop';
-import NotificationToast from '../modules/notification/components/NotificationToast';
+import NotificationToast from '../features/notifications/components/NotificationToast';
 import CustomerProviders from './providers';
 import CustomerRouter from './router';
 import {

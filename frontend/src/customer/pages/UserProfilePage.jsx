@@ -11,8 +11,8 @@ import {
 import UserOrdersList from '../modules/order/components/UserOrdersList';
 import MySouvenirCardsList from '../modules/souvenir/components/MySouvenirCardsList';
 import MyJourneys from '../modules/journey/pages/MyJourneys';
-import UserNotificationsList from '../modules/notification/components/UserNotificationsList';
-import { useNotification } from '../modules/notification/NotificationContext';
+import UserNotificationsList from '../features/notifications/components/UserNotificationsList';
+import { useNotification } from '../features/notifications/hooks/useNotification';
 import UserWishlistList from '../features/wishlist/components/UserWishlistList';
 import userService from '../modules/user/userService';
 import '../styles/tour.css';

@@ -13,7 +13,7 @@ const User = require('../src/modules/user/user.model');
 const Role = require('../src/modules/authorization/models/role.model');
 const Department = require('../src/modules/authorization/models/department.model');
 const AuditLog = require('../src/modules/audit/auditLog.model');
-const Notification = require('../src/modules/notification/notification.model');
+const Notification = require('../src/modules/notifications/models/notification.model');
 const Article = require('../src/modules/news/models/article.model');
 require('../src/modules/news/models/articleCategory.model');
 const TourJourney = require('../src/modules/journey/tourJourney.model');

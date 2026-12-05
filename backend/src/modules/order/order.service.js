@@ -10,8 +10,9 @@ const {
   generateOrderCode, buildOrderItems, reserveSlotsForOrderItems,
   mapBookingCustomers, releaseSlotsForOrder, flagOverdueOrders, expirePendingOrders,
 } = require('./order.helper');
-const notificationService = require('../notification/notification.service');
-const EVENTS = require('../notification/notificationEvents');
+const notificationService = require('../notifications/services/notification.service');
+const EVENTS = require('../notifications/events/notification.events');
+const { PERMISSIONS } = require('../../common/constants/permission-keys');
 
 const supportsTransaction = () => {
   const desc = mongoose.connection?.client?.topology?.description;
@@ -145,6 +146,20 @@ const createOrderFromCart = async (userId, payload) => {
       recipientEmail: order.customer_info?.email,
     });
 
+    // Thông báo realtime cho Admin / Nhân viên có quyền xem đơn hàng (HIGH-06)
+    notificationService
+      .notifyAdminsByPermission(PERMISSIONS.BOOKING_VIEW, {
+        eventType: EVENTS.ADMIN_NEW_ORDER,
+        metadata: {
+          orderId: order._id.toString(),
+          orderCode: order.order_code,
+          tourName: firstTourName,
+          customerName: order.customer_info?.full_name || 'Khách hàng',
+          totalAmount,
+        },
+      })
+      .catch(() => {});
+
     return order;
   } catch (error) {
     if (session) {
@@ -276,6 +291,20 @@ const cancelOrder = async (userId, orderId, cancelReason) => {
     recipientName: order.customer_info?.full_name,
     recipientEmail: order.customer_info?.email,
   });
+
+  // Thông báo realtime cho Admin / Nhân viên xử lý hủy đơn (HIGH-06)
+  notificationService
+    .notifyAdminsByPermission([PERMISSIONS.BOOKING_CANCEL_REVIEW, PERMISSIONS.BOOKING_MANAGE], {
+      eventType: EVENTS.ADMIN_CANCEL_REQUEST,
+      metadata: {
+        orderId: order._id.toString(),
+        orderCode: order.order_code,
+        tourName: firstTourName,
+        customerName: order.customer_info?.full_name || 'Khách hàng',
+        reason: order.cancel_reason,
+      },
+    })
+    .catch(() => {});
 
   return { order, refundAmount, cancelFeeAmount, refund };
 };

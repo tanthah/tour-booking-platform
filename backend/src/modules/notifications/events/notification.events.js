@@ -1,5 +1,5 @@
 /**
- * Danh sách hằng số eventType của module Notification.
+ * Danh sách hằng số eventType của module Notifications.
  * Import file này thay vì hardcode string ở các module nghiệp vụ.
  */
 
@@ -44,8 +44,11 @@ const NOTIFICATION_EVENTS = {
   /** Tin tức du lịch mới được xuất bản (Web notification — I.7) */
   NEWS_PUBLISHED: 'NEWS_PUBLISHED',
 
+  /** Cập nhật hành trình thực tế (hợp nhất JourneyNotification lên chuông tổng — MED-04) */
+  JOURNEY_UPDATED: 'JOURNEY_UPDATED',
+
   // ============================================================
-  // ADMIN EVENTS (dùng sau)
+  // ADMIN / STAFF EVENTS (HIGH-06)
   // ============================================================
   ADMIN_NEW_ORDER: 'ADMIN_NEW_ORDER',
   ADMIN_CANCEL_REQUEST: 'ADMIN_CANCEL_REQUEST',

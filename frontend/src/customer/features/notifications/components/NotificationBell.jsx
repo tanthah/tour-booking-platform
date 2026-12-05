@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useNotification } from '../NotificationContext';
+import { useNotification } from '../hooks/useNotification';
 import NotificationItem from './NotificationItem';
 
 const NotificationBell = () => {
