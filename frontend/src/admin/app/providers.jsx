@@ -1,0 +1,128 @@
+import { createContext, useState, useEffect, useCallback, useRef } from 'react';
+import axiosAdmin from '../shared/lib/api-client';
+import { AdminNotificationProvider } from '../features/notifications/context/AdminNotificationContext';
+import {
+  getAdminToken,
+  getAdminUser,
+  setAdminUser,
+  clearAdminSession,
+} from '../shared/constants/storageKeys';
+
+export const AuthContext = createContext(null);
+
+function sortedPermsKey(perms) {
+  if (!Array.isArray(perms)) return '';
+  return [...perms].sort().join('|');
+}
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(() => getAdminUser());
+  const [loading, setLoading] = useState(() => Boolean(getAdminToken()));
+  const [permissionNotice, setPermissionNotice] = useState(null);
+  const prevPermsKeyRef = useRef(sortedPermsKey(getAdminUser()?.permissions));
+  const initialSyncedRef = useRef(false);
+
+  // Đăng xuất quản trị: chỉ xóa phiên tourgo_admin_*, tuyệt đối không làm rớt phiên Khách hàng (CRIT-02)
+  const logout = useCallback(() => {
+    clearAdminSession();
+    setUser(null);
+    window.location.href = '/admin/login';
+  }, []);
+
+  const updateLocalUser = useCallback((nextUser) => {
+    if (!nextUser) return;
+    setAdminUser(nextUser);
+    prevPermsKeyRef.current = sortedPermsKey(nextUser.permissions);
+    setUser(nextUser);
+  }, []);
+
+  const refreshAuth = useCallback(async ({ silent = true } = {}) => {
+    const token = getAdminToken();
+    if (!token) {
+      setUser(null);
+      setLoading(false);
+      return null;
+    }
+
+    if (!silent) setLoading(true);
+    try {
+      const res = await axiosAdmin.get('/auth/me');
+      const freshUser = res?.data;
+      if (freshUser) {
+        const nextKey = sortedPermsKey(freshUser.permissions);
+        if (initialSyncedRef.current && nextKey !== prevPermsKeyRef.current) {
+          setPermissionNotice('Quyền truy cập của bạn vừa được thay đổi. Giao diện đã tự động cập nhật.');
+        }
+        prevPermsKeyRef.current = nextKey;
+        initialSyncedRef.current = true;
+        setAdminUser(freshUser);
+        setUser(freshUser);
+        return freshUser;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // 1. Gọi /auth/me ngay khi vào khu vực /admin
+  useEffect(() => {
+    refreshAuth({ silent: false });
+  }, [refreshAuth]);
+
+  // 2. Đồng bộ lại khi tab được focus hoặc visible (FR-UI-06)
+  useEffect(() => {
+    const handleFocus = () => {
+      refreshAuth({ silent: true });
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        refreshAuth({ silent: true });
+      }
+    };
+    const handleForceRefresh = () => {
+      refreshAuth({ silent: false });
+    };
+
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('tourgo:refresh-auth', handleForceRefresh);
+
+    // 3. Đồng bộ định kỳ mỗi 60 giây (FR-UI-06, TC-20)
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        refreshAuth({ silent: true });
+      }
+    }, 60000);
+
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('tourgo:refresh-auth', handleForceRefresh);
+      window.clearInterval(intervalId);
+    };
+  }, [refreshAuth]);
+
+  const dismissNotice = useCallback(() => setPermissionNotice(null), []);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        permissionNotice,
+        dismissNotice,
+        refreshAuth,
+        updateLocalUser,
+        logout,
+      }}
+    >
+      <AdminNotificationProvider user={user}>{children}</AdminNotificationProvider>
+    </AuthContext.Provider>
+  );
+}
+
+export const AdminAuthProvider = AuthProvider;
+export default AuthProvider;
