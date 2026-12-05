@@ -8,7 +8,7 @@ const Role = require('../authorization/models/role.model');
 const auditLogService = require('../audit/auditLog.service');
 const journeyService = require('./journey.service');
 const journeyNotificationService = require('./journeyNotification.service');
-const { emitJourneyEvent } = require('./journeySocket.service');
+const { emitJourneyEvent } = require('../../infrastructure/realtime/journey.gateway');
 const { toLocalDateStr, createHttpError } = require('./journey.helper');
 
 class JourneyAdminService {

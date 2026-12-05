@@ -1,23 +1,6 @@
-const { validationResult } = require('express-validator');
 const cartService = require('./cart.service');
-const ApiResponse = require('../../utils/apiResponse');
-const asyncHandler = require('../../utils/asyncHandler');
-
-/**
- * Hàm helper kiểm tra và xử lý lỗi Validation từ express-validator
- */
-const handleValidation = (req, res) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    const formattedErrors = errors.array().map((err) => ({
-      field: err.path,
-      message: err.msg,
-    }));
-    ApiResponse.error(res, 400, 'Dữ liệu không hợp lệ', formattedErrors);
-    return false;
-  }
-  return true;
-};
+const ApiResponse = require('../../common/utils/api-response');
+const asyncHandler = require('../../common/utils/async-handler');
 
 /**
  * Controller: Lấy giỏ hàng hiện tại của user đang đăng nhập
@@ -33,7 +16,6 @@ const getCart = asyncHandler(async (req, res) => {
  * HTTP Method: POST /api/cart/items
  */
 const addItem = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
   const { tour_id } = req.body;
   const cart = await cartService.addItem(req.user._id, tour_id, req.body);
   ApiResponse.success(res, 200, 'Thêm tour vào giỏ hàng thành công', cart);
@@ -44,7 +26,6 @@ const addItem = asyncHandler(async (req, res) => {
  * HTTP Method: PATCH /api/cart/items/:itemId
  */
 const updateItem = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
   const cart = await cartService.updateItem(req.user._id, req.params.itemId, req.body);
   ApiResponse.success(res, 200, 'Cập nhật số lượng thành công', cart);
 });
@@ -54,7 +35,6 @@ const updateItem = asyncHandler(async (req, res) => {
  * HTTP Method: DELETE /api/cart/items/:itemId
  */
 const removeItem = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
   const cart = await cartService.removeItem(req.user._id, req.params.itemId);
   ApiResponse.success(res, 200, 'Xóa tour khỏi giỏ hàng thành công', cart);
 });

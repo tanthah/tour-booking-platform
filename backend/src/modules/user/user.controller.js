@@ -1,34 +1,15 @@
-const { validationResult } = require('express-validator');
 const userService = require('./user.service');
-const ApiResponse = require('../../utils/apiResponse');
-const asyncHandler = require('../../utils/asyncHandler');
+const ApiResponse = require('../../common/utils/api-response');
+const asyncHandler = require('../../common/utils/async-handler');
 const { uploadToCloudinary } = require('../../middlewares/upload.middleware');
-const { CLOUDINARY_FOLDERS } = require('../../config/cloudinaryFolders');
+const { CLOUDINARY_FOLDERS } = require('../../config/cloudinary.config');
 const { safeDeleteFromCloudinary } = require('../../utils/cloudinaryHelper');
-
-/**
- * Hàm helper kiểm tra và xử lý lỗi Validation từ express-validator
- */
-const handleValidation = (req, res) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    const formattedErrors = errors.array().map((err) => ({
-      field: err.path,
-      message: err.msg,
-    }));
-    ApiResponse.error(res, 400, 'Dữ liệu không hợp lệ', formattedErrors);
-    return false;
-  }
-  return true;
-};
 
 /**
  * Controller: Đăng ký tài khoản Customer mới
  * HTTP Method: POST /api/auth/register
  */
 const register = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
-
   const { full_name, phone, email, password } = req.body;
   const result = await userService.register({ full_name, phone, email, password });
 
@@ -40,8 +21,6 @@ const register = asyncHandler(async (req, res) => {
  * HTTP Method: POST /api/auth/verify-otp
  */
 const verifyOtp = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
-
   const { email, otp } = req.body;
   const result = await userService.verifyOtp({ email, otp });
 
@@ -53,8 +32,6 @@ const verifyOtp = asyncHandler(async (req, res) => {
  * HTTP Method: POST /api/auth/resend-otp
  */
 const resendOtp = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
-
   const { email, type } = req.body;
   const result = await userService.resendOtp({ email, type });
 
@@ -66,8 +43,6 @@ const resendOtp = asyncHandler(async (req, res) => {
  * HTTP Method: POST /api/auth/login
  */
 const login = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
-
   const { email, password } = req.body;
   const result = await userService.login({ email, password });
 
@@ -79,8 +54,6 @@ const login = asyncHandler(async (req, res) => {
  * HTTP Method: POST /api/auth/forgot-password
  */
 const forgotPassword = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
-
   const { email } = req.body;
   const result = await userService.forgotPassword({ email });
 
@@ -92,8 +65,6 @@ const forgotPassword = asyncHandler(async (req, res) => {
  * HTTP Method: POST /api/auth/reset-password
  */
 const resetPassword = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
-
   const { email, otp, new_password } = req.body;
   const result = await userService.resetPassword({ email, otp, new_password });
 
@@ -173,8 +144,6 @@ const logout = asyncHandler(async (req, res) => {
  * HTTP Method: POST /api/auth/change-first-password
  */
 const changeFirstPassword = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
-
   const { current_password, new_password } = req.body;
   const result = await userService.changeFirstPassword(req.user._id, {
     current_password,

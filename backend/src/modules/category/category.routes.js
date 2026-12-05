@@ -1,9 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const categoryController = require('./category.controller');
-const { authenticate } = require('../authorization/middlewares/authenticate');
-const requirePermission = require('../authorization/middlewares/requirePermission');
-const { PERMISSIONS } = require('../authorization/constants/permissionCodes');
+const { authenticate } = require('../../common/middlewares/auth.middleware');
+const requirePermission = require('../../common/middlewares/permission.middleware');
+const validate = require('../../common/middlewares/validate.middleware');
+const { PERMISSIONS } = require('../../common/constants/permission-keys');
 const {
   createCategoryValidation,
   updateCategoryValidation,
@@ -17,19 +18,19 @@ const {
 router.get('/active', authenticate, requirePermission(PERMISSIONS.CATEGORY_MANAGE), categoryController.getActiveCategories);
 
 // Endpoint lấy danh sách tất cả danh mục (có phân trang, lọc, tìm kiếm)
-router.get('/', authenticate, requirePermission(PERMISSIONS.CATEGORY_MANAGE), listCategoriesValidation, categoryController.getAllCategories);
+router.get('/', authenticate, requirePermission(PERMISSIONS.CATEGORY_MANAGE), listCategoriesValidation, validate, categoryController.getAllCategories);
 
 // Endpoint tạo danh mục mới
-router.post('/', authenticate, requirePermission(PERMISSIONS.CATEGORY_MANAGE), createCategoryValidation, categoryController.createCategory);
+router.post('/', authenticate, requirePermission(PERMISSIONS.CATEGORY_MANAGE), createCategoryValidation, validate, categoryController.createCategory);
 
 // Endpoint lấy chi tiết danh mục theo ID
-router.get('/:id', authenticate, requirePermission(PERMISSIONS.CATEGORY_MANAGE), categoryIdValidation, categoryController.getCategoryById);
+router.get('/:id', authenticate, requirePermission(PERMISSIONS.CATEGORY_MANAGE), categoryIdValidation, validate, categoryController.getCategoryById);
 
 // Endpoint cập nhật thông tin danh mục
-router.put('/:id', authenticate, requirePermission(PERMISSIONS.CATEGORY_MANAGE), updateCategoryValidation, categoryController.updateCategory);
+router.put('/:id', authenticate, requirePermission(PERMISSIONS.CATEGORY_MANAGE), updateCategoryValidation, validate, categoryController.updateCategory);
 
 // Endpoint xóa mềm danh mục
-router.delete('/:id', authenticate, requirePermission(PERMISSIONS.CATEGORY_MANAGE), categoryIdValidation, categoryController.deleteCategory);
+router.delete('/:id', authenticate, requirePermission(PERMISSIONS.CATEGORY_MANAGE), categoryIdValidation, validate, categoryController.deleteCategory);
 
 module.exports = router;
 

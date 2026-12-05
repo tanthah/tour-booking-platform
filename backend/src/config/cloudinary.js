@@ -1,15 +1,7 @@
-const cloudinary = require('cloudinary').v2;
-const {
-  CLOUDINARY_CLOUD_NAME,
-  CLOUDINARY_API_KEY,
-  CLOUDINARY_API_SECRET,
-} = require('./env');
-
-// Khoi tao cau hinh ket noi Cloudinary SDK voi thong tin tu bien moi truong
-cloudinary.config({
-  cloud_name: CLOUDINARY_CLOUD_NAME,
-  api_key: CLOUDINARY_API_KEY,
-  api_secret: CLOUDINARY_API_SECRET,
-});
+/**
+ * Re-export tạm (Phase 1 -> xóa ở Phase 25).
+ * Module mới hãy import { cloudinary } từ ./cloudinary.config.
+ */
+const { cloudinary } = require('./cloudinary.config');
 
 module.exports = cloudinary;

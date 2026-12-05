@@ -6,7 +6,7 @@ const Tour = require('../tour/tour.model');
 const TourDeparture = require('../tour/tourDeparture.model');
 const Order = require('../order/order.model');
 const journeyNotificationService = require('./journeyNotification.service');
-const { emitJourneyEvent } = require('./journeySocket.service');
+const { emitJourneyEvent } = require('../../infrastructure/realtime/journey.gateway');
 const {
   VALID_CUSTOMER_ORDER_STATUSES,
   isJourneyAdmin,

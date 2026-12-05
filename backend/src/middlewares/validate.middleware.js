@@ -1,15 +1,5 @@
-const { validationResult } = require('express-validator');
-const ApiResponse = require('../utils/apiResponse');
-
 /**
- * Middleware tự động kiểm tra kết quả validation của express-validator
+ * Re-export tạm (Phase 1 -> xóa ở Phase 25).
+ * Module mới hãy import từ ../common/middlewares/validate.middleware.
  */
-const validate = (req, res, next) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    return ApiResponse.error(res, 400, 'Dữ liệu không hợp lệ', errors.array());
-  }
-  next();
-};
-
-module.exports = validate;
+module.exports = require('../common/middlewares/validate.middleware');

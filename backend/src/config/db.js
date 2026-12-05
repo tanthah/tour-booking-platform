@@ -1,15 +1,11 @@
-const mongoose = require('mongoose');
-const { MONGO_URI } = require('./env');
+/**
+ * Re-export tạm (Phase 1/2 -> xóa ở Phase 25).
+ * Module mới hãy import { connectDB } từ ../infrastructure/database/mongoose
+ * và { MONGO_URI, getDatabaseConfig } từ ./database.config.
+ */
+const { connectDB } = require('../infrastructure/database/mongoose');
+const { MONGO_URI } = require('./database.config');
 
-// Hàm thực hiện kết nối tới MongoDB Database bằng Mongoose ODM
-const connectDB = async () => {
-  try {
-    const conn = await mongoose.connect(MONGO_URI);
-    console.log(`MongoDB connected: ${conn.connection.host}`);
-  } catch (error) {
-    console.error(`MongoDB connection error: ${error.message}`);
-    process.exit(1);
-  }
-};
+connectDB.MONGO_URI = MONGO_URI;
 
 module.exports = connectDB;

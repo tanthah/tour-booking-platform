@@ -1,11 +1,12 @@
 const express = require('express');
 const router = express.Router();
 const reviewController = require('./review.controller');
-const { authenticate } = require('../authorization/middlewares/authenticate');
-const requirePermission = require('../authorization/middlewares/requirePermission');
-const { PERMISSIONS } = require('../authorization/constants/permissionCodes');
+const { authenticate } = require('../../common/middlewares/auth.middleware');
+const requirePermission = require('../../common/middlewares/permission.middleware');
+const validate = require('../../common/middlewares/validate.middleware');
+const { PERMISSIONS } = require('../../common/constants/permission-keys');
 const { upload } = require('../../middlewares/upload.middleware');
-const { createRateLimiter } = require('../../middlewares/rateLimit.middleware');
+const { createRateLimiter } = require('../../common/middlewares/rateLimit.middleware');
 const {
   getPublicReviewsValidation,
   getReviewsValidation,
@@ -39,6 +40,7 @@ router.patch(
   authenticate,
   requirePermission(PERMISSIONS.REVIEW_MANAGE),
   updateReviewStatusValidation,
+  validate,
   reviewController.updateReviewStatus
 );
 router.patch(
@@ -46,22 +48,24 @@ router.patch(
   authenticate,
   requirePermission(PERMISSIONS.REVIEW_MANAGE),
   replyReviewValidation,
+  validate,
   reviewController.replyToReview
 );
 
 // ========== PUBLIC & CUSTOMER ROUTES ==========
 
 // Lấy danh sách đánh giá công khai (Trang chủ & Trang /reviews)
-router.get('/public', getPublicReviewsValidation, reviewController.getLatestPublicReviews);
+router.get('/public', getPublicReviewsValidation, validate, reviewController.getLatestPublicReviews);
 
 // Lấy danh sách đánh giá của Tour (Public)
-router.get('/tour/:tourId', getReviewsValidation, reviewController.getTourReviews);
+router.get('/tour/:tourId', getReviewsValidation, validate, reviewController.getTourReviews);
 
 // Kiểm tra điều kiện đánh giá của User cho 1 Tour (Yêu cầu đăng nhập)
 router.get(
   '/eligibility/:tourId',
   authenticate,
   checkEligibilityValidation,
+  validate,
   reviewController.checkEligibility
 );
 
@@ -75,6 +79,7 @@ router.post(
   createReviewLimiter,
   upload.array('images', MAX_REVIEW_IMAGES),
   uploadReviewImagesValidation,
+  validate,
   reviewController.uploadReviewImages
 );
 
@@ -85,6 +90,7 @@ router.post(
   createReviewLimiter,
   optionalReviewUpload,
   createReviewValidation,
+  validate,
   reviewController.createReview
 );
 

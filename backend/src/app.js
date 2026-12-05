@@ -1,7 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const routes = require('./routes');
-const errorMiddleware = require('./middlewares/error.middleware');
+const errorHandlerMiddleware = require('./common/middlewares/error-handler.middleware');
 
 const app = express();
 
@@ -19,6 +19,6 @@ app.get('/health', (req, res) => {
 });
 
 // Middleware xử lý lỗi tập trung (Error Handler Middleware - phải đặt sau tất cả các routes)
-app.use(errorMiddleware);
+app.use(errorHandlerMiddleware);
 
 module.exports = app;

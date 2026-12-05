@@ -1,23 +1,21 @@
-const { validationResult } = require('express-validator');
 const orderService = require('./order.service');
-const ApiResponse = require('../../utils/apiResponse');
-const asyncHandler = require('../../utils/asyncHandler');
+const ApiResponse = require('../../common/utils/api-response');
+const asyncHandler = require('../../common/utils/async-handler');
+const { getUserRoleCode } = require('../../common/middlewares/role.middleware');
+const { ROLES } = require('../../common/constants/roles');
+const { PERMISSIONS } = require('../../common/constants/permission-keys');
 
-const handleValidation = (req, res) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    const formattedErrors = errors.array().map((err) => ({
-      field: err.path,
-      message: err.msg,
-    }));
-    ApiResponse.error(res, 400, 'Dữ liệu không hợp lệ', formattedErrors);
-    return false;
-  }
-  return true;
+/**
+ * Kiểm tra tài khoản có quyền xem đơn hàng ở vai trò quản trị theo RBAC v2.0
+ */
+const hasBookingViewAccess = (user) => {
+  const roleCode = getUserRoleCode(user);
+  if (roleCode === ROLES.ADMIN) return true;
+  const permissions = Array.isArray(user?.permissions) ? user.permissions : [];
+  return permissions.includes(PERMISSIONS.BOOKING_VIEW);
 };
 
 const checkout = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
   await orderService.expirePendingOrders();
   const order = await orderService.createOrderFromCart(req.user._id, req.body);
   ApiResponse.success(res, 201, 'Đặt tour thành công', order);
@@ -30,14 +28,16 @@ const getMyOrders = asyncHandler(async (req, res) => {
 });
 
 const getOrderDetail = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
-  const userRoles = req.user.roles || [];
-  const order = await orderService.getOrderDetail(req.user._id, req.params.id, userRoles);
+  const isStaff = hasBookingViewAccess(req.user);
+  const order = await orderService.getOrderDetail(
+    req.user._id,
+    req.params.id,
+    isStaff ? ['ADMIN', 'STAFF'] : []
+  );
   ApiResponse.success(res, 200, 'Lấy chi tiết đơn hàng thành công', order);
 });
 
 const cancelOrder = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
   const result = await orderService.cancelOrder(req.user._id, req.params.id, req.body.cancel_reason);
   ApiResponse.success(res, 200, 'Hủy đơn hàng thành công', result);
 });
@@ -49,7 +49,6 @@ const getAllOrdersAdmin = asyncHandler(async (req, res) => {
 });
 
 const updateOrderStatus = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
   const order = await orderService.updateOrderStatus(req.params.id, req.body, req.user._id);
   ApiResponse.success(res, 200, 'Cập nhật trạng thái đơn hàng thành công', order);
 });
@@ -65,7 +64,6 @@ const companyCancel = asyncHandler(async (req, res) => {
 });
 
 const resolveOverdue = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
   const result = await orderService.resolveOverdueOrder(req.params.id, req.user._id, req.body);
   ApiResponse.success(res, 200, 'Xử lý đơn quá hạn thành công', result);
 });
@@ -76,7 +74,11 @@ const addOrderNote = asyncHandler(async (req, res) => {
 });
 
 const getOrderLogs = asyncHandler(async (req, res) => {
-  const logs = await orderService.getOrderLogs(req.params.id);
+  const isStaff = hasBookingViewAccess(req.user);
+  const logs = await orderService.getOrderLogs(req.params.id, {
+    userId: req.user._id,
+    isStaff,
+  });
   ApiResponse.success(res, 200, 'Lấy nhật ký đơn hàng thành công', logs);
 });
 

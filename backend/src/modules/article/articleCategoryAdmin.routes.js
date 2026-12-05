@@ -1,9 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const articleCategoryController = require('./articleCategory.controller');
-const { authenticate } = require('../authorization/middlewares/authenticate');
-const requirePermission = require('../authorization/middlewares/requirePermission');
-const { PERMISSIONS } = require('../authorization/constants/permissionCodes');
+const { authenticate } = require('../../common/middlewares/auth.middleware');
+const requirePermission = require('../../common/middlewares/permission.middleware');
+const validate = require('../../common/middlewares/validate.middleware');
+const { PERMISSIONS } = require('../../common/constants/permission-keys');
 const {
   createCategoryValidation,
   updateCategoryValidation,
@@ -20,18 +21,18 @@ router.get('/', articleCategoryController.getAllCategories);
 router.get('/active', articleCategoryController.getActiveCategories);
 
 // Lấy chi tiết danh mục theo ID
-router.get('/:id', idParamValidation, articleCategoryController.getCategoryById);
+router.get('/:id', idParamValidation, validate, articleCategoryController.getCategoryById);
 
 // Tạo danh mục mới
-router.post('/', createCategoryValidation, articleCategoryController.createCategory);
+router.post('/', createCategoryValidation, validate, articleCategoryController.createCategory);
 
 // Cập nhật danh mục
-router.put('/:id', updateCategoryValidation, articleCategoryController.updateCategory);
+router.put('/:id', updateCategoryValidation, validate, articleCategoryController.updateCategory);
 
 // Bật / tắt trạng thái hoạt động của danh mục
-router.patch('/:id/status', idParamValidation, articleCategoryController.toggleCategoryStatus);
+router.patch('/:id/status', idParamValidation, validate, articleCategoryController.toggleCategoryStatus);
 
 // Xóa danh mục
-router.delete('/:id', idParamValidation, articleCategoryController.deleteCategory);
+router.delete('/:id', idParamValidation, validate, articleCategoryController.deleteCategory);
 
 module.exports = router;

@@ -1,18 +1,14 @@
 const Notification = require('./notification.model');
 const EVENTS = require('./notificationEvents');
-const notificationEmailService = require('../email/notificationEmail.service');
-
-// ============================================================
-//  SINGLETON: lưu io instance được khởi tạo từ server.js
-// ============================================================
-let _io = null;
+const notificationEmailService = require('../../infrastructure/mailer/notification-email.service');
+const notificationsGateway = require('../../infrastructure/realtime/notifications.gateway');
 
 /**
  * Gọi 1 lần duy nhất trong server.js sau khi tạo io.
  * @param {object} io - Socket.IO Server instance
  */
 const setIO = (io) => {
-  _io = io;
+  notificationsGateway.setIO(io);
 };
 
 // ============================================================
@@ -199,11 +195,7 @@ const sendCustomerNotification = async (eventType, userId, data = {}) => {
  * Room name: `customer:{userId}`
  */
 const emitToCustomer = (userId, eventName, payload) => {
-  if (!_io || !userId) return;
-  _io.to(`customer:${userId.toString()}`).emit(eventName, {
-    ...payload,
-    timestamp: new Date().toISOString(),
-  });
+  notificationsGateway.emitToCustomer(userId, eventName, payload);
 };
 
 /**
@@ -228,9 +220,7 @@ const sendAdminNotification = async ({
       link,
       metadata,
     });
-    if (_io) {
-      _io.to(`customer:${recipientId.toString()}`).emit('notification:new', doc);
-    }
+    notificationsGateway.emitToRoom(`customer:${recipientId.toString()}`, 'notification:new', doc);
     return doc;
   } catch (err) {
     console.error('[NotificationService] Lỗi gửi admin notification:', err.message);

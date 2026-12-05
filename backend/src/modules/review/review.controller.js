@@ -1,25 +1,10 @@
-const { validationResult } = require('express-validator');
 const reviewService = require('./review.service');
 const reviewPublicService = require('./reviewPublic.service');
 const reviewAdminService = require('./reviewAdmin.service');
-const ApiResponse = require('../../utils/apiResponse');
-const asyncHandler = require('../../utils/asyncHandler');
-
-const handleValidation = (req, res) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    const formattedErrors = errors.array().map((err) => ({
-      field: err.path,
-      message: err.msg,
-    }));
-    ApiResponse.error(res, 400, 'Dữ liệu không hợp lệ', formattedErrors);
-    return false;
-  }
-  return true;
-};
+const ApiResponse = require('../../common/utils/api-response');
+const asyncHandler = require('../../common/utils/async-handler');
 
 const getLatestPublicReviews = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
   const result = await reviewPublicService.getPublicReviews(req.query);
   ApiResponse.success(res, 200, 'Lấy danh sách đánh giá thành công', result);
 });
@@ -29,7 +14,6 @@ const getLatestPublicReviews = asyncHandler(async (req, res) => {
  * GET /api/reviews/tour/:tourId
  */
 const getTourReviews = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
   const result = await reviewService.getReviewsByTour(req.params.tourId, req.query);
   ApiResponse.success(res, 200, 'Lấy danh sách đánh giá thành công', result);
 });
@@ -39,7 +23,6 @@ const getTourReviews = asyncHandler(async (req, res) => {
  * GET /api/reviews/eligibility/:tourId
  */
 const checkEligibility = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
   const result = await reviewService.checkReviewEligibility(
     req.user._id,
     req.params.tourId,
@@ -62,7 +45,6 @@ const getMyReviewedKeys = asyncHandler(async (req, res) => {
  * POST /api/reviews/upload-images
  */
 const uploadReviewImages = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
   const uploaded = await reviewService.uploadReviewImages(req.user._id, req.body, req.files || []);
   ApiResponse.success(res, 200, 'Tải ảnh đánh giá thành công', uploaded);
 });
@@ -72,7 +54,6 @@ const uploadReviewImages = asyncHandler(async (req, res) => {
  * POST /api/reviews
  */
 const createReview = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
   const review = await reviewService.createReview(req.user._id, req.body, req.files || []);
   ApiResponse.success(res, 201, 'Gửi đánh giá thành công', review);
 });
@@ -91,7 +72,6 @@ const getAdminReviews = asyncHandler(async (req, res) => {
  * PATCH /api/reviews/admin/:id/status
  */
 const updateReviewStatus = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
   const review = await reviewAdminService.updateReviewStatus(req.params.id, req.body.status);
   ApiResponse.success(res, 200, 'Cập nhật trạng thái đánh giá thành công', review);
 });
@@ -101,7 +81,6 @@ const updateReviewStatus = asyncHandler(async (req, res) => {
  * PATCH /api/reviews/admin/:id/reply
  */
 const replyToReview = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
   const review = await reviewAdminService.replyToReview(
     req.params.id,
     req.user._id,

@@ -1,9 +1,5 @@
 /**
- * Higher-Order Function bọc các hàm bất đồng bộ (async/await) trong Express Controller/Middleware
- * Tự động catch các lỗi bất đồng bộ và chuyển tiếp tới Error Handling Middleware qua hàm next()
+ * Re-export tạm (Phase 1 -> xóa ở Phase 25).
+ * Module mới hãy import từ ../common/utils/async-handler.
  */
-const asyncHandler = (fn) => (req, res, next) => {
-  Promise.resolve(fn(req, res, next)).catch(next);
-};
-
-module.exports = asyncHandler;
+module.exports = require('../common/utils/async-handler');

@@ -1,7 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const cartController = require('./cart.controller');
-const { authenticate, authorize } = require('../authorization/middlewares/authenticate');
+const { authenticate, authorize } = require('../../common/middlewares/auth.middleware');
+const validate = require('../../common/middlewares/validate.middleware');
 const {
   addItemValidation,
   updateItemValidation,
@@ -15,12 +16,12 @@ const auth = [authenticate, authorize('CUSTOMER', 'ADMIN', 'STAFF')];
 router.get('/', ...auth, cartController.getCart);
 
 // Thêm tour vào giỏ hàng (gộp nếu đã có)
-router.post('/items', ...auth, addItemValidation, cartController.addItem);
+router.post('/items', ...auth, addItemValidation, validate, cartController.addItem);
 
 // Cập nhật số lượng item trong giỏ
-router.patch('/items/:itemId', ...auth, updateItemValidation, cartController.updateItem);
+router.patch('/items/:itemId', ...auth, updateItemValidation, validate, cartController.updateItem);
 
 // Xóa tour khỏi giỏ hàng
-router.delete('/items/:itemId', ...auth, removeItemValidation, cartController.removeItem);
+router.delete('/items/:itemId', ...auth, removeItemValidation, validate, cartController.removeItem);
 
 module.exports = router;

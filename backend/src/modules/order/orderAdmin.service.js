@@ -120,6 +120,8 @@ const confirmDeposit = async (orderId, staffId = null) => {
   order.payment_status = 'DEPOSIT_PAID';
   order.order_status = 'DEPOSIT_CONFIRMED';
   await order.save();
+  // Chuyển chỗ từ reserved_slots sang booked_slots khi xác nhận cọc thủ công (CRIT-06)
+  await confirmSlotsForOrder(order);
 
   await OrderLog.create({
     order_id: order._id,
@@ -297,8 +299,33 @@ const addOrderNote = async (orderId, staffId, content) => {
   });
 };
 
-const getOrderLogs = async (orderId) => {
-  return OrderLog.find({ order_id: orderId })
+const getOrderLogs = async (orderId, options = {}) => {
+  const { userId = null, isStaff = false } = options;
+
+  const order = await Order.findById(orderId).select('user_id').lean();
+  if (!order) {
+    const err = new Error('Đơn hàng không tồn tại.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  // Chặn IDOR (CRIT-01): không phải nhân viên có quyền booking.view thì bắt buộc phải là chủ đơn
+  if (!isStaff) {
+    const isOwner = Boolean(userId && order.user_id && order.user_id.toString() === userId.toString());
+    if (!isOwner) {
+      const err = new Error('Bạn không có quyền xem nhật ký đơn hàng này.');
+      err.statusCode = 403;
+      throw err;
+    }
+  }
+
+  const filter = { order_id: orderId };
+  // Khách hàng tuyệt đối không được thấy ghi chú nội bộ nhân viên (STAFF_NOTE)
+  if (!isStaff) {
+    filter.action = { $ne: 'STAFF_NOTE' };
+  }
+
+  return OrderLog.find(filter)
     .populate('performed_by', 'full_name email')
     .sort({ created_at: -1 })
     .lean();

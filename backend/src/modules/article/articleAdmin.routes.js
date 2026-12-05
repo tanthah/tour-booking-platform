@@ -2,9 +2,10 @@ const express = require('express');
 const router = express.Router();
 const articleController = require('./article.controller');
 const articleAdminController = require('./articleAdmin.controller');
-const { authenticate } = require('../authorization/middlewares/authenticate');
-const requirePermission = require('../authorization/middlewares/requirePermission');
-const { PERMISSIONS } = require('../authorization/constants/permissionCodes');
+const { authenticate } = require('../../common/middlewares/auth.middleware');
+const requirePermission = require('../../common/middlewares/permission.middleware');
+const validate = require('../../common/middlewares/validate.middleware');
+const { PERMISSIONS } = require('../../common/constants/permission-keys');
 const {
   createArticleValidation,
   updateArticleValidation,
@@ -29,6 +30,7 @@ router.get(
   '/',
   requirePermission(PERMISSIONS.ARTICLE_VIEW),
   listArticlesValidation,
+  validate,
   articleController.getAdminArticles
 );
 
@@ -37,6 +39,7 @@ router.get(
   '/:id',
   requirePermission(PERMISSIONS.ARTICLE_VIEW),
   idParamValidation,
+  validate,
   articleController.getAdminArticleById
 );
 
@@ -45,6 +48,7 @@ router.get(
   '/:id/history',
   requirePermission(PERMISSIONS.ARTICLE_VIEW),
   idParamValidation,
+  validate,
   articleAdminController.getReviewHistory
 );
 
@@ -53,6 +57,7 @@ router.post(
   '/',
   requirePermission(PERMISSIONS.ARTICLE_CREATE),
   createArticleValidation,
+  validate,
   articleController.createArticle
 );
 
@@ -61,6 +66,7 @@ router.put(
   '/:id',
   requirePermission(PERMISSIONS.ARTICLE_UPDATE),
   updateArticleValidation,
+  validate,
   articleController.updateArticle
 );
 
@@ -69,6 +75,7 @@ router.post(
   '/:id/submit',
   requirePermission(PERMISSIONS.ARTICLE_UPDATE),
   idParamValidation,
+  validate,
   articleAdminController.submitForReview
 );
 
@@ -77,6 +84,7 @@ router.post(
   '/:id/approve',
   requirePermission(PERMISSIONS.ARTICLE_REVIEW),
   idParamValidation,
+  validate,
   articleAdminController.approveArticle
 );
 
@@ -85,6 +93,7 @@ router.post(
   '/:id/request-changes',
   requirePermission(PERMISSIONS.ARTICLE_REVIEW),
   requestChangesValidation,
+  validate,
   articleAdminController.requestChanges
 );
 
@@ -93,6 +102,7 @@ router.post(
   '/:id/publish',
   requirePermission(PERMISSIONS.ARTICLE_PUBLISH),
   idParamValidation,
+  validate,
   articleAdminController.publishArticle
 );
 
@@ -101,6 +111,7 @@ router.patch(
   '/:id/publish',
   requirePermission(PERMISSIONS.ARTICLE_PUBLISH),
   idParamValidation,
+  validate,
   articleController.togglePublishStatus
 );
 
@@ -109,6 +120,7 @@ router.post(
   '/:id/archive',
   requirePermission(PERMISSIONS.ARTICLE_MANAGE),
   idParamValidation,
+  validate,
   articleAdminController.archiveArticle
 );
 
@@ -117,6 +129,7 @@ router.post(
   '/:id/assign',
   requirePermission(PERMISSIONS.ARTICLE_MANAGE),
   assignValidation,
+  validate,
   articleAdminController.assignArticle
 );
 
@@ -125,6 +138,7 @@ router.delete(
   '/:id/assign',
   requirePermission(PERMISSIONS.ARTICLE_MANAGE),
   idParamValidation,
+  validate,
   articleAdminController.unassignArticle
 );
 
@@ -133,6 +147,7 @@ router.delete(
   '/:id',
   requirePermission(PERMISSIONS.ARTICLE_MANAGE),
   idParamValidation,
+  validate,
   articleController.deleteArticle
 );
 

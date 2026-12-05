@@ -1,9 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const paymentController = require('./payment.controller');
-const { authenticate } = require('../authorization/middlewares/authenticate');
-const requirePermission = require('../authorization/middlewares/requirePermission');
-const { PERMISSIONS } = require('../authorization/constants/permissionCodes');
+const { authenticate } = require('../../common/middlewares/auth.middleware');
+const requirePermission = require('../../common/middlewares/permission.middleware');
+const validate = require('../../common/middlewares/validate.middleware');
+const { PERMISSIONS } = require('../../common/constants/permission-keys');
 const {
   createPaymentValidation,
   getPaymentStatusValidation,
@@ -15,6 +16,7 @@ router.post(
   '/zalopay/create',
   authenticate,
   createPaymentValidation,
+  validate,
   paymentController.createPayment
 );
 
@@ -26,6 +28,7 @@ router.get(
   '/:paymentId/status',
   authenticate,
   getPaymentStatusValidation,
+  validate,
   paymentController.getPaymentStatus
 );
 
@@ -38,6 +41,7 @@ router.post(
   authenticate,
   requirePermission(PERMISSIONS.REFUND_PROCESS),
   processRefundValidation,
+  validate,
   paymentController.processRefund
 );
 

@@ -6,8 +6,9 @@ const {
   refundZaloPayTransaction,
   getYYMMDD,
   getConfig,
-} = require('./zalopay.service');
+} = require('../../infrastructure/zalopay/zalopay.client');
 const { releaseSlotsForOrder } = require('../order/order.helper');
+const couponService = require('../coupon/coupon.service');
 
 /**
  * Xử lý hoàn tiền qua ZaloPay API (chỉ Admin)
@@ -121,28 +122,46 @@ async function expirePendingPayments() {
       // Giao dịch đã được xử lý bởi tiến trình khác.
       if (!updatedPayment) continue;
 
-      const order = await Order.findById(p.order_id);
+      // Đồng bộ nguyên tử trạng thái đơn PENDING_PAYMENT (chưa thanh toán) sang CANCELLED
+      // khi mã QR hết hạn 15 phút để đảm bảo giải phóng chỗ & coupon đúng 1 lần, tránh rò rỉ slot (CRIT-06)
+      const expiredOrder = await Order.findOneAndUpdate(
+        {
+          _id: p.order_id,
+          order_status: 'PENDING_PAYMENT',
+          $or: [{ paid_amount: 0 }, { paid_amount: { $exists: false } }, { paid_amount: null }],
+        },
+        {
+          $set: {
+            order_status: 'CANCELLED',
+            payment_status: 'FAILED',
+            cancel_reason: 'Hết hạn thanh toán mã QR ZaloPay (quá 15 phút)',
+          },
+        },
+        { new: true }
+      );
 
-      if (
-        order &&
-        order.order_status === 'PENDING_PAYMENT' &&
-        (!order.paid_amount || order.paid_amount === 0)
-      ) {
+      if (expiredOrder) {
         try {
-          await releaseSlotsForOrder(order);
+          await releaseSlotsForOrder(expiredOrder);
         } catch {
           // Bỏ qua lỗi giải phóng slot nếu có sự cố
+        }
+
+        try {
+          await couponService.releaseCouponReservation(expiredOrder._id);
+        } catch {
+          // Bỏ qua lỗi hoàn lượt coupon nếu đơn không dùng coupon
         }
 
         const transactionId =
           p.app_trans_id || `PAYMENT_ID:${p._id}`;
 
         await OrderLog.create({
-          order_id: order._id,
+          order_id: expiredOrder._id,
           action: 'PAYMENT_EXPIRED',
           description:
             `Giao dịch ZaloPay #${transactionId} đã hết hạn 15 phút. ` +
-            'Hệ thống giải phóng chỗ giữ tạm.',
+            'Hệ thống tự động hủy đơn chờ thanh toán và giải phóng chỗ giữ tạm.',
           metadata: {
             app_trans_id: p.app_trans_id || null,
             payment_id: p._id,

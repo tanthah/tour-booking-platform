@@ -1,19 +1,26 @@
-const { validationResult } = require('express-validator');
 const paymentService = require('./payment.service');
-const ApiResponse = require('../../utils/apiResponse');
-const asyncHandler = require('../../utils/asyncHandler');
+const ApiResponse = require('../../common/utils/api-response');
+const asyncHandler = require('../../common/utils/async-handler');
+const { getUserRoleCode } = require('../../common/middlewares/role.middleware');
+const { ROLES } = require('../../common/constants/roles');
+const { PERMISSIONS } = require('../../common/constants/permission-keys');
 
-const handleValidation = (req, res) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    const formattedErrors = errors.array().map((err) => ({
-      field: err.path,
-      message: err.msg,
-    }));
-    ApiResponse.error(res, 400, 'Dữ liệu không hợp lệ', formattedErrors);
-    return false;
+/**
+ * Chuẩn hóa kiểm tra quyền xem giao dịch thanh toán theo RBAC v2.0 (HIGH-01)
+ */
+const resolvePaymentAccessRoles = (user) => {
+  const roleCode = getUserRoleCode(user);
+  if (roleCode === ROLES.ADMIN) {
+    return ['ADMIN'];
   }
-  return true;
+  const permissions = Array.isArray(user?.permissions) ? user.permissions : [];
+  if (
+    permissions.includes(PERMISSIONS.PAYMENT_VIEW) ||
+    permissions.includes(PERMISSIONS.BOOKING_VIEW)
+  ) {
+    return ['STAFF'];
+  }
+  return ['CUSTOMER'];
 };
 
 /**
@@ -21,7 +28,6 @@ const handleValidation = (req, res) => {
  * Khách hàng tạo giao dịch thanh toán ZaloPay (cọc 30% hoặc thanh toán số dư)
  */
 const createPayment = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
   const result = await paymentService.createPayment(req.user._id, req.body);
   ApiResponse.success(res, 201, 'Tạo giao dịch ZaloPay thành công', result);
 });
@@ -45,12 +51,11 @@ const handleZaloPayCallback = async (req, res) => {
  * Kiểm tra trạng thái giao dịch & thời gian còn lại của mã QR
  */
 const getPaymentStatus = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
-  const userRole = req.user?.role?.name || req.user?.role || 'CUSTOMER';
+  const accessRoles = resolvePaymentAccessRoles(req.user);
   const result = await paymentService.getPaymentStatus(
     req.params.paymentId,
     req.user._id,
-    [userRole]
+    accessRoles
   );
   ApiResponse.success(res, 200, 'Lấy trạng thái thanh toán thành công', result);
 });
@@ -60,11 +65,11 @@ const getPaymentStatus = asyncHandler(async (req, res) => {
  * Lấy lịch sử tất cả các giao dịch thanh toán của một đơn hàng
  */
 const getPaymentsByOrder = asyncHandler(async (req, res) => {
-  const userRole = req.user?.role?.name || req.user?.role || 'CUSTOMER';
+  const accessRoles = resolvePaymentAccessRoles(req.user);
   const result = await paymentService.getPaymentsByOrder(
     req.params.orderId,
     req.user._id,
-    [userRole]
+    accessRoles
   );
   ApiResponse.success(res, 200, 'Lấy lịch sử thanh toán đơn hàng thành công', result);
 });
@@ -74,7 +79,6 @@ const getPaymentsByOrder = asyncHandler(async (req, res) => {
  * Admin phê duyệt và gọi ZaloPay API hoàn tiền
  */
 const processRefund = asyncHandler(async (req, res) => {
-  if (!handleValidation(req, res)) return;
   const result = await paymentService.processZaloPayRefund({
     cancellationId: req.params.cancellationId,
     adminId: req.user._id,

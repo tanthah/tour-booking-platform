@@ -35,10 +35,11 @@ class ArticleService {
       category_id: data.category_id,
       tags: Array.isArray(data.tags) ? data.tags.map((t) => t.trim()).filter(Boolean) : [],
       related_tour_ids: Array.isArray(data.related_tour_ids) ? data.related_tour_ids : [],
-      status: data.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
+      // Chặn bypass quy trình kiểm duyệt (CRIT-07): bài mới tạo luôn bắt buộc ở trạng thái DRAFT
+      status: 'DRAFT',
       is_featured: Boolean(data.is_featured),
       created_by: userId,
-      published_at: data.status === 'PUBLISHED' ? new Date() : null,
+      published_at: null,
     };
 
     const article = new Article(articleData);
@@ -94,11 +95,13 @@ class ArticleService {
     if (data.related_tour_ids !== undefined) article.related_tour_ids = data.related_tour_ids;
     if (data.is_featured !== undefined) article.is_featured = Boolean(data.is_featured);
 
+    // Chặn bypass quy trình kiểm duyệt (CRIT-07): không cho tự gán PUBLISHED/APPROVED qua updateArticle
     if (data.status) {
       if (data.status === 'PUBLISHED' && article.status !== 'PUBLISHED') {
-        article.published_at = new Date();
+        article.status = 'DRAFT';
+      } else if (['DRAFT', 'CHANGES_REQUESTED'].includes(data.status)) {
+        article.status = data.status;
       }
-      article.status = data.status;
     }
 
     await article.save();
@@ -114,9 +117,10 @@ class ArticleService {
   }
 
   /**
-   * Bật/tắt trạng thái xuất bản bài viết (Admin)
+   * Bật/tắt trạng thái xuất bản bài viết (Admin/Staff có quyền article.publish)
+   * Bắt buộc kiểm tra trạng thái APPROVED, nguồn bài tổng hợp và tách nhiệm BR-11 khi xuất bản (CRIT-07)
    */
-  async togglePublishStatus(id, publish) {
+  async togglePublishStatus(id, publish, actor = null) {
     const article = await Article.findOne({ _id: id, deleted_at: null });
     if (!article) {
       const error = new Error('Không tìm thấy bài viết');
@@ -124,12 +128,58 @@ class ArticleService {
       throw error;
     }
 
-    const nextStatus = publish !== undefined ? (publish ? 'PUBLISHED' : 'DRAFT') : article.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
-    article.status = nextStatus;
-    if (nextStatus === 'PUBLISHED' && !article.published_at) {
-      article.published_at = new Date();
+    const nextStatus =
+      publish !== undefined
+        ? publish
+          ? 'PUBLISHED'
+          : 'DRAFT'
+        : article.status === 'PUBLISHED'
+          ? 'DRAFT'
+          : 'PUBLISHED';
+
+    if (nextStatus === 'PUBLISHED') {
+      if (article.status !== 'APPROVED') {
+        const error = new Error('Chỉ có thể xuất bản bài viết đã được phê duyệt (APPROVED)');
+        error.statusCode = 400;
+        throw error;
+      }
+
+      const actorId = actor?._id || actor;
+      const isAdminActor =
+        actor?.role_id?.code === 'admin' ||
+        (Array.isArray(actor?.roles) && actor.roles.includes('ADMIN'));
+
+      if (
+        !isAdminActor &&
+        actorId &&
+        article.created_by &&
+        article.created_by.toString() === actorId.toString()
+      ) {
+        const error = new Error('Người soạn bài không được tự xuất bản bài viết của chính mình');
+        error.statusCode = 403;
+        error.errorCode = 'PERMISSION_DENIED';
+        throw error;
+      }
+
+      if (article.content_source_type === 'curated') {
+        const validSources = (article.sources || []).filter(
+          (s) => (s.title && s.title.trim()) || (s.url && s.url.trim())
+        );
+        if (validSources.length === 0) {
+          const error = new Error(
+            'Bài viết tổng hợp (curated) bắt buộc phải có ít nhất 1 nguồn tham khảo trước khi xuất bản'
+          );
+          error.statusCode = 400;
+          throw error;
+        }
+      }
+
+      if (!article.published_at) {
+        article.published_at = new Date();
+      }
     }
 
+    article.status = nextStatus;
     await article.save();
     return article;
   }

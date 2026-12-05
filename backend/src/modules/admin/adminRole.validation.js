@@ -1,5 +1,5 @@
 const { body, param } = require('express-validator');
-const validate = require('../../middlewares/validate.middleware');
+const validate = require('../../common/middlewares/validate.middleware');
 
 const roleIdParamValidation = [
   param('id')

@@ -206,8 +206,9 @@ const confirmSlotsForOrder = async (order) => {
 const releaseSlotsForOrder = async (order) => {
   for (const item of order.items) {
     if (!item.departure_id) continue;
-    // Nếu đơn chưa thanh toán thì giải phóng reserved_slots; nếu đã thanh toán thì giải phóng booked_slots
-    const isReserved = order.payment_status !== 'PAID';
+    // Nếu đơn chưa thanh toán (chưa PAID và chưa DEPOSIT_PAID) thì giải phóng reserved_slots;
+    // nếu đã cọc (DEPOSIT_PAID) hoặc thanh toán đủ (PAID) thì confirmSlotsForOrder đã chuyển sang booked_slots (CRIT-06)
+    const isReserved = !['PAID', 'DEPOSIT_PAID'].includes(order.payment_status);
     const filter = isReserved
       ? { _id: item.departure_id, reserved_slots: { $gte: item.quantity } }
       : { _id: item.departure_id, booked_slots: { $gte: item.quantity } };

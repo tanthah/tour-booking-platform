@@ -1,27 +1,26 @@
-const dotenv = require('dotenv');
-const path = require('path');
+/**
+ * Re-export tạm (Phase 1 -> xóa ở Phase 25) để giữ tương thích ngược cho các module cũ.
+ * Module mới hãy import trực tiếp từ app.config.js, jwt.config.js, database.config.js,
+ * mail.config.js, cloudinary.config.js hoặc zalopay.config.js.
+ */
+const appConfig = require('./app.config');
+const jwtConfig = require('./jwt.config');
 
-// Khởi tạo dotenv để nạp các biến môi trường từ file .env ở thư mục gốc backend
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
-dotenv.config();
-
-// Export tập trung các biến môi trường (Environment Variables) của ứng dụng
 module.exports = {
-  PORT: process.env.PORT || 5000,
-  NODE_ENV: process.env.NODE_ENV || 'development',
+  PORT: appConfig.PORT,
+  NODE_ENV: appConfig.NODE_ENV,
   MONGO_URI: process.env.MONGO_URI,
-  JWT_SECRET: process.env.JWT_SECRET,
-  JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
+  JWT_SECRET: jwtConfig.JWT_SECRET,
+  JWT_EXPIRES_IN: jwtConfig.JWT_EXPIRES_IN,
   MAIL_HOST: process.env.MAIL_HOST,
   MAIL_PORT: process.env.MAIL_PORT,
   MAIL_USER: process.env.MAIL_USER,
   MAIL_PASS: process.env.MAIL_PASS,
   MAIL_FROM: process.env.MAIL_FROM,
-  FRONTEND_URL: process.env.FRONTEND_URL || process.env.CLIENT_URL,
-  // Cau hinh Cloudinary - dung de upload va quan ly anh
+  FRONTEND_URL: appConfig.FRONTEND_URL,
+  APP_TIMEZONE: appConfig.APP_TIMEZONE,
   CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
   CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
   CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
-  // Cờ tương thích ngược trong quá trình migration sang mô hình phòng ban
-  LEGACY_STAFF_FALLBACK: process.env.LEGACY_STAFF_FALLBACK === 'true',
+  LEGACY_STAFF_FALLBACK: appConfig.LEGACY_STAFF_FALLBACK,
 };

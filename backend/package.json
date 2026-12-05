@@ -8,14 +8,14 @@
     "dev": "node --watch src/server.js",
     "test:rbac": "node test/testDepartmentAuthorization.js",
     "test:rbac:legacy": "node test/testRbacSecurity.js",
-    "seed:auth": "node scripts/seedAuthorization.js",
-    "migrate:departments": "node scripts/migrateToDepartments.js",
+    "seed:auth": "node src/infrastructure/database/seeds/seedAuthorization.js",
+    "migrate:departments": "node src/infrastructure/database/seeds/migrateToDepartments.js",
     "test:edge": "node test/test_edge_cases.js",
     "test:order": "node test/test_order_module.js",
     "test:journey": "node test/test_journey_module.js",
     "test:souvenir": "node test/test_souvenir_module.js",
     "test:review": "node test/test_review_module.js",
-    "seed:notification-demo": "node src/scripts/seed_notification_demo.js"
+    "seed:notification-demo": "node src/infrastructure/database/seeds/seed_notification_demo.js"
   },
   "dependencies": {
     "archiver": "^8.0.0",

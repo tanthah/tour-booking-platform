@@ -2,9 +2,10 @@ const express = require('express');
 const router = express.Router();
 const orderController = require('./order.controller');
 const refundController = require('./refund.controller');
-const { authenticate } = require('../authorization/middlewares/authenticate');
-const requirePermission = require('../authorization/middlewares/requirePermission');
-const { PERMISSIONS } = require('../authorization/constants/permissionCodes');
+const { authenticate } = require('../../common/middlewares/auth.middleware');
+const requirePermission = require('../../common/middlewares/permission.middleware');
+const validate = require('../../common/middlewares/validate.middleware');
+const { PERMISSIONS } = require('../../common/constants/permission-keys');
 const {
   checkoutValidation,
   getOrderByIdValidation,
@@ -78,6 +79,7 @@ router.patch(
   authenticate,
   requirePermission([PERMISSIONS.BOOKING_MANAGE, PERMISSIONS.BOOKING_CANCEL_REVIEW]),
   resolveOverdueValidation,
+  validate,
   orderController.resolveOverdue
 );
 
@@ -96,13 +98,14 @@ router.patch(
   authenticate,
   requirePermission(PERMISSIONS.BOOKING_MANAGE),
   updateOrderStatusValidation,
+  validate,
   orderController.updateOrderStatus
 );
 
 // ============ CUSTOMER / DETAIL ROUTES (/api/orders/...) ============
 
 // Checkout
-router.post('/', authenticate, checkoutValidation, orderController.checkout);
+router.post('/', authenticate, checkoutValidation, validate, orderController.checkout);
 
 // Lịch sử đơn hàng của tôi
 router.get('/', authenticate, listOrdersQueryValidation, orderController.getMyOrders);
@@ -110,13 +113,13 @@ router.get('/', authenticate, listOrdersQueryValidation, orderController.getMyOr
 // Lịch sử hoàn tiền của một đơn
 router.get('/:id/refunds', authenticate, getOrderByIdValidation, refundController.getOrderRefunds);
 
-// Xem nhật ký xử lý của đơn (chủ đơn hoặc nhân viên)
-router.get('/:id/logs', authenticate, getOrderByIdValidation, orderController.getOrderLogs);
+// Xem nhật ký xử lý của đơn (chủ đơn hoặc nhân viên có quyền booking.view — kiểm soát IDOR & ẩn STAFF_NOTE với khách)
+router.get('/:id/logs', authenticate, getOrderByIdValidation, validate, orderController.getOrderLogs);
 
 // Chi tiết đơn hàng
-router.get('/:id', authenticate, getOrderByIdValidation, orderController.getOrderDetail);
+router.get('/:id', authenticate, getOrderByIdValidation, validate, orderController.getOrderDetail);
 
 // Khách tự hủy đơn
-router.patch('/:id/cancel', authenticate, cancelOrderValidation, orderController.cancelOrder);
+router.patch('/:id/cancel', authenticate, cancelOrderValidation, validate, orderController.cancelOrder);
 
 module.exports = router;

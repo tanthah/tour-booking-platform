@@ -30,8 +30,8 @@ const requireTourLead = require('../src/modules/authorization/middlewares/requir
 const { authenticate } = require('../src/modules/authorization/middlewares/authenticate');
 const { PERMISSIONS } = require('../src/modules/authorization/constants/permissionCodes');
 const { AUTH_ERROR_CODES } = require('../src/modules/authorization/constants/errorCodes');
-const { seedAuthorization } = require('../scripts/seedAuthorization');
-const { migrateSingleUser } = require('../scripts/migrateToDepartments');
+const { seedAuthorization } = require('../src/infrastructure/database/seeds/seedAuthorization');
+const { migrateSingleUser } = require('../src/infrastructure/database/seeds/migrateToDepartments');
 
 let passed = 0;
 let total = 0;

@@ -1,5 +1,6 @@
 const JourneyNotification = require('./journeyNotification.model');
 const { getJourneyRecipientIds } = require('./journey.helper');
+const { emitJourneyEvent } = require('../../infrastructure/realtime/journey.gateway');
 
 class JourneyNotificationService {
   /**
@@ -26,8 +27,7 @@ class JourneyNotificationService {
       if (io && created.length > 0) {
         // Phát sự kiện thông báo vào room của journey (mỗi client tự kiểm tra hoặc hiển thị chung)
         const sampleNotif = created[0].toObject();
-        io.to(`journey:${journeyId.toString()}`).emit('journey:notification', {
-          journeyId: journeyId.toString(),
+        emitJourneyEvent(io, journeyId, 'journey:notification', {
           notification: {
             ...sampleNotif,
             type,
