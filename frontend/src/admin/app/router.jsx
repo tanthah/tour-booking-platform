@@ -11,7 +11,7 @@ import CategoryForm from '../modules/categories/pages/CategoryForm';
 import Tours from '../modules/tours/pages/TourManagement';
 import TourForm from '../modules/tours/pages/TourForm';
 import Orders from '../modules/orders/pages/OrderManagement';
-import Settings from '../pages/Settings';
+import SettingsPage from '../features/settings/pages/SettingsPage';
 import Coupons from '../features/promotions/pages/CouponManagement';
 import CouponForm from '../features/promotions/pages/CouponForm';
 import Articles from '../features/news/pages/ArticleManagement';
@@ -115,7 +115,7 @@ export default function AdminRouter() {
           <Route path="support" element={guard(ROUTE_PERMISSIONS.support, <SupportManagement />)} />
           <Route path="homepage/banners" element={guard(ROUTE_PERMISSIONS.settings, <BannerManagement />)} />
           <Route path="homepage/destinations" element={guard(ROUTE_PERMISSIONS.settings, <DestinationManagement />)} />
-          <Route path="settings" element={guard(ROUTE_PERMISSIONS.settings, <Settings />)} />
+          <Route path="settings" element={guard(ROUTE_PERMISSIONS.settings, <SettingsPage />)} />
         </Route>
       </Route>
     </Routes>
