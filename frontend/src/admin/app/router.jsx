@@ -4,6 +4,7 @@ import PermissionRoute from './PermissionRoute';
 import { usePermission } from '../shared/hooks/usePermission';
 import { ROUTE_PERMISSIONS, getFirstAllowedAdminRoute } from '../shared/constants/routePermissions';
 import AdminLayout from '../layouts/AdminLayout';
+import DashboardPage from '../features/dashboard/pages/DashboardPage';
 
 import Categories from '../modules/categories/pages/CategoryManagement';
 import CategoryForm from '../modules/categories/pages/CategoryForm';
@@ -58,6 +59,9 @@ export default function AdminRouter() {
           {/* Trang trạng thái phân quyền */}
           <Route path="no-permission" element={<NoPermission />} />
           <Route path="forbidden" element={<Forbidden />} />
+
+          {/* Thống kê Tổng quan (Dashboard) */}
+          <Route path="dashboard" element={guard(ROUTE_PERMISSIONS.dashboard, <DashboardPage />)} />
 
           {/* Quản lý Đơn hàng */}
           <Route path="orders" element={guard(ROUTE_PERMISSIONS.orders, <Orders />)} />

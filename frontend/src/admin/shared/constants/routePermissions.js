@@ -4,6 +4,7 @@
  */
 
 export const ROUTE_PERMISSIONS = {
+  dashboard: 'dashboard.view',
   tours: ['tour.view', 'tour.create', 'tour.update'],
   toursCreate: 'tour.create',
   toursEdit: 'tour.update',
@@ -37,6 +38,13 @@ export const ROUTE_PERMISSIONS = {
  * Danh sách menu Sidebar (render 100% từ cấu hình quyền — không còn isStaff || và đã gỡ Roles.jsx)
  */
 export const SIDEBAR_MENU_ITEMS = [
+  {
+    key: 'dashboard',
+    label: 'Tổng quan',
+    to: '/admin/dashboard',
+    icon: 'LayoutDashboard',
+    required: ROUTE_PERMISSIONS.dashboard,
+  },
   {
     key: 'tours',
     label: 'Quản lý Tour',
@@ -197,7 +205,7 @@ export const SIDEBAR_MENU_ITEMS = [
  * Tìm route quản trị đầu tiên mà người dùng có quyền truy cập
  */
 export function getFirstAllowedAdminRoute(hasPerm, isAdmin = false) {
-  if (isAdmin) return '/admin/tours';
+  if (isAdmin) return '/admin/dashboard';
   const found = SIDEBAR_MENU_ITEMS.find((item) => hasPerm(item.required));
   return found ? found.to : '/admin/no-permission';
 }

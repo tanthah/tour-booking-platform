@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import {
+  LayoutDashboard,
   Compass,
   Map,
   Grid,
@@ -26,6 +27,7 @@ import { usePermission } from '../shared/hooks/usePermission';
 import { SIDEBAR_MENU_ITEMS } from '../shared/constants/routePermissions';
 
 const ICON_MAP = {
+  LayoutDashboard,
   Compass,
   Map,
   Grid,

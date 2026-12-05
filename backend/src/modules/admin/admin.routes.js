@@ -12,6 +12,10 @@ const articleAdminRoutes = require('../article/articleAdmin.routes');
 const articleCategoryAdminRoutes = require('../article/articleCategoryAdmin.routes');
 const journeyAdminRoutes = require('../journey/journeyAdmin.routes');
 const guideRoutes = require('../journey/guide.routes');
+const adminDashboardRoutes = require('../dashboard/routes/admin-dashboard.routes');
+
+// Thống kê tổng quan & doanh thu: /api/admin/dashboard
+router.use('/dashboard', adminDashboardRoutes);
 
 // Quản lý phòng ban: /api/admin/departments
 router.use('/departments', adminDepartmentRoutes);
