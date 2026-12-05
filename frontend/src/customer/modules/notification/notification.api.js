@@ -1,0 +1,44 @@
+import axiosClient from '../../shared/lib/api-client';
+import { createCustomerSocket } from '../../shared/lib/socket-client';
+
+/**
+ * Lấy danh sách thông báo phân trang của user hiện tại
+ */
+export const getMyNotifications = (params = { page: 1, limit: 20 }) => {
+  return axiosClient.get('/notifications', { params });
+};
+
+/**
+ * Lấy số lượng thông báo chưa đọc (badge)
+ */
+export const getUnreadCount = () => {
+  return axiosClient.get('/notifications/unread-count');
+};
+
+/**
+ * Đánh dấu 1 thông báo là đã đọc
+ */
+export const markNotificationRead = (notificationId) => {
+  return axiosClient.patch(`/notifications/${notificationId}/read`);
+};
+
+/**
+ * Đánh dấu tất cả thông báo là đã đọc
+ */
+export const markAllNotificationsRead = () => {
+  return axiosClient.patch('/notifications/read-all');
+};
+
+/**
+ * Xóa 1 thông báo
+ */
+export const deleteNotification = (notificationId) => {
+  return axiosClient.delete(`/notifications/${notificationId}`);
+};
+
+/**
+ * Khởi tạo kết nối Socket.IO cho thông báo realtime
+ */
+export const createNotificationSocket = () => {
+  return createCustomerSocket({ reconnectionDelay: 2000 });
+};

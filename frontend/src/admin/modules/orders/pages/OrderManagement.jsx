@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Eye, RefreshCw } from 'lucide-react';
-import axiosAdmin from '../../..//config/axiosAdmin';
+import axiosAdmin from '../../../shared/lib/api-client';
 import OrderDetailModal from '../components/OrderDetailModal';
 import {
   AdminPageHeader,
@@ -8,7 +8,7 @@ import {
   AdminDataTable,
   StatusBadge,
   ActionButtons,
-} from '../../..//components/common';
+} from '../../../shared/components';
 
 const ORDER_STATUS_MAP = {
   PENDING_PAYMENT: { bg: '#fef3c7', color: '#92400e', label: 'Chờ thanh toán' },

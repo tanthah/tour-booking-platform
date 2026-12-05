@@ -1,4 +1,4 @@
-import axiosAdmin from '../../config/axiosAdmin';
+import axiosAdmin from '../../shared/lib/api-client';
 
 // ============ ADMIN ENDPOINTS ============
 export const listAllJourneysAdmin = (params = {}) =>

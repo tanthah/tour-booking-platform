@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { X, Download, Filter } from 'lucide-react';
-import axiosAdmin from '../../..//config/axiosAdmin';
-import { StatusBadge, AdminDataTable } from '../../../components/common';
+import axiosAdmin from '../../../shared/lib/api-client';
+import { StatusBadge, AdminDataTable } from '../../../shared/components';
 
 const USAGE_STATUS_MAP = {
   RESERVED: { bg: '#fef3c7', color: '#92400e', label: 'Đang giữ chỗ' },

@@ -2,8 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { UserCheck, Eye, Lock, Unlock, UserPlus, RefreshCw, X } from 'lucide-react';
 import authorizationService from '../authorizationService';
 import AssignDepartmentModal from '../components/AssignDepartmentModal';
-import { usePermission } from '../../../auth/usePermission';
-import { AdminPageHeader, AdminFilterBar, AdminDataTable } from '../../../components/common';
+import { usePermission } from '../../../shared/hooks/usePermission';
+import { AdminPageHeader, AdminFilterBar, AdminDataTable } from '../../../shared/components';
 
 export default function CustomerList() {
   const { hasPerm } = usePermission();

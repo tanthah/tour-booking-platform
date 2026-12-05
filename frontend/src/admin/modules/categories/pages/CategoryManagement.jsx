@@ -1,13 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Edit2, Trash2, RefreshCw } from 'lucide-react';
-import axiosAdmin from '../../..//config/axiosAdmin';
+import axiosAdmin from '../../../shared/lib/api-client';
 import {
   AdminPageHeader,
   AdminDataTable,
   StatusBadge,
   ActionButtons,
-} from '../../..//components/common';
+} from '../../../shared/components';
 
 const API_URL = '/categories';
 

@@ -1,7 +1,7 @@
 import { ShieldOff, ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { usePermission } from '../../../auth/usePermission';
-import { getFirstAllowedAdminRoute } from '../../../config/routePermissions';
+import { usePermission } from '../../../shared/hooks/usePermission';
+import { getFirstAllowedAdminRoute } from '../../../shared/constants/routePermissions';
 
 export default function Forbidden({ required = [] }) {
   const { hasPerm, isAdmin } = usePermission();

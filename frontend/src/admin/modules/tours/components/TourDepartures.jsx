@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Plus, Edit2, Trash2, History, AlertTriangle } from 'lucide-react';
-import axiosAdmin from '../../../config/axiosAdmin';
-import { AdminDataTable, StatusBadge, ActionButtons } from '../../../components/common';
+import axiosAdmin from '../../../shared/lib/api-client';
+import { AdminDataTable, StatusBadge, ActionButtons } from '../../../shared/components';
 
 const STATUS_TRANSITIONS = {
   OPEN: ['CLOSED', 'CANCELLED'],

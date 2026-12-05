@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { X, TrendingUp, CheckCircle, Clock, AlertTriangle, Layers, DollarSign } from 'lucide-react';
-import axiosAdmin from '../../..//config/axiosAdmin';
+import axiosAdmin from '../../../shared/lib/api-client';
 
 /**
  * CouponReportModal — Báo cáo & Thống kê Chiến dịch Khuyến mãi (Giai đoạn 5 & 6)

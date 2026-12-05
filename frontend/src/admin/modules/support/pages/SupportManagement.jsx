@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Tabs, Tab } from 'react-bootstrap';
-import AdminPageHeader from '../../../components/common/AdminPageHeader';
+import AdminPageHeader from '../../../shared/components/AdminPageHeader';
 import ContentPagesTab from '../components/ContentPagesTab';
 import FaqManagementTab from '../components/FaqManagementTab';
 import ContactManagementTab from '../components/ContactManagementTab';

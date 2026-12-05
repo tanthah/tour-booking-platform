@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axiosAdmin from '../../..//config/axiosAdmin';
+import axiosAdmin from '../../../shared/lib/api-client';
 
 /**
  * Custom Hook quản lý state và logic của form Tour

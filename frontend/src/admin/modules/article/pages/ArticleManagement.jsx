@@ -11,22 +11,11 @@ import {
   AdminDataTable,
   ActionButtons,
   StatusBadge,
-} from '../../..//components/common';
-
-function getStoredPermissions() {
-  try {
-    const user = JSON.parse(localStorage.getItem('user')) || {};
-    const perms = Array.isArray(user.permissions) ? user.permissions : [];
-    const isAdmin = user.role?.code === 'admin' || (Array.isArray(user.roles) && user.roles.includes('ADMIN'));
-    return { perms, isAdmin };
-  } catch {
-    return { perms: [], isAdmin: false };
-  }
-}
+} from '../../../shared/components';
+import { usePermission } from '../../../shared/hooks/usePermission';
 
 function Articles() {
-  const { perms, isAdmin } = getStoredPermissions();
-  const hasPerm = (p) => isAdmin || perms.includes(p);
+  const { hasPerm } = usePermission();
 
   const [articles, setArticles] = useState([]);
   const [categories, setCategories] = useState([]);

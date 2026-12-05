@@ -1,13 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Modal, Form, Button, Row, Col } from 'react-bootstrap';
 import { Plus, Edit2, Trash2, RefreshCw, Eye, EyeOff } from 'lucide-react';
-import axiosAdmin from '../../../config/axiosAdmin';
+import axiosAdmin from '../../../shared/lib/api-client';
 import {
   AdminPageHeader,
   AdminDataTable,
   ActionButtons,
   ImageUploader,
-} from '../../../components/common';
+} from '../../../shared/components';
 
 const API_URL = '/home-banners';
 const MAX_BANNERS = 8;

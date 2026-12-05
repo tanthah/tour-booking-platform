@@ -1,5 +1,5 @@
 import { Bell, LogOut, RefreshCw, X } from 'lucide-react';
-import { usePermission } from '../auth/usePermission';
+import { usePermission } from '../shared/hooks/usePermission';
 
 function Header() {
   const { user, isAdmin, isHead, logout, refreshAuth, permissionNotice, dismissNotice } = usePermission();

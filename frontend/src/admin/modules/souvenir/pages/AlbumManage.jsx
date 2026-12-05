@@ -21,7 +21,7 @@ import {
 import {
   AdminPageHeader,
   AdminDataTable,
-} from '../../../components/common';
+} from '../../../shared/components';
 import {
   getAlbumDetail,
   getAlbumPhotos,

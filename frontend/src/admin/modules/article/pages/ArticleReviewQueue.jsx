@@ -9,7 +9,7 @@ import {
   AdminPageHeader,
   AdminFilterBar,
   AdminDataTable,
-} from '../../..//components/common';
+} from '../../../shared/components';
 
 function ArticleReviewQueue() {
   const [articles, setArticles] = useState([]);

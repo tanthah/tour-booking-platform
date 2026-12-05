@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Flag, RefreshCw, Edit2, X, Check } from 'lucide-react';
-import axiosAdmin from '../../../config/axiosAdmin';
-import Can from '../../../auth/Can';
-import { AdminPageHeader, AdminFilterBar, AdminDataTable } from '../../../components/common';
+import axiosAdmin from '../../../shared/lib/api-client';
+import Can from '../../../shared/components/Can';
+import { AdminPageHeader, AdminFilterBar, AdminDataTable } from '../../../shared/components';
 
 export default function GuideManagement() {
   const [guides, setGuides] = useState([]);

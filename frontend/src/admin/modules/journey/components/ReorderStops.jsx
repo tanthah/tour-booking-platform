@@ -16,7 +16,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, ArrowUp, ArrowDown, Save, X } from 'lucide-react';
 import { reorderStops } from '../journeyAdminService';
-import { STOP_STATUS_META } from '../../../../user/modules/journey/journeyConstants';
+import { STOP_STATUS_META } from '../journeyConstants';
 
 function SortableStopItem({ stop, index, total, onMove }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({

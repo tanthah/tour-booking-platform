@@ -1,4 +1,4 @@
-import axiosAdmin from '../../config/axiosAdmin';
+import axiosAdmin from '../../shared/lib/api-client';
 
 export const ARTICLE_STATUS_MAP = {
   DRAFT: { label: 'Bản nháp', bg: '#f1f5f9', color: '#475569' },

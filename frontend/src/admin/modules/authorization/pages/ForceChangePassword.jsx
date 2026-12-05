@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { KeyRound, LogOut, CheckCircle2 } from 'lucide-react';
-import axiosAdmin from '../../../config/axiosAdmin';
-import { usePermission } from '../../../auth/usePermission';
+import axiosAdmin from '../../../shared/lib/api-client';
+import { usePermission } from '../../../shared/hooks/usePermission';
 
 export default function ForceChangePassword() {
   const { user, updateLocalUser, logout } = usePermission();

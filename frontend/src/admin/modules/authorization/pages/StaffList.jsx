@@ -4,9 +4,9 @@ import authorizationService from '../authorizationService';
 import CreateStaffModal from '../components/CreateStaffModal';
 import EffectivePermissionsModal from '../components/EffectivePermissionsModal';
 import AssignDepartmentModal from '../components/AssignDepartmentModal';
-import Can from '../../../auth/Can';
-import { usePermission } from '../../../auth/usePermission';
-import { AdminPageHeader, AdminFilterBar, AdminDataTable } from '../../../components/common';
+import Can from '../../../shared/components/Can';
+import { usePermission } from '../../../shared/hooks/usePermission';
+import { AdminPageHeader, AdminFilterBar, AdminDataTable } from '../../../shared/components';
 
 export default function StaffList() {
   const { hasPerm } = usePermission();

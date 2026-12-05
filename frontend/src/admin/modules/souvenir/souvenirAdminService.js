@@ -1,4 +1,4 @@
-import axiosAdmin from '../../config/axiosAdmin';
+import axiosAdmin from '../../shared/lib/api-client';
 
 // ============ ĐỢT KHỞI HÀNH & ALBUM ============
 export const getCompletedDepartures = (params = {}) =>

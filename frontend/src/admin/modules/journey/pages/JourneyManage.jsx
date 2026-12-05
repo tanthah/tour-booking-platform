@@ -21,28 +21,22 @@ import {
 import {
   JOURNEY_STATUS_META,
   formatDateTimeVN,
-} from '../../../../user/modules/journey/journeyConstants';
+} from '../journeyConstants';
 import StopStatusControl from '../components/StopStatusControl';
 import AddStopModal from '../components/AddStopModal';
 import SkipStopModal from '../components/SkipStopModal';
 import AdjustTimeModal from '../components/AdjustTimeModal';
 import ReorderStops from '../components/ReorderStops';
 import JourneyLogs from './JourneyLogs';
-import JourneyMap from '../../../../user/modules/journey/components/JourneyMap';
-
-function getStoredUser() {
-  try {
-    return JSON.parse(localStorage.getItem('user')) || {};
-  } catch {
-    return {};
-  }
-}
+import JourneyMap from '../components/AdminJourneyMap';
+import { usePermission } from '../../../shared/hooks/usePermission';
 
 function JourneyManage() {
   const { journeyId } = useParams();
-  const currentUser = getStoredUser();
+  const { user, isAdmin: isAdminRole } = usePermission();
+  const currentUser = user || {};
   const isAdmin =
-    currentUser.role?.code === 'admin' ||
+    isAdminRole ||
     (Array.isArray(currentUser.roles) && currentUser.roles.includes('ADMIN'));
 
   const [journey, setJourney] = useState(null);

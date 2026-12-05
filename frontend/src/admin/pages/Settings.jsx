@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Save } from 'lucide-react';
-import axiosAdmin from '../config/axiosAdmin';
-import { ImageUploader } from '../components/common';
+import axiosAdmin from '../shared/lib/api-client';
+import { ImageUploader } from '../shared/components';
 import { Form, Button, Row, Col, Card } from 'react-bootstrap';
 
 const API_URL = '/settings';

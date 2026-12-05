@@ -2,8 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Building2, Eye, Power, RefreshCw, X } from 'lucide-react';
 import authorizationService from '../authorizationService';
-import Can from '../../../auth/Can';
-import { AdminPageHeader, AdminFilterBar, AdminDataTable } from '../../../components/common';
+import Can from '../../../shared/components/Can';
+import { AdminPageHeader, AdminFilterBar, AdminDataTable } from '../../../shared/components';
 
 export default function Departments() {
   const navigate = useNavigate();

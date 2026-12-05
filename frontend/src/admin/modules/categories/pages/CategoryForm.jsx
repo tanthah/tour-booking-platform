@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Save } from 'lucide-react';
-import axiosAdmin from '../../..//config/axiosAdmin';
-import { ImageUploader } from '../../..//components/common';
+import axiosAdmin from '../../../shared/lib/api-client';
+import { ImageUploader } from '../../../shared/components';
 
 /**
  * CategoryForm Component - Form tạo mới / cập nhật Danh mục

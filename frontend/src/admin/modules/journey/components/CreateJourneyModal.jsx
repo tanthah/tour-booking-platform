@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import { getAvailableDeparturesAdmin, createJourneyAdmin } from '../journeyAdminService';
-import { formatDateTimeVN } from '../../../../user/modules/journey/journeyConstants';
+import { formatDateTimeVN } from '../journeyConstants';
 
 function CreateJourneyModal({ show, guides = [], onClose, onSuccess }) {
   const [departures, setDepartures] = useState([]);

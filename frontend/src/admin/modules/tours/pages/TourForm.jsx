@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Save } from 'lucide-react';
-import axiosAdmin from '../../..//config/axiosAdmin';
+import axiosAdmin from '../../../shared/lib/api-client';
 import useTourForm from '../hooks/useTourForm';
-import { ImageUploader } from '../../..//components/common';
+import { ImageUploader } from '../../../shared/components';
 import ItineraryEditor from '../components/ItineraryEditor';
 import TourDepartures from '../components/TourDepartures';
 

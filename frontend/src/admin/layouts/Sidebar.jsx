@@ -22,8 +22,8 @@ import {
   Flag,
   HelpCircle,
 } from 'lucide-react';
-import { usePermission } from '../auth/usePermission';
-import { SIDEBAR_MENU_ITEMS } from '../config/routePermissions';
+import { usePermission } from '../shared/hooks/usePermission';
+import { SIDEBAR_MENU_ITEMS } from '../shared/constants/routePermissions';
 
 const ICON_MAP = {
   Compass,

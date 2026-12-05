@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Building2, Shield, Users, Package, ClipboardList, Save, Crown, Plus, Trash2 } from 'lucide-react';
 import authorizationService from '../authorizationService';
 import PermissionMatrix from '../components/PermissionMatrix';
-import Can from '../../../auth/Can';
+import Can from '../../../shared/components/Can';
 
 const TABS = [
   { key: 'info', label: 'Thông tin', icon: Building2 },

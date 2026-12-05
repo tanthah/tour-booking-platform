@@ -1,16 +1,16 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Edit2, Trash2, Calendar, Eye, RefreshCw } from 'lucide-react';
-import axiosAdmin from '../../../config/axiosAdmin';
-import Can from '../../../auth/Can';
-import { usePermission } from '../../../auth/usePermission';
+import axiosAdmin from '../../../shared/lib/api-client';
+import Can from '../../../shared/components/Can';
+import { usePermission } from '../../../shared/hooks/usePermission';
 import {
   AdminPageHeader,
   AdminFilterBar,
   AdminDataTable,
   StatusBadge,
   ActionButtons,
-} from '../../../components/common';
+} from '../../../shared/components';
 
 const STATUS_MAP = {
   ACTIVE: { label: 'Hoạt động', className: 'status-active' },

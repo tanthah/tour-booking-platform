@@ -11,7 +11,7 @@ import {
 import {
   AdminPageHeader,
   AdminDataTable,
-} from '../../../components/common';
+} from '../../../shared/components';
 import {
   getPendingReviews,
   approveCard,

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigation, MapPin, CheckCircle2, SkipForward, Clock, RotateCcw, MessageSquare } from 'lucide-react';
-import { STOP_STATUS_META, formatTimeVN, formatDateTimeVN } from '../../../../user/modules/journey/journeyConstants';
+import { STOP_STATUS_META, formatTimeVN, formatDateTimeVN } from '../journeyConstants';
 import { updateStopStatus, updateStopNote } from '../journeyAdminService';
 
 function StopStatusControl({

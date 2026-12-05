@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { History } from 'lucide-react';
 import { getJourneyLogsAdmin } from '../journeyAdminService';
-import { LOG_ACTION_LABELS, formatDateTimeVN } from '../../../../user/modules/journey/journeyConstants';
+import { LOG_ACTION_LABELS, formatDateTimeVN } from '../journeyConstants';
 
 function JourneyLogs({ journeyId }) {
   const [logs, setLogs] = useState([]);

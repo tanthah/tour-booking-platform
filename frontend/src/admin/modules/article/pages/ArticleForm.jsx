@@ -5,27 +5,16 @@ import { ArrowLeft, Save, Send, AlertTriangle, CheckCircle, Clock } from 'lucide
 import articleService, { ARTICLE_STATUS_MAP } from '../articleService';
 import ArticleEditor from '../components/ArticleEditor';
 import ArticleSidebar from '../components/ArticleSidebar';
-import { StatusBadge } from '../../..//components/common';
+import { StatusBadge } from '../../../shared/components';
+import { usePermission } from '../../../shared/hooks/usePermission';
 import ArticleReviewActionModal from '../components/ArticleReviewActionModal';
 import ArticleHistoryModal from '../components/ArticleHistoryModal';
-
-function getStoredPermissions() {
-  try {
-    const user = JSON.parse(localStorage.getItem('user')) || {};
-    const perms = Array.isArray(user.permissions) ? user.permissions : [];
-    const isAdmin = user.role?.code === 'admin' || (Array.isArray(user.roles) && user.roles.includes('ADMIN'));
-    return { perms, isAdmin };
-  } catch {
-    return { perms: [], isAdmin: false };
-  }
-}
 
 function ArticleForm() {
   const { id } = useParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
-  const { perms, isAdmin } = getStoredPermissions();
-  const hasPerm = (p) => isAdmin || perms.includes(p);
+  const { hasPerm } = usePermission();
 
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(false);

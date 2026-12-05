@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { X, CheckCircle, AlertTriangle, MessageSquare, Clock } from 'lucide-react';
-import axiosAdmin from '../../..//config/axiosAdmin';
-import { StatusBadge } from '../../../components/common';
-import Can from '../../../auth/Can';
+import axiosAdmin from '../../../shared/lib/api-client';
+import { StatusBadge } from '../../../shared/components';
+import Can from '../../../shared/components/Can';
 
 const ORDER_STATUS_MAP = {
   PENDING_PAYMENT: { bg: '#fef3c7', color: '#92400e', label: 'Chờ thanh toán' },

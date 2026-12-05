@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { ClipboardList, RefreshCw } from 'lucide-react';
 import authorizationService from '../authorizationService';
-import { AdminPageHeader, AdminFilterBar, AdminDataTable } from '../../../components/common';
+import { AdminPageHeader, AdminFilterBar, AdminDataTable } from '../../../shared/components';
 
 const ACTION_OPTIONS = [
   { value: '', label: 'Tất cả hành động' },

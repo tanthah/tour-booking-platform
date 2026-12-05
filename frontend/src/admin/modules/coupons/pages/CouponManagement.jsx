@@ -12,9 +12,9 @@ import {
   BarChart3,
   FileText,
 } from 'lucide-react';
-import axiosAdmin from '../../../config/axiosAdmin';
-import Can from '../../../auth/Can';
-import { usePermission } from '../../../auth/usePermission';
+import axiosAdmin from '../../../shared/lib/api-client';
+import Can from '../../../shared/components/Can';
+import { usePermission } from '../../../shared/hooks/usePermission';
 import CouponUsagesModal from '../components/CouponUsagesModal';
 import CouponReportModal from '../components/CouponReportModal';
 import {
@@ -22,7 +22,7 @@ import {
   AdminFilterBar,
   AdminDataTable,
   ActionButtons,
-} from '../../..//components/common';
+} from '../../../shared/components';
 
 const API_URL = '/coupons/admin';
 

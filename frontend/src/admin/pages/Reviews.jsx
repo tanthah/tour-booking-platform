@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Modal, Button, Form, Badge, Spinner, Alert } from 'react-bootstrap';
 import { Star, MessageSquare, CheckCircle, EyeOff, RefreshCw, Send } from 'lucide-react';
-import axiosAdmin from '../config/axiosAdmin';
-import { AdminPageHeader } from '../components/common';
-import ReviewImageGallery from '../../user/modules/review/components/ReviewImageGallery';
+import axiosAdmin from '../shared/lib/api-client';
+import { AdminPageHeader } from '../shared/components';
+import ReviewImageGallery from '../shared/components/AdminImageGallery';
 
 const STATUS_META = {
   approved: { label: 'Đang hiển thị', bg: 'success' },

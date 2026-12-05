@@ -6,7 +6,7 @@ import {
   AdminPageHeader,
   AdminDataTable,
   ActionButtons,
-} from '../../..//components/common';
+} from '../../../shared/components';
 
 function ArticleCategories() {
   const [categories, setCategories] = useState([]);

@@ -3,8 +3,8 @@ import { UserCog, UserPlus, Save, Package, History, Crown, RefreshCw } from 'luc
 import authorizationService from '../authorizationService';
 import PermissionMatrix from '../components/PermissionMatrix';
 import CreateStaffModal from '../components/CreateStaffModal';
-import Can from '../../../auth/Can';
-import { usePermission } from '../../../auth/usePermission';
+import Can from '../../../shared/components/Can';
+import { usePermission } from '../../../shared/hooks/usePermission';
 
 export default function MyTeam() {
   const { user, hasPerm } = usePermission();

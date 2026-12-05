@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Plus, Trash2, ChevronDown, ChevronUp, GripVertical } from 'lucide-react';
-import { ImageUploader } from '../../../components/common';
+import { ImageUploader } from '../../../shared/components';
 
 /**
  * ItineraryEditor Component - Quản lý lịch trình tour theo từng ngày

@@ -7,24 +7,18 @@ import {
   getAvailableGuidesAdmin,
   cancelJourneyAdmin,
 } from '../journeyAdminService';
-import { JOURNEY_STATUS_META, formatDateTimeVN } from '../../../../user/modules/journey/journeyConstants';
+import { JOURNEY_STATUS_META, formatDateTimeVN } from '../journeyConstants';
 import AssignGuideModal from '../components/AssignGuideModal';
 import CreateJourneyModal from '../components/CreateJourneyModal';
-import { AdminPageHeader } from '../../../components/common';
-
-function getStoredUser() {
-  try {
-    return JSON.parse(localStorage.getItem('user')) || {};
-  } catch {
-    return {};
-  }
-}
+import { AdminPageHeader } from '../../../shared/components';
+import { usePermission } from '../../../shared/hooks/usePermission';
 
 function JourneyList({ mode = 'auto' }) {
   const navigate = useNavigate();
-  const currentUser = getStoredUser();
+  const { user, isAdmin: isAdminRole } = usePermission();
+  const currentUser = user || {};
   const isAdminUser =
-    currentUser.role?.code === 'admin' ||
+    isAdminRole ||
     (Array.isArray(currentUser.roles) && currentUser.roles.includes('ADMIN'));
   const isAdminMode = mode === 'admin' || (mode === 'auto' && isAdminUser);
 

@@ -14,7 +14,7 @@ import {
   AdminPageHeader,
   AdminFilterBar,
   AdminDataTable,
-} from '../../../components/common';
+} from '../../../shared/components';
 import {
   getCompletedDepartures,
   createAlbum,

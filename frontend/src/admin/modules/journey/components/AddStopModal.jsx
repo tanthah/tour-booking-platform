@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { X, MapPin } from 'lucide-react';
 import { addStop } from '../journeyAdminService';
-import JourneyMap from '../../../../user/modules/journey/components/JourneyMap';
+import JourneyMap from './AdminJourneyMap';
 import AddressAutocomplete from './AddressAutocomplete';
 
 function AddStopModal({ show, journeyId, stops = [], onClose, onSuccess }) {
