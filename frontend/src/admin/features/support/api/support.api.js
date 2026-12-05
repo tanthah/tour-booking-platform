@@ -1,4 +1,4 @@
-import axiosAdmin from '../../shared/lib/api-client';
+import axiosAdmin from '../../../shared/lib/api-client';
 
 const supportAdminService = {
   getPages: () => axiosAdmin.get('/support/admin/pages'),

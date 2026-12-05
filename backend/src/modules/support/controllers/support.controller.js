@@ -1,7 +1,7 @@
-const asyncHandler = require('../../utils/asyncHandler');
-const ApiResponse = require('../../utils/apiResponse');
-const supportService = require('./support.service');
-const { VALID_SLUGS } = require('./support.validation');
+const asyncHandler = require('../../../common/utils/async-handler');
+const ApiResponse = require('../../../common/utils/api-response');
+const supportService = require('../services/support.service');
+const { VALID_SLUGS } = require('../validations/support.validation');
 
 const getPublicPage = asyncHandler(async (req, res) => {
   const { slug } = req.params;

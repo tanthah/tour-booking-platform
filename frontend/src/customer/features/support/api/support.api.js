@@ -1,4 +1,4 @@
-import axiosClient from '../../shared/lib/api-client';
+import axiosClient from '../../../shared/lib/api-client';
 
 const supportService = {
   getPageBySlug: (slug) => axiosClient.get(`/support/pages/${slug}`),

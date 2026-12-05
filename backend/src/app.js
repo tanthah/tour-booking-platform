@@ -7,6 +7,8 @@ const adminNewsRoutes = require('./modules/news/routes/admin-news.routes');
 const adminNewsCategoryRoutes = require('./modules/news/routes/admin-news-category.routes');
 const customerPromotionsRoutes = require('./modules/promotions/routes/customer-promotions.routes');
 const adminPromotionsRoutes = require('./modules/promotions/routes/admin-promotions.routes');
+const customerSupportRoutes = require('./modules/support/routes/customer-support.routes');
+const adminSupportRoutes = require('./modules/support/routes/admin-support.routes');
 const errorHandlerMiddleware = require('./common/middlewares/error-handler.middleware');
 
 const app = express();
@@ -25,6 +27,8 @@ app.use('/api/v1/admin/news', adminNewsRoutes);
 app.use('/api/v1/admin/news-categories', adminNewsCategoryRoutes);
 app.use('/api/v1/customer/promotions', customerPromotionsRoutes);
 app.use('/api/v1/admin/promotions', adminPromotionsRoutes);
+app.use('/api/v1/customer/support', customerSupportRoutes);
+app.use('/api/v1/admin/support', adminSupportRoutes);
 
 // Route Health Check để kiểm tra trạng thái hoạt động của Server
 app.get('/health', (req, res) => {

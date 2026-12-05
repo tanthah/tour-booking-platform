@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Container, Tabs, Tab } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
-import supportService from '../supportService';
+import supportService from '../api/support.api';
 import PageSectionsView from '../components/PageSectionsView';
 
 const LegalPage = ({ defaultTab = 'terms' }) => {

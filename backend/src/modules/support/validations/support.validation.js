@@ -1,5 +1,5 @@
 const { body, param } = require('express-validator');
-const validate = require('../../middlewares/validate.middleware');
+const validate = require('../../../common/middlewares/validate.middleware');
 
 const VALID_SLUGS = ['about', 'terms', 'privacy', 'guide-booking', 'guide-payment', 'guide-refund'];
 const VALID_FAQ_CATEGORIES = ['booking', 'payment', 'refund', 'account', 'other'];

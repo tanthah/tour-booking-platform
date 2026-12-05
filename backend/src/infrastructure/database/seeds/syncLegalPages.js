@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const { MONGO_URI } = require('../../../config/env');
-const SitePage = require('../../../modules/support/sitePage.model');
-const { DEFAULT_PAGES } = require('../../../modules/support/support.defaults');
+const SitePage = require('../../../modules/support/models/sitePage.model');
+const { DEFAULT_PAGES } = require('../../../modules/support/services/support.defaults');
 
 const syncLegalPages = async () => {
   try {

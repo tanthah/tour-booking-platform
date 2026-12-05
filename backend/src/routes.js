@@ -22,7 +22,7 @@ const notificationRoutes = require('./modules/notification/notification.routes')
 const wishlistRoutes = require('./modules/wishlist/routes/customer-wishlist.routes');
 const homeBannerRoutes = require('./modules/home/routes/home-banner.routes');
 const featuredDestinationRoutes = require('./modules/home/routes/featured-destination.routes');
-const supportRoutes = require('./modules/support/support.routes');
+const supportRoutes = require('./modules/support/routes');
 
 // Đăng ký các Endpoint phân hệ User & Authentication theo prefix /auth
 router.use('/auth', userRoutes);

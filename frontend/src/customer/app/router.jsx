@@ -10,11 +10,11 @@ import UserProfilePage from '../pages/UserProfilePage';
 import ArticleListPage from '../features/news/pages/ArticleListPage';
 import ArticleDetailPage from '../features/news/pages/ArticleDetailPage';
 import ReviewsPage from '../features/reviews/pages/ReviewsPage';
-import AboutPage from '../modules/support/pages/AboutPage';
-import LegalPage from '../modules/support/pages/LegalPage';
-import FaqPage from '../modules/support/pages/FaqPage';
-import SupportGuidePage from '../modules/support/pages/SupportGuidePage';
-import ContactPage from '../modules/support/pages/ContactPage';
+import AboutPage from '../features/support/pages/AboutPage';
+import LegalPage from '../features/support/pages/LegalPage';
+import FaqPage from '../features/support/pages/FaqPage';
+import SupportGuidePage from '../features/support/pages/SupportGuidePage';
+import ContactPage from '../features/support/pages/ContactPage';
 import JourneyDetail from '../modules/journey/pages/JourneyDetail';
 import SouvenirCardViewPage from '../modules/souvenir/pages/SouvenirCardViewPage';
 

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Table, Button, Modal, Form, Badge, Alert, Spinner } from 'react-bootstrap';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
-import supportAdminService from '../supportAdminService';
+import supportAdminService from '../api/support.api';
 
 const CATEGORY_LABELS = {
   booking: 'Đặt tour',

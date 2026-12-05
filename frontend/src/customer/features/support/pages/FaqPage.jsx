@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Container, Accordion, Form, InputGroup, Button, Spinner, Alert } from 'react-bootstrap';
 import { Search } from 'lucide-react';
-import supportService from '../supportService';
+import supportService from '../api/support.api';
 
 const CATEGORIES = [
   { key: 'all', label: 'Tất cả' },

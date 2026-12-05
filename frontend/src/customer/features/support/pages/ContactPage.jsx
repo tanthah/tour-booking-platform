@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Container, Row, Col, Card, Form, Button, Alert } from 'react-bootstrap';
 import { Phone, Mail, MapPin, Send } from 'lucide-react';
-import supportService from '../supportService';
+import supportService from '../api/support.api';
 
 const INITIAL_FORM = { full_name: '', email: '', phone: '', subject: '', message: '' };
 

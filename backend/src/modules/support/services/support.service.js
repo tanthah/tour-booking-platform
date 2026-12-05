@@ -1,6 +1,6 @@
-const SitePage = require('./sitePage.model');
-const Faq = require('./faq.model');
-const ContactMessage = require('./contact.model');
+const SitePage = require('../models/sitePage.model');
+const Faq = require('../models/faq.model');
+const ContactMessage = require('../models/contact.model');
 const { DEFAULT_PAGES, DEFAULT_FAQS } = require('./support.defaults');
 
 let seededOnce = false;

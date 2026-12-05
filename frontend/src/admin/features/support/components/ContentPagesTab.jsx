@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Row, Col, ListGroup, Form, Button, Card, Alert, Spinner } from 'react-bootstrap';
 import { Save } from 'lucide-react';
-import supportAdminService from '../supportAdminService';
+import supportAdminService from '../api/support.api';
 
 const SLUG_LABELS = {
   about: 'Giới thiệu (Về TourGo)',

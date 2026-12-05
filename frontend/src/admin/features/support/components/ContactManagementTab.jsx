@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Table, Button, Modal, Form, Badge, Alert, Spinner } from 'react-bootstrap';
 import { Eye } from 'lucide-react';
-import supportAdminService from '../supportAdminService';
+import supportAdminService from '../api/support.api';
 
 const STATUS_MAP = {
   new: { label: 'Mới', bg: 'danger' },
