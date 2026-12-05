@@ -1,11 +1,17 @@
-const Cart = require('./cart.model');
-const Tour = require('../tour/tour.model');
-const TourDeparture = require('../departures/models/tourDeparture.model');
-const { resolveTourPrices } = require('../tour/tour.pricing');
+const Cart = require('../models/cart.model');
+const tourQueryService = require('../../tours/services/tour-query.service');
+const { resolveTourPrices } = require('../../tours/services/tour.pricing');
+const departureService = require('../../departures/services/departure.service');
+const { DEPARTURE } = require('../../../config/business.config');
+
+function createHttpError(statusCode, message) {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+}
 
 /**
  * Lấy hoặc tạo giỏ hàng ACTIVE cho user hiện tại
- * Nếu chưa có giỏ ACTIVE thì tạo mới
  */
 const getOrCreateActiveCart = async (userId) => {
   let cart = await Cart.findOne({ user_id: userId, status: 'ACTIVE' });
@@ -16,13 +22,12 @@ const getOrCreateActiveCart = async (userId) => {
 };
 
 /**
- * Lấy giỏ hàng kèm thông tin tour và tính tạm tính từ backend
- * Backend luôn tính giá dựa trên giá hiện tại của tour, không lưu giá trong cart
+ * Lấy giỏ hàng kèm thông tin tour, đợt khởi hành và tính tạm tính từ backend
+ * Backend luôn tính giá dựa trên giá hiện tại của tour, không tin cậy giá từ client
  */
 const getCart = async (userId) => {
   const cart = await getOrCreateActiveCart(userId);
 
-  // Populate thông tin tour và đợt khởi hành cho từng item
   await cart.populate([
     {
       path: 'items.tour_id',
@@ -35,6 +40,8 @@ const getCart = async (userId) => {
   ]);
 
   let subtotal = 0;
+  const now = new Date();
+
   const itemsWithPrice = cart.items.map((item) => {
     const tour = item.tour_id;
     if (!tour) return null;
@@ -58,24 +65,32 @@ const getCart = async (userId) => {
     const departureDate = departure?.start_datetime || departure?.departure_date || null;
     const meetingPoint = departure?.meeting_point || departure?.departure_location || '';
     const vehicle = departure?.vehicle || '';
+    const totalSlots = departure ? Number(departure.total_slots || 0) : 0;
     const availableSlots = departure
-      ? (departure.total_slots - (departure.booked_slots || 0) - (departure.reserved_slots || 0))
+      ? Math.max(0, totalSlots - Number(departure.booked_slots || 0) - Number(departure.reserved_slots || 0))
       : 99;
 
-    // Kiểm tra tour đã qua ngày khởi hành chưa
-    const isDeparturePassed = departureDate
-      ? new Date(departureDate) < new Date()
-      : false;
-
-    // Kiểm tra tour còn hoạt động không
-    const isAvailable = ['ACTIVE', 'PUBLISHED'].includes(tour.status)
-      && (!departure || departure.status === 'OPEN')
-      && availableSlots > 0;
+    const isDeparturePassed = departureDate ? new Date(departureDate) < now : false;
+    const isDepartureOpen = !departure || departure.status === 'OPEN';
+    const isAvailable =
+      ['ACTIVE', 'PUBLISHED'].includes(tour.status) &&
+      isDepartureOpen &&
+      availableSlots > 0 &&
+      !isDeparturePassed;
+    const isLowSeat = Boolean(
+      departure &&
+      departure.status === 'OPEN' &&
+      !isDeparturePassed &&
+      availableSlots > 0 &&
+      (availableSlots <= DEPARTURE.LOW_SEAT_THRESHOLD_SLOTS ||
+        (totalSlots > 0 && availableSlots / totalSlots <= DEPARTURE.LOW_SEAT_THRESHOLD_RATIO))
+    );
 
     return {
       _id: item._id,
       tour_id: tour._id,
       departure_id: departure?._id || item.departure_id || null,
+      departure_status: departure?.status || null,
       title: tour.title,
       code: tour.code,
       price: adultPrice,
@@ -89,6 +104,7 @@ const getCart = async (userId) => {
       destination_location: tour.destination_location || '',
       vehicle,
       remaining_slots: availableSlots,
+      is_low_seat: isLowSeat,
       duration: tour.duration,
       status: tour.status,
       quantity: qtyAdult + qtyChild + qtyBaby,
@@ -113,19 +129,14 @@ const getCart = async (userId) => {
 };
 
 /**
- * Thêm tour vào giỏ hàng
- * Nếu tour và cùng đợt khởi hành đã tồn tại trong giỏ thì gộp (tăng số lượng)
+ * Thêm tour vào giỏ hàng (cho phép thêm khi chưa chọn ngày khởi hành).
+ * Nếu tour và cùng đợt khởi hành đã tồn tại trong giỏ thì gộp số lượng.
  */
 const addItem = async (userId, tourId, passengerData = {}) => {
-  // Kiểm tra tour tồn tại và còn hoạt động
-  const tour = await Tour.findOne({
-    _id: tourId,
-    deleted_at: null,
-    status: { $in: ['ACTIVE', 'PUBLISHED'] },
-  });
-
+  // Kiểm tra tour tồn tại và đang ACTIVE qua tầng service của module tours (MED-01)
+  const tour = await tourQueryService.findActiveTourById(tourId);
   if (!tour) {
-    throw { statusCode: 404, message: 'Tour không tồn tại hoặc không còn hoạt động.' };
+    throw createHttpError(404, 'Tour không tồn tại hoặc không còn hoạt động.');
   }
 
   let qtyAdult = 1;
@@ -142,13 +153,31 @@ const addItem = async (userId, tourId, passengerData = {}) => {
     departureId = passengerData.departure_id || null;
   }
 
+  if (departureId) {
+    let dep;
+    try {
+      dep = await departureService.getDepartureById(departureId);
+    } catch {
+      throw createHttpError(404, 'Đợt khởi hành không tồn tại.');
+    }
+    if (String(dep.product_id) !== String(tourId)) {
+      throw createHttpError(404, 'Đợt khởi hành không thuộc tour này.');
+    }
+    if (dep.status !== 'OPEN') {
+      throw createHttpError(400, 'Đợt khởi hành này hiện không còn mở đặt.');
+    }
+    if (new Date(dep.start_datetime) <= new Date()) {
+      throw createHttpError(400, 'Đợt khởi hành này đã qua ngày khởi hành.');
+    }
+  }
+
   const requestedTotal = qtyAdult + qtyChild + qtyBaby;
   const cart = await getOrCreateActiveCart(userId);
 
-  // Kiểm tra tour và cùng đợt khởi hành đã có trong giỏ chưa
   const existingItem = cart.items.find(
-    (item) => item.tour_id.toString() === tourId.toString()
-      && String(item.departure_id || '') === String(departureId || '')
+    (item) =>
+      item.tour_id.toString() === tourId.toString() &&
+      String(item.departure_id || '') === String(departureId || '')
   );
 
   if (existingItem) {
@@ -178,20 +207,22 @@ const addItem = async (userId, tourId, passengerData = {}) => {
 };
 
 /**
- * Cập nhật số lượng của một item trong giỏ hàng
- * Kiểm tra item thuộc giỏ của user hiện tại (chống IDOR)
+ * Cập nhật số lượng hoặc đợt khởi hành của một item trong giỏ hàng.
+ * Chỉ thao tác trên giỏ thuộc userId từ JWT (chống IDOR).
  */
 const updateItem = async (userId, itemId, updateData) => {
   const cart = await getOrCreateActiveCart(userId);
 
   const item = cart.items.id(itemId);
   if (!item) {
-    throw { statusCode: 404, message: 'Không tìm thấy item trong giỏ hàng.' };
+    throw createHttpError(404, 'Không tìm thấy item trong giỏ hàng.');
   }
 
-  const tour = await Tour.findById(item.tour_id);
-  if (!tour) {
-    throw { statusCode: 404, message: 'Tour không tồn tại.' };
+  // Kiểm tra tour tồn tại qua tầng service của module tours (MED-01)
+  try {
+    await tourQueryService.getTourById(item.tour_id);
+  } catch {
+    throw createHttpError(404, 'Tour không tồn tại.');
   }
 
   let qtyAdult = item.quantity_adult !== undefined && item.quantity_adult !== null
@@ -212,10 +243,10 @@ const updateItem = async (userId, itemId, updateData) => {
   }
 
   if (qtyAdult < 1) {
-    throw { statusCode: 400, message: 'Số lượng người lớn tối thiểu là 1.' };
+    throw createHttpError(400, 'Số lượng người lớn tối thiểu là 1.');
   }
   if (qtyChild < 0 || qtyBaby < 0) {
-    throw { statusCode: 400, message: 'Số lượng trẻ em và em bé không được âm.' };
+    throw createHttpError(400, 'Số lượng trẻ em và em bé không được âm.');
   }
 
   const totalPassengers = qtyAdult + qtyChild + qtyBaby;
@@ -224,34 +255,35 @@ const updateItem = async (userId, itemId, updateData) => {
     : undefined;
 
   if (newDepartureId) {
-    const newDeparture = await TourDeparture.findOne({
-      _id: newDepartureId,
-      product_id: item.tour_id,
-      deleted_at: null,
-    });
+    // Kiểm tra đợt khởi hành qua tầng service của module departures (MED-01)
+    let newDeparture;
+    try {
+      newDeparture = await departureService.getDepartureById(newDepartureId);
+    } catch {
+      throw createHttpError(404, 'Đợt khởi hành không tồn tại.');
+    }
 
-    if (!newDeparture) {
-      throw { statusCode: 404, message: 'Đợt khởi hành không tồn tại.' };
+    if (String(newDeparture.product_id) !== String(item.tour_id)) {
+      throw createHttpError(404, 'Đợt khởi hành không tồn tại.');
     }
     if (newDeparture.status !== 'OPEN') {
-      throw { statusCode: 400, message: 'Đợt khởi hành này hiện không còn mở đặt.' };
+      throw createHttpError(400, 'Đợt khởi hành này hiện không còn mở đặt.');
     }
     if (new Date(newDeparture.start_datetime) <= new Date()) {
-      throw { statusCode: 400, message: 'Đợt khởi hành này đã qua ngày khởi hành.' };
+      throw createHttpError(400, 'Đợt khởi hành này đã qua ngày khởi hành.');
     }
 
-    const depAvailable = (newDeparture.total_slots || 0)
-      - (newDeparture.booked_slots || 0)
-      - (newDeparture.reserved_slots || 0);
+    const depAvailable = newDeparture.remaining_slots ?? newDeparture.available_slots ?? 0;
     if (totalPassengers > depAvailable) {
-      throw { statusCode: 400, message: `Số lượng hành khách vượt quá số chỗ còn lại (${depAvailable} chỗ).` };
+      throw createHttpError(400, `Số lượng hành khách vượt quá số chỗ còn lại (${depAvailable} chỗ).`);
     }
 
     // Nếu giỏ đã có item khác trùng tour và đợt khởi hành mới, gộp số lượng vào item đó
     const duplicateItem = cart.items.find(
-      (other) => other._id.toString() !== item._id.toString()
-        && other.tour_id.toString() === item.tour_id.toString()
-        && String(other.departure_id || '') === String(newDepartureId)
+      (other) =>
+        other._id.toString() !== item._id.toString() &&
+        other.tour_id.toString() === item.tour_id.toString() &&
+        String(other.departure_id || '') === String(newDepartureId)
     );
 
     if (duplicateItem) {
@@ -261,7 +293,7 @@ const updateItem = async (userId, itemId, updateData) => {
       const mergedTotal = dupAdult + dupChild + dupBaby + totalPassengers;
 
       if (mergedTotal > depAvailable) {
-        throw { statusCode: 400, message: `Tổng số hành khách sau khi gộp vượt quá số chỗ còn lại (${depAvailable} chỗ).` };
+        throw createHttpError(400, `Tổng số hành khách sau khi gộp vượt quá số chỗ còn lại (${depAvailable} chỗ).`);
       }
 
       duplicateItem.quantity_adult = dupAdult + qtyAdult;
@@ -275,8 +307,17 @@ const updateItem = async (userId, itemId, updateData) => {
     }
 
     item.departure_id = newDepartureId;
-  } else if (tour.remaining_slots && totalPassengers > tour.remaining_slots) {
-    throw { statusCode: 400, message: `Số lượng hành khách vượt quá số chỗ còn lại (${tour.remaining_slots} chỗ).` };
+  } else if (item.departure_id) {
+    // Nếu item đã gắn đợt khởi hành thì kiểm tra không vượt quá số chỗ trống của đợt đó
+    try {
+      const currentDeparture = await departureService.getDepartureById(item.departure_id);
+      const depAvailable = currentDeparture.remaining_slots ?? currentDeparture.available_slots ?? 0;
+      if (currentDeparture.status === 'OPEN' && new Date(currentDeparture.start_datetime) > new Date() && totalPassengers > depAvailable) {
+        throw createHttpError(400, `Số lượng hành khách vượt quá số chỗ còn lại (${depAvailable} chỗ).`);
+      }
+    } catch (err) {
+      if (err.statusCode === 400) throw err;
+    }
   }
 
   item.quantity_adult = qtyAdult;
@@ -289,15 +330,14 @@ const updateItem = async (userId, itemId, updateData) => {
 };
 
 /**
- * Xóa một item khỏi giỏ hàng
- * Kiểm tra item thuộc giỏ của user hiện tại (chống IDOR)
+ * Xóa một item khỏi giỏ hàng (chống IDOR: luôn lọc theo userId từ JWT)
  */
 const removeItem = async (userId, itemId) => {
   const cart = await getOrCreateActiveCart(userId);
 
   const item = cart.items.id(itemId);
   if (!item) {
-    throw { statusCode: 404, message: 'Không tìm thấy item trong giỏ hàng.' };
+    throw createHttpError(404, 'Không tìm thấy item trong giỏ hàng.');
   }
 
   cart.items.pull(itemId);
@@ -305,9 +345,47 @@ const removeItem = async (userId, itemId) => {
   return getCart(userId);
 };
 
+// ============ CROSS-MODULE SERVICE HELPERS CHO BOOKINGS / ORDERS (MED-01) ============
+
+/**
+ * Lấy các cart item đã chọn từ giỏ ACTIVE của khách hàng (dùng cho order.service.js)
+ */
+const getSelectedCartItems = async (userId, selectedItemIds = []) => {
+  const cart = await Cart.findOne({ user_id: userId, status: 'ACTIVE' });
+  if (!cart || !cart.items || cart.items.length === 0) {
+    throw createHttpError(400, 'Giỏ hàng trống hoặc không tồn tại.');
+  }
+
+  const normalizedIds = (selectedItemIds || []).map((id) => String(id));
+  const cartItems = cart.items.filter((item) => normalizedIds.includes(item._id.toString()));
+  if (cartItems.length === 0) {
+    throw createHttpError(400, 'Không tìm thấy tour hợp lệ được chọn trong giỏ hàng.');
+  }
+
+  return cartItems;
+};
+
+/**
+ * Xóa danh sách item đã đặt khỏi giỏ ACTIVE của khách hàng (hỗ trợ MongoDB session transaction)
+ */
+const clearCartItemsByIds = async (userId, itemIds = [], session = null) => {
+  const normalizedIds = (itemIds || []).map((id) => String(id));
+  if (normalizedIds.length === 0) return null;
+
+  const query = Cart.findOne({ user_id: userId, status: 'ACTIVE' });
+  const cart = session ? await query.session(session) : await query;
+  if (!cart) return null;
+
+  cart.items = cart.items.filter((item) => !normalizedIds.includes(item._id.toString()));
+  await cart.save(session ? { session } : {});
+  return cart;
+};
+
 module.exports = {
   getCart,
   addItem,
   updateItem,
   removeItem,
+  getSelectedCartItems,
+  clearCartItemsByIds,
 };

@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 
 /**
  * CartItem Schema - Chi tiết từng item trong giỏ hàng
- * Mỗi item tương ứng với một tour được thêm vào giỏ
+ * Mỗi item tương ứng với một tour (có thể chưa chọn ngày khởi hành) được thêm vào giỏ
  */
 const cartItemSchema = new mongoose.Schema(
   {
@@ -46,7 +46,6 @@ const cartItemSchema = new mongoose.Schema(
 /**
  * Cart Schema - Giỏ hàng của khách hàng
  * Mỗi user chỉ có một giỏ hàng ACTIVE tại một thời điểm
- * Khi checkout sẽ chuyển trạng thái sang CHECKED_OUT
  */
 const cartSchema = new mongoose.Schema(
   {
@@ -69,13 +68,8 @@ const cartSchema = new mongoose.Schema(
 
 // Index tìm giỏ hàng ACTIVE của user nhanh hơn
 cartSchema.index({ user_id: 1, status: 1 });
+cartSchema.index({ 'items.tour_id': 1 }, { sparse: true });
 
-// Ràng buộc không cho phép trùng tour_id trong cùng một giỏ hàng
-cartSchema.index(
-  { 'items.tour_id': 1 },
-  { sparse: true }
-);
-
-const Cart = mongoose.model('Cart', cartSchema);
+const Cart = mongoose.models.Cart || mongoose.model('Cart', cartSchema);
 
 module.exports = Cart;

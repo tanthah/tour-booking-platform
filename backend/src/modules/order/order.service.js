@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const Order = require('./order.model');
 const OrderLog = require('./orderLog.model');
-const Cart = require('../cart/cart.model');
+const cartService = require('../cart/services/cart.service');
 const couponService = require('../promotions/services/coupon.service');
 const refundService = require('./refund.service');
 const orderAdminService = require('./orderAdmin.service');
@@ -21,19 +21,7 @@ const supportsTransaction = () => {
 const createOrderFromCart = async (userId, payload) => {
   const { customer_info, selected_items, booking_customers, payment_method, departures = {}, payment_type = 'FULL' } = payload;
 
-  const cart = await Cart.findOne({ user_id: userId, status: 'ACTIVE' });
-  if (!cart || !cart.items || cart.items.length === 0) {
-    const err = new Error('Giỏ hàng trống hoặc không tồn tại.');
-    err.statusCode = 400;
-    throw err;
-  }
-
-  const cartItems = cart.items.filter((item) => selected_items.includes(item._id.toString()));
-  if (cartItems.length === 0) {
-    const err = new Error('Không tìm thấy tour hợp lệ được chọn trong giỏ hàng.');
-    err.statusCode = 400;
-    throw err;
-  }
+  const cartItems = await cartService.getSelectedCartItems(userId, selected_items);
 
   const { orderItems, subtotal } = await buildOrderItems(cartItems, departures);
 
@@ -133,8 +121,7 @@ const createOrderFromCart = async (userId, payload) => {
     order.booking_customers = mapBookingCustomers(booking_customers, cartItems, order);
     await order.save(session ? { session } : {});
 
-    cart.items = cart.items.filter((item) => !selected_items.includes(item._id.toString()));
-    await cart.save(session ? { session } : {});
+    await cartService.clearCartItemsByIds(userId, selected_items, session);
 
     if (session) await session.commitTransaction();
 

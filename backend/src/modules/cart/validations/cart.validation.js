@@ -2,7 +2,7 @@ const { body, param } = require('express-validator');
 
 /**
  * Validation: Thêm tour vào giỏ hàng
- * Body: tour_id (bắt buộc), quantity (tùy chọn, mặc định 1)
+ * Body: tour_id (bắt buộc), quantity / quantity_adult / quantity_child / quantity_baby, departure_id (tùy chọn)
  */
 const addItemValidation = [
   body('tour_id')
@@ -26,9 +26,7 @@ const addItemValidation = [
 ];
 
 /**
- * Validation: Cập nhật số lượng item trong giỏ hàng
- * Params: itemId (ID của item trong giỏ)
- * Body: quantity hoặc quantity_adult/quantity_child/quantity_baby
+ * Validation: Cập nhật số lượng hoặc đợt khởi hành của item trong giỏ hàng
  */
 const updateItemValidation = [
   param('itemId')
@@ -66,7 +64,6 @@ const updateItemValidation = [
 
 /**
  * Validation: Xóa item khỏi giỏ hàng
- * Params: itemId (ID của item trong giỏ)
  */
 const removeItemValidation = [
   param('itemId')

@@ -1,23 +1,29 @@
 import { useState, useEffect, useCallback } from 'react';
-import axiosClient from '../shared/lib/api-client';
-import { getCustomerToken } from '../shared/constants/storageKeys';
+import cartApi from '../api/cart.api';
+import { getCustomerToken } from '../../../shared/constants/storageKeys';
 
 /**
- * Custom hook quản lý logic giỏ hàng
- * Gọi API backend để lấy, thêm, sửa, xóa item trong giỏ
+ * Custom hook quản lý trạng thái và thao tác giỏ tour (Frontend Customer).
  */
 const useCart = () => {
+  const hasInitialToken = Boolean(getCustomerToken());
   const [cart, setCart] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(hasInitialToken);
+  const [error, setError] = useState(hasInitialToken ? null : 'Vui lòng đăng nhập để xem giỏ hàng.');
   const [actionLoading, setActionLoading] = useState(false);
 
-  // Lấy giỏ hàng từ backend
   const fetchCart = useCallback(async () => {
+    if (!getCustomerToken()) {
+      setLoading(false);
+      setError('Vui lòng đăng nhập để xem giỏ hàng.');
+      setCart(null);
+      return;
+    }
+
     try {
       setLoading(true);
       setError(null);
-      const res = await axiosClient.get('/cart');
+      const res = await cartApi.getCart();
       if (res?.success && res.data) {
         setCart(res.data);
       }
@@ -29,33 +35,31 @@ const useCart = () => {
     }
   }, []);
 
-  // Cập nhật số lượng item
   const updateQuantity = async (itemId, payload) => {
     try {
       setActionLoading(true);
       const data = typeof payload === 'number' ? { quantity: payload } : payload;
-      const res = await axiosClient.patch(`/cart/items/${itemId}`, data);
+      const res = await cartApi.updateItem(itemId, data);
       if (res?.success && res.data) {
         setCart(res.data);
       }
     } catch (err) {
-      alert(err.message || 'Không thể cập nhật số lượng.');
+      alert(err.message || 'Không thể cập nhật thông tin tour trong giỏ.');
     } finally {
       setActionLoading(false);
     }
   };
 
-  // Xóa item khỏi giỏ
   const removeItem = async (itemId) => {
     try {
       setActionLoading(true);
-      const res = await axiosClient.delete(`/cart/items/${itemId}`);
+      const res = await cartApi.removeItem(itemId);
       if (res?.success && res.data) {
         setCart(res.data);
         window.dispatchEvent(new Event('cartUpdated'));
       }
     } catch (err) {
-      alert(err.message || 'Không thể xóa item.');
+      alert(err.message || 'Không thể xóa tour khỏi giỏ hàng.');
     } finally {
       setActionLoading(false);
     }
@@ -68,7 +72,7 @@ const useCart = () => {
       setActionLoading(true);
       let latestCart = null;
       for (const item of cart.items) {
-        const res = await axiosClient.delete(`/cart/items/${item._id}`);
+        const res = await cartApi.removeItem(item._id);
         if (res?.success && res.data) {
           latestCart = res.data;
         }
@@ -88,15 +92,31 @@ const useCart = () => {
   };
 
   useEffect(() => {
-    const token = getCustomerToken();
-    if (token) {
-      fetchCart();
-    } else {
-      setLoading(false);
-      setError('Vui lòng đăng nhập để xem giỏ hàng.');
-      setCart(null);
-    }
-  }, [fetchCart]);
+    if (!getCustomerToken()) return undefined;
+    let active = true;
+
+    cartApi
+      .getCart()
+      .then((res) => {
+        if (!active) return;
+        if (res?.success && res.data) {
+          setCart(res.data);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err.message || 'Không thể tải giỏ hàng.');
+        setCart(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return {
     cart,

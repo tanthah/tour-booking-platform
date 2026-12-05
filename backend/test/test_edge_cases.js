@@ -4,7 +4,7 @@ dotenv.config();
 
 const { MONGO_URI } = require('../src/config/env');
 const Order = require('../src/modules/order/order.model');
-const Cart = require('../src/modules/cart/cart.model');
+const Cart = require('../src/modules/cart/models/cart.model');
 const Tour = require('../src/modules/tour/tour.model');
 const TourDeparture = require('../src/modules/departures/models/tourDeparture.model');
 const User = require('../src/modules/user/user.model');

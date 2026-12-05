@@ -11,19 +11,32 @@ import {
   AlertTriangle,
   RefreshCw,
 } from 'lucide-react';
-import axiosClient from '../../../shared/lib/api-client';
+import cartApi from '../api/cart.api';
 import '../../../styles/cart.css';
 
 /**
- * CartItem Component - Hiển thị một item tour trong giỏ hàng theo layout hiện đại
+ * CartItem Component — Hiển thị 1 tour trong giỏ hàng:
+ * - Chọn 1 tour duy nhất bằng radio (HIGH-02 / Q2: mỗi đơn đặt tour chỉ chứa 1 tour)
+ * - Hỗ trợ chọn/đổi ngày khởi hành trực tiếp trong giỏ (kể cả tour chưa chọn ngày)
+ * - Tăng/giảm hành khách theo từng đối tượng (người lớn, trẻ em, em bé)
  */
-const CartItem = ({ item, isSelected, onToggleSelect, onUpdateQuantity, onRemove, actionLoading }) => {
+const CartItem = ({
+  item,
+  isSelected,
+  onSelect,
+  onToggleSelect,
+  onUpdateQuantity,
+  onRemove,
+  actionLoading,
+}) => {
   const [showDepPicker, setShowDepPicker] = useState(false);
   const [departures, setDepartures] = useState([]);
   const [loadingDeps, setLoadingDeps] = useState(false);
 
+  const handleSelect = onSelect || onToggleSelect;
+
   const formatDate = (dateStr) => {
-    if (!dateStr) return 'Liên hệ';
+    if (!dateStr) return 'Chưa chọn ngày';
     return new Date(dateStr).toLocaleDateString('vi-VN');
   };
 
@@ -36,7 +49,7 @@ const CartItem = ({ item, isSelected, onToggleSelect, onUpdateQuantity, onRemove
     setShowDepPicker(true);
     setLoadingDeps(true);
     try {
-      const res = await axiosClient.get(`/tours/${item.tour_id}/departures/public`);
+      const res = await cartApi.getTourPublicDepartures(item.tour_id);
       const list = Array.isArray(res?.data) ? res.data : [];
       setDepartures(
         list.filter((dep) => dep.status === 'OPEN' && (dep.remaining_slots ?? dep.available_slots) > 0)
@@ -65,7 +78,11 @@ const CartItem = ({ item, isSelected, onToggleSelect, onUpdateQuantity, onRemove
   const babyPrice = item.price_baby ?? Math.round(adultPrice * 0.2);
 
   const totalPassengers = qtyAdult + qtyChild + qtyBaby;
-  const canAddPassenger = !item.remaining_slots || totalPassengers < item.remaining_slots;
+  const hasDeparture = Boolean(item.departure_id);
+  const isDepartureFull = Boolean(
+    hasDeparture && (item.departure_status === 'FULL' || (item.remaining_slots !== undefined && item.remaining_slots <= 0))
+  );
+  const canAddPassenger = !hasDeparture || !item.remaining_slots || totalPassengers < item.remaining_slots;
   const itemTotal = item.item_total ?? ((qtyAdult * adultPrice) + (qtyChild * childPrice) + (qtyBaby * babyPrice));
 
   const passengerRows = [
@@ -105,19 +122,20 @@ const CartItem = ({ item, isSelected, onToggleSelect, onUpdateQuantity, onRemove
 
   return (
     <div className={`cart-item-card ${isSelected ? 'is-selected' : ''}`}>
-      {/* Cột 1: Checkbox + Ảnh */}
+      {/* Cột 1: Radio chọn 1 tour duy nhất + Ảnh */}
       <div className="cart-item-media">
         <input
-          type="checkbox"
+          type="radio"
+          name="selected-cart-tour"
           className="cart-item-checkbox"
           checked={isSelected}
-          onChange={() => onToggleSelect(item._id)}
-          aria-label={`Chọn tour ${item.title}`}
+          onChange={() => handleSelect?.(item._id)}
+          aria-label={`Chọn tour ${item.title} để đặt`}
         />
         <img src={item.main_image} alt={item.title} className="cart-item-image" />
       </div>
 
-      {/* Cột 2: Thông tin tour & thẻ pill */}
+      {/* Cột 2: Thông tin tour & chọn ngày khởi hành */}
       <div className="cart-item-info">
         <h3 className="cart-item-title">{item.title}</h3>
 
@@ -127,7 +145,7 @@ const CartItem = ({ item, isSelected, onToggleSelect, onUpdateQuantity, onRemove
             <span>Mã Tour:</span>
             <strong>{item.code}</strong>
           </span>
-          <span className={`cart-meta-piece ${item.is_departure_passed ? 'cart-meta-expired' : ''}`}>
+          <span className={`cart-meta-piece ${item.is_departure_passed || !hasDeparture ? 'cart-meta-expired' : ''}`}>
             <Calendar size={14} className="cart-meta-icon-orange" />
             <span>Ngày khởi hành:</span>
             <strong>
@@ -135,17 +153,21 @@ const CartItem = ({ item, isSelected, onToggleSelect, onUpdateQuantity, onRemove
               {item.is_departure_passed ? ' (Đã qua)' : ''}
             </strong>
           </span>
-          {item.is_departure_passed && (
-            <button
-              type="button"
-              className="cart-change-dep-btn"
-              onClick={handleOpenDeparturePicker}
-              disabled={actionLoading}
-            >
-              <RefreshCw size={12} />
-              <span>Chọn ngày khởi hành khác</span>
-            </button>
-          )}
+          <button
+            type="button"
+            className="cart-change-dep-btn"
+            onClick={handleOpenDeparturePicker}
+            disabled={actionLoading}
+          >
+            <RefreshCw size={12} />
+            <span>
+              {!hasDeparture
+                ? 'Chọn ngày khởi hành'
+                : item.is_departure_passed || isDepartureFull
+                ? 'Chọn ngày khởi hành khác'
+                : 'Đổi ngày'}
+            </span>
+          </button>
         </div>
 
         {showDepPicker && (
@@ -160,10 +182,10 @@ const CartItem = ({ item, isSelected, onToggleSelect, onUpdateQuantity, onRemove
                 defaultValue=""
                 disabled={actionLoading}
                 onChange={(e) => handleSelectDeparture(e.target.value)}
-                aria-label="Chọn ngày khởi hành khác"
+                aria-label="Chọn ngày khởi hành"
               >
                 <option value="" disabled>
-                  -- Chọn ngày khởi hành mới --
+                  -- Chọn ngày khởi hành --
                 </option>
                 {departures.map((dep) => {
                   const slots = dep.remaining_slots ?? dep.available_slots;
@@ -208,12 +230,32 @@ const CartItem = ({ item, isSelected, onToggleSelect, onUpdateQuantity, onRemove
               <span>{locationLabel}</span>
             </span>
           )}
+          {item.is_low_seat && !item.is_departure_passed && !isDepartureFull && (
+            <span className="cart-pill-badge cart-pill-rose">
+              <AlertTriangle size={12} />
+              <span>Sắp hết · còn {item.remaining_slots} chỗ</span>
+            </span>
+          )}
         </div>
+
+        {!hasDeparture && (
+          <div className="cart-item-warning">
+            <AlertTriangle size={14} />
+            <span>Tour chưa chọn ngày khởi hành. Vui lòng chọn ngày trước khi thanh toán.</span>
+          </div>
+        )}
 
         {item.is_departure_passed && (
           <div className="cart-item-warning">
             <AlertTriangle size={14} />
             <span>Tour đã qua ngày khởi hành. Vui lòng chọn ngày khởi hành khác.</span>
+          </div>
+        )}
+
+        {isDepartureFull && !item.is_departure_passed && (
+          <div className="cart-item-warning">
+            <AlertTriangle size={14} />
+            <span>Đợt khởi hành này đã hết chỗ. Vui lòng chọn ngày khởi hành khác.</span>
           </div>
         )}
       </div>

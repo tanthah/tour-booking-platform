@@ -3,7 +3,7 @@ import HomePage from '../features/home/pages/HomePage';
 import TourListPage from '../features/tours/pages/TourListPage';
 import TourDetailPage from '../features/tours/pages/TourDetailPage';
 import PromotionPage from '../features/promotions/pages/PromotionPage';
-import CartPage from '../pages/CartPage';
+import CartPage from '../features/cart/pages/CartPage';
 import CheckoutPage from '../pages/CheckoutPage';
 import OrderDetailPage from '../pages/OrderDetailPage';
 import UserProfilePage from '../pages/UserProfilePage';
