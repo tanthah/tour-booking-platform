@@ -10,7 +10,7 @@ import {
 } from '../shared/constants/storageKeys';
 import UserOrdersList from '../modules/order/components/UserOrdersList';
 import MySouvenirCardsList from '../modules/souvenir/components/MySouvenirCardsList';
-import MyJourneys from '../modules/journey/pages/MyJourneys';
+import MyJourneys from '../features/journey/pages/MyJourneys';
 import UserNotificationsList from '../features/notifications/components/UserNotificationsList';
 import { useNotification } from '../features/notifications/hooks/useNotification';
 import UserWishlistList from '../features/wishlist/components/UserWishlistList';

@@ -16,7 +16,7 @@ const AuditLog = require('../src/modules/audit/auditLog.model');
 const Notification = require('../src/modules/notifications/models/notification.model');
 const Article = require('../src/modules/news/models/article.model');
 require('../src/modules/news/models/articleCategory.model');
-const TourJourney = require('../src/modules/journey/tourJourney.model');
+const TourJourney = require('../src/modules/journeys/models/tourJourney.model');
 
 const permissionService = require('../src/modules/authorization/services/permission.service');
 const departmentService = require('../src/modules/authorization/services/department.service');
@@ -24,9 +24,9 @@ const grantService = require('../src/modules/authorization/services/grant.servic
 const staffAccountService = require('../src/modules/authorization/services/staffAccount.service');
 const userService = require('../src/modules/user/user.service');
 const articleAdminService = require('../src/modules/news/services/news-workflow.service');
-const guideService = require('../src/modules/journey/guide.service');
+const guideService = require('../src/modules/journeys/services/guide.service');
 const requirePermission = require('../src/modules/authorization/middlewares/requirePermission');
-const requireTourLead = require('../src/modules/authorization/middlewares/requireTourLead');
+const requireTourLead = require('../src/modules/journeys/middlewares/requireTourLead.middleware');
 const { authenticate } = require('../src/modules/authorization/middlewares/authenticate');
 const { PERMISSIONS } = require('../src/modules/authorization/constants/permissionCodes');
 const { AUTH_ERROR_CODES } = require('../src/modules/authorization/constants/errorCodes');

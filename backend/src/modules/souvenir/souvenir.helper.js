@@ -1,6 +1,6 @@
 const Order = require('../order/order.model');
 const TourDeparture = require('../departures/models/tourDeparture.model');
-const TourJourney = require('../journey/tourJourney.model');
+const TourJourney = require('../journeys/models/tourJourney.model');
 const permissionService = require('../authorization/services/permission.service');
 const { PERMISSIONS } = require('../authorization/constants/permissionCodes');
 const cloudinary = require('../../config/cloudinary');

@@ -18,8 +18,8 @@ import Articles from '../features/news/pages/ArticleManagement';
 import ArticleForm from '../features/news/pages/ArticleForm';
 import ArticleCategories from '../features/news/pages/ArticleCategories';
 import ArticleReviewQueue from '../features/news/pages/ArticleReviewQueue';
-import JourneyList from '../modules/journey/pages/JourneyList';
-import JourneyManage from '../modules/journey/pages/JourneyManage';
+import JourneyList from '../features/journeys/pages/JourneyList';
+import JourneyManage from '../features/journeys/pages/JourneyManage';
 import SouvenirDepartures from '../modules/souvenir/pages/SouvenirDepartures';
 import AlbumManage from '../modules/souvenir/pages/AlbumManage';
 import SouvenirReviewQueue from '../modules/souvenir/pages/SouvenirReviewQueue';
@@ -36,7 +36,7 @@ import MyTeam from '../modules/authorization/pages/MyTeam';
 import AuditLogsPage from '../features/audit/pages/AuditLogsPage';
 import NoPermission from '../modules/authorization/pages/NoPermission';
 import Forbidden from '../modules/authorization/pages/Forbidden';
-import GuideManagement from '../modules/journey/pages/GuideManagement';
+import GuideManagement from '../features/journeys/pages/GuideManagement';
 
 import SupportManagement from '../features/support/pages/SupportManagement';
 

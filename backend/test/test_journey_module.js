@@ -8,15 +8,19 @@ dotenv.config();
 
 const { MONGO_URI } = require('../src/config/env');
 const User = require('../src/modules/user/user.model');
-const Tour = require('../src/modules/tour/tour.model');
+const Tour = require('../src/modules/tours/models/tour.model');
 const TourDeparture = require('../src/modules/departures/models/tourDeparture.model');
 const Order = require('../src/modules/order/order.model');
-const TourJourney = require('../src/modules/journey/tourJourney.model');
-const JourneyStop = require('../src/modules/journey/journeyStop.model');
-const JourneyLog = require('../src/modules/journey/journeyLog.model');
-const JourneyNotification = require('../src/modules/journey/journeyNotification.model');
-const journeyService = require('../src/modules/journey/journey.service');
-const journeyAdminService = require('../src/modules/journey/journeyAdmin.service');
+const TourJourney = require('../src/modules/journeys/models/tourJourney.model');
+const JourneyStop = require('../src/modules/journeys/models/journeyStop.model');
+const JourneyLog = require('../src/modules/journeys/models/journeyLog.model');
+const JourneyNotification = require('../src/modules/journeys/models/journeyNotification.model');
+const journeyQueryService = require('../src/modules/journeys/services/journey-query.service');
+const journeyLifecycleService = require('../src/modules/journeys/services/journey-lifecycle.service');
+const journeyStopService = require('../src/modules/journeys/services/journey-stop.service');
+const journeyScheduleService = require('../src/modules/journeys/services/journey-schedule.service');
+const journeyAdminService = require('../src/modules/journeys/services/journey-admin.service');
+const openJourneyJob = require('../src/infrastructure/scheduler/jobs/open-journey.job');
 
 let passed = 0;
 let total = 0;
@@ -94,6 +98,7 @@ async function runTests() {
       code: `JRN-TEST-${ts}`,
       title: 'Tour Hành Trình Kiểm Thử',
       category: 'DOMESTIC',
+      category_id: new mongoose.Types.ObjectId(),
       destination_location: 'Đà Lạt',
       duration: '1 Ngày',
       original_price: 1500000,
@@ -123,7 +128,7 @@ async function runTests() {
     createdJourneyIds.push(futureJourney._id);
 
     await expectError(
-      () => journeyService.startJourney(futureJourney._id, guide1),
+      () => journeyLifecycleService.startJourney(futureJourney._id, guide1),
       400,
       'Chặn bắt đầu hành trình trước ngày khởi hành'
     );
@@ -173,23 +178,32 @@ async function runTests() {
     createdOrderId = order._id;
 
     // Access control checks
-    const custADetail = await journeyService.getJourneyDetail(journey._id, customerA);
+    const custADetail = await journeyQueryService.getJourneyDetail(journey._id, customerA);
     assert(custADetail.journey._id.toString() === journey._id.toString(), 'Khách hàng A có đơn hợp lệ xem được hành trình');
 
+    const custANotifs = await journeyQueryService.getJourneyNotificationsForUser(journey._id, customerA);
+    assert(Array.isArray(custANotifs), 'Khách hàng A đọc được danh sách thông báo hành trình qua service (MED-01)');
+
     await expectError(
-      () => journeyService.getJourneyDetail(journey._id, customerB),
+      () => journeyQueryService.getJourneyDetail(journey._id, customerB),
       403,
       'Chặn Khách hàng B không có đơn xem hành trình'
     );
 
     await expectError(
-      () => journeyService.startJourney(journey._id, guide2),
+      () => journeyQueryService.getJourneyNotificationsForUser(journey._id, customerB),
+      403,
+      'Chặn Khách hàng B đọc thông báo hành trình qua service (MED-01)'
+    );
+
+    await expectError(
+      () => journeyLifecycleService.startJourney(journey._id, guide2),
       403,
       'Chặn nhân viên chưa được phân công (Guide 2) bắt đầu hành trình'
     );
 
     // Start journey by assigned Guide 1
-    const startRes = await journeyService.startJourney(journey._id, guide1, { version: journey.version });
+    const startRes = await journeyLifecycleService.startJourney(journey._id, guide1, { version: journey.version });
     assert(startRes.journey.status === 'IN_PROGRESS', 'Bắt đầu hành trình -> IN_PROGRESS');
     assert(startRes.first_stop.status === 'TRAVELLING', 'Điểm đầu tiên tự động chuyển -> TRAVELLING');
 
@@ -199,13 +213,13 @@ async function runTests() {
 
     // Cannot complete stop1 directly from TRAVELLING without arriving
     await expectError(
-      () => journeyService.updateStopStatus(journey._id, stop1._id, guide1, { status: 'COMPLETED', version: stop1.version }),
+      () => journeyStopService.updateStopStatus(journey._id, stop1._id, guide1, { status: 'COMPLETED', version: stop1.version }),
       400,
       'Chặn hoàn thành điểm khi chưa xác nhận đến nơi (không bật ngoại lệ)'
     );
 
     // Stop 1: TRAVELLING -> VISITING -> COMPLETED
-    const visit1 = await journeyService.updateStopStatus(journey._id, stop1._id, guide1, {
+    const visit1 = await journeyStopService.updateStopStatus(journey._id, stop1._id, guide1, {
       status: 'VISITING',
       version: stop1.version,
     });
@@ -214,7 +228,7 @@ async function runTests() {
     // Optimistic Concurrency Check with stale version
     await expectError(
       () =>
-        journeyService.updateStopStatus(journey._id, stop1._id, guide1, {
+        journeyStopService.updateStopStatus(journey._id, stop1._id, guide1, {
           status: 'COMPLETED',
           version: stop1.version, // stale version!
         }),
@@ -224,12 +238,12 @@ async function runTests() {
 
     // Complete journey blocked while stop 1 is VISITING
     await expectError(
-      () => journeyService.completeJourney(journey._id, guide1),
+      () => journeyLifecycleService.completeJourney(journey._id, guide1),
       400,
       'Chặn kết thúc hành trình khi còn điểm đang VISITING'
     );
 
-    const comp1 = await journeyService.updateStopStatus(journey._id, stop1._id, guide1, {
+    const comp1 = await journeyStopService.updateStopStatus(journey._id, stop1._id, guide1, {
       status: 'COMPLETED',
       version: visit1.stop.version,
     });
@@ -238,13 +252,13 @@ async function runTests() {
 
     // Skip Stop 2 without reason -> 400
     await expectError(
-      () => journeyService.skipStop(journey._id, stop2._id, guide1, { reason: '' }),
+      () => journeyStopService.skipStop(journey._id, stop2._id, guide1, { reason: '' }),
       400,
       'Bắt buộc nhập lý do khi bỏ qua địa điểm'
     );
 
     // Skip Stop 2 with reason -> progress = 1 / (3 - 1) = 50%
-    const skip2 = await journeyService.skipStop(journey._id, stop2._id, guide1, {
+    const skip2 = await journeyStopService.skipStop(journey._id, stop2._id, guide1, {
       reason: 'Trời mưa lớn khu vực hồ',
       version: stop2.version,
     });
@@ -252,7 +266,7 @@ async function runTests() {
     assert(skip2.progress === 50, `Tiến độ loại trừ điểm bỏ qua (1/2 = 50%, got ${skip2.progress}%)`);
 
     // Add extra stop with reason
-    const addedRes = await journeyService.addStop(journey._id, guide1, {
+    const addedRes = await journeyScheduleService.addStop(journey._id, guide1, {
       name: 'Điểm phát sinh: Quán cà phê view đồi',
       address: 'Đà Lạt',
       latitude: 11.95,
@@ -265,7 +279,7 @@ async function runTests() {
     // Reorder stops
     const currentStopIds = addedRes.stops.map((s) => s._id.toString());
     const swappedIds = [currentStopIds[0], currentStopIds[1], currentStopIds[3], currentStopIds[2]];
-    const reorderRes = await journeyService.reorderStops(journey._id, guide1, {
+    const reorderRes = await journeyScheduleService.reorderStops(journey._id, guide1, {
       ordered_stop_ids: swappedIds,
       reason: 'Tối ưu cung đường di chuyển',
     });
@@ -279,21 +293,21 @@ async function runTests() {
     const freshStop3 = reorderRes.stops.find((s) => s._id.toString() === stop3._id.toString());
     const freshAdded = reorderRes.stops.find((s) => s._id.toString() === addedRes.stop._id.toString());
 
-    const trav3 = await journeyService.updateStopStatus(journey._id, freshStop3._id, guide1, {
+    const trav3 = await journeyStopService.updateStopStatus(journey._id, freshStop3._id, guide1, {
       status: 'TRAVELLING',
       version: freshStop3.version,
     });
-    const vis3 = await journeyService.updateStopStatus(journey._id, freshStop3._id, guide1, {
+    const vis3 = await journeyStopService.updateStopStatus(journey._id, freshStop3._id, guide1, {
       status: 'VISITING',
       version: trav3.stop.version,
     });
-    await journeyService.updateStopStatus(journey._id, freshStop3._id, guide1, {
+    await journeyStopService.updateStopStatus(journey._id, freshStop3._id, guide1, {
       status: 'COMPLETED',
       version: vis3.stop.version,
     });
 
     // Complete added stop via exception flow (with mandatory reason)
-    const compAdded = await journeyService.updateStopStatus(journey._id, freshAdded._id, guide1, {
+    const compAdded = await journeyStopService.updateStopStatus(journey._id, freshAdded._id, guide1, {
       status: 'COMPLETED',
       is_exception: true,
       reason: 'Khách đã ghé xong, nhân viên xác nhận nhanh',
@@ -302,8 +316,23 @@ async function runTests() {
     assert(compAdded.progress === 100, `Tiến độ đạt 100% khi xong toàn bộ điểm hợp lệ (got ${compAdded.progress}%)`);
 
     // Complete journey
-    const compJourney = await journeyService.completeJourney(journey._id, guide1);
+    const compJourney = await journeyLifecycleService.completeJourney(journey._id, guide1);
     assert(compJourney.journey.status === 'COMPLETED' && !!compJourney.journey.completed_at, 'Kết thúc hành trình thành công');
+
+    // Verify open-journey cron job auto-opens journey for today's departure (MED-04)
+    const autoDep = await TourDeparture.create({
+      product_id: tour._id,
+      start_datetime: new Date(),
+      meeting_point: 'Bến xe Đà Lạt',
+      total_slots: 15,
+      booked_slots: 0,
+      status: 'OPEN',
+    });
+    createdDepIds.push(autoDep._id);
+    const cronRes = await openJourneyJob.run();
+    const autoJourney = await TourJourney.findOne({ departure_id: autoDep._id, deleted_at: null }).lean();
+    if (autoJourney) createdJourneyIds.push(autoJourney._id);
+    assert(openJourneyJob.enabled === true && !!autoJourney && cronRes.openedCount >= 1, 'Job open-journey tự động mở hành trình cho đợt khởi hành hôm nay (MED-04)');
 
     // Admin logs verification
     const logsRes = await journeyAdminService.getJourneyLogs(journey._id);

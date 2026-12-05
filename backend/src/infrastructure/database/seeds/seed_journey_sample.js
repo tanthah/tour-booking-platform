@@ -12,10 +12,10 @@ require('../../../modules/authorization/models/role.model');
 const Tour = require('../../../modules/tour/tour.model');
 const TourDeparture = require('../../../modules/departures/models/tourDeparture.model');
 const Order = require('../../../modules/order/order.model');
-const TourJourney = require('../../../modules/journey/tourJourney.model');
-const JourneyStop = require('../../../modules/journey/journeyStop.model');
-const JourneyLog = require('../../../modules/journey/journeyLog.model');
-const JourneyNotification = require('../../../modules/journey/journeyNotification.model');
+const TourJourney = require('../../../modules/journeys/models/tourJourney.model');
+const JourneyStop = require('../../../modules/journeys/models/journeyStop.model');
+const JourneyLog = require('../../../modules/journeys/models/journeyLog.model');
+const JourneyNotification = require('../../../modules/journeys/models/journeyNotification.model');
 const User = require('../../../modules/user/user.model');
 
 async function ensureBookableDepartureForActiveTours() {

@@ -10,8 +10,8 @@ const adminRoleRoutes = require('./adminRole.routes');
 const adminAuditRoutes = require('../audit/routes/admin-audit.routes');
 const articleAdminRoutes = require('../news/routes/admin-news.routes');
 const articleCategoryAdminRoutes = require('../news/routes/admin-news-category.routes');
-const journeyAdminRoutes = require('../journey/journeyAdmin.routes');
-const guideRoutes = require('../journey/guide.routes');
+const journeyAdminRoutes = require('../journeys/routes/admin-journeys.routes');
+const guideRoutes = require('../journeys/routes/admin-guides.routes');
 const adminDashboardRoutes = require('../dashboard/routes/admin-dashboard.routes');
 
 // Thống kê tổng quan & doanh thu: /api/admin/dashboard

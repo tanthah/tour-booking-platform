@@ -1,5 +1,5 @@
-const TourJourney = require('../../modules/journey/tourJourney.model');
-const { canUserViewJourney } = require('../../modules/journey/journey.helper');
+const TourJourney = require('../../modules/journeys/models/tourJourney.model');
+const { canUserViewJourney } = require('../../modules/journeys/services/journey.helper');
 
 /**
  * Gắn các sự kiện Socket.IO của module Hành trình (Journey) lên kết nối đã xác thực.

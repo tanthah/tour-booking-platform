@@ -14,7 +14,7 @@ require('../../../modules/authorization/models/role.model');
 const User = require('../../../modules/user/user.model');
 const Tour = require('../../../modules/tour/tour.model');
 const TourDeparture = require('../../../modules/departures/models/tourDeparture.model');
-const TourJourney = require('../../../modules/journey/tourJourney.model');
+const TourJourney = require('../../../modules/journeys/models/tourJourney.model');
 const Order = require('../../../modules/order/order.model');
 const Album = require('../../../modules/souvenir/models/album.model');
 const AlbumPhoto = require('../../../modules/souvenir/models/albumPhoto.model');
