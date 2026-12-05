@@ -6,10 +6,10 @@ import { ROUTE_PERMISSIONS, getFirstAllowedAdminRoute } from '../shared/constant
 import AdminLayout from '../layouts/AdminLayout';
 import DashboardPage from '../features/dashboard/pages/DashboardPage';
 
-import Categories from '../modules/categories/pages/CategoryManagement';
-import CategoryForm from '../modules/categories/pages/CategoryForm';
-import Tours from '../modules/tours/pages/TourManagement';
-import TourForm from '../modules/tours/pages/TourForm';
+import Categories from '../features/tours/pages/CategoryManagement';
+import CategoryForm from '../features/tours/pages/CategoryForm';
+import Tours from '../features/tours/pages/TourManagement';
+import TourForm from '../features/tours/pages/TourForm';
 import Orders from '../modules/orders/pages/OrderManagement';
 import SettingsPage from '../features/settings/pages/SettingsPage';
 import Coupons from '../features/promotions/pages/CouponManagement';

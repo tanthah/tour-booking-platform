@@ -1,7 +1,7 @@
 import { Col, Row, Spinner } from 'react-bootstrap';
 import { Heart } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import TourCard from '../../../modules/tours/components/TourCard';
+import TourCard from '../../tours/components/TourCard';
 import { useWishlist } from '../context/WishlistContext';
 import '../styles/wishlist.css';
 

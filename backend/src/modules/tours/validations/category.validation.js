@@ -1,8 +1,5 @@
 const { body, param, query } = require('express-validator');
 
-/**
- * Validation rules cho việc tạo Danh mục mới (Create Category Validation Schema)
- */
 const createCategoryValidation = [
   body('name')
     .trim()
@@ -31,13 +28,9 @@ const createCategoryValidation = [
 
   body('status')
     .optional()
-    .isIn(['ACTIVE', 'INACTIVE']).withMessage('Trang thái phải là ACTIVE hoặc INACTIVE'),
+    .isIn(['ACTIVE', 'INACTIVE']).withMessage('Trạng thái phải là ACTIVE hoặc INACTIVE'),
 ];
 
-/**
- * Validation rules cho việc cập nhật Danh mục (Update Category Validation Schema)
- * Tất cả các trường đều optional, chỉ validate giá trị nếu được gửi lên
- */
 const updateCategoryValidation = [
   param('id')
     .isMongoId().withMessage('ID danh mục không hợp lệ'),
@@ -72,17 +65,11 @@ const updateCategoryValidation = [
     .isIn(['ACTIVE', 'INACTIVE']).withMessage('Trạng thái phải là ACTIVE hoặc INACTIVE'),
 ];
 
-/**
- * Validation rules cho param ID Danh mục
- */
 const categoryIdValidation = [
   param('id')
     .isMongoId().withMessage('ID danh mục không hợp lệ'),
 ];
 
-/**
- * Validation rules cho query params tìm kiếm / lọc danh sách Danh mục
- */
 const listCategoriesValidation = [
   query('page')
     .optional()
@@ -108,4 +95,3 @@ module.exports = {
   categoryIdValidation,
   listCategoriesValidation,
 };
-

@@ -3,9 +3,9 @@ const router = express.Router();
 
 // Import router của các sub-module
 const userRoutes = require('./modules/user/user.routes');
-const tourRoutes = require('./modules/tour/tour.routes');
+const tourRoutes = require('./modules/tours/routes/tours.routes');
 const departureRoutes = require('./modules/tour/tourDeparture.routes');
-const categoryRoutes = require('./modules/category/category.routes');
+const categoryRoutes = require('./modules/tours/routes/category.routes');
 const uploadRoutes = require('./modules/upload/upload.routes');
 const cartRoutes = require('./modules/cart/cart.routes');
 const orderRoutes = require('./modules/order/order.routes');

@@ -1,7 +1,7 @@
 import { Container, Row, Col, Spinner } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Clock, Flame, Gift, Globe, MapPin } from 'lucide-react';
-import TourCard from '../../../modules/tours/components/TourCard';
+import TourCard from '../../tours/components/TourCard';
 import SectionHeader from './SectionHeader';
 
 /**

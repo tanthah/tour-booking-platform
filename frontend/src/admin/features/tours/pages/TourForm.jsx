@@ -5,7 +5,7 @@ import axiosAdmin from '../../../shared/lib/api-client';
 import useTourForm from '../hooks/useTourForm';
 import { ImageUploader } from '../../../shared/components';
 import ItineraryEditor from '../components/ItineraryEditor';
-import TourDepartures from '../components/TourDepartures';
+import TourDepartures from '../../../modules/tours/components/TourDepartures';
 
 /**
  * TourForm Component - Form tạo mới / cập nhật Tour

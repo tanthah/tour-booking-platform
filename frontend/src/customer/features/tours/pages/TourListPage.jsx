@@ -8,18 +8,19 @@ import {
   ChevronUp,
   ChevronDown,
   Flame,
+  TrendingUp,
   Calendar,
   Briefcase,
 } from 'lucide-react';
-import TourCard from '../modules/tours/components/TourCard';
-import axiosClient from '../shared/lib/api-client';
-import domesticBanner from '../assets/banner_tour_viet_nam.png';
-import worldBanner from '../assets/banner_tour_world.png';
-import '../styles/tour.css';
+import TourCard from '../components/TourCard';
+import toursApi from '../api/tours.api';
+import domesticBanner from '../../../assets/banner_tour_viet_nam.png';
+import worldBanner from '../../../assets/banner_tour_world.png';
+import '../../../styles/tour.css';
 
 /**
- * TourListPage Component - Trang Danh sách Tour (Tour Trong Nước / Nước Ngoài)
- * Tải dữ liệu động từ Backend API (/api/tours/public)
+ * TourListPage Component - Trang Danh sách Tour (Tour Trong Nước / Nước Ngoài / Tất cả)
+ * Hỗ trợ lọc kết hợp departure_date, departure_location, khoảng giá, từ khóa an toàn và sắp xếp popular/giá/ngày.
  */
 const TourListPage = ({ categoryType }) => {
   const location = useLocation();
@@ -34,7 +35,6 @@ const TourListPage = ({ categoryType }) => {
   const categoryEnum = isAll ? undefined : (isDomestic ? 'DOMESTIC' : 'INTERNATIONAL');
   const pageTitle = isAll ? 'Tất Cả Các Tour' : (isDomestic ? 'Tour Trong Nước' : 'Tour Nước Ngoài');
 
-  // Trạng thái bộ lọc và sắp xếp
   const [departureFrom, setDepartureFrom] = useState('');
   const [destination, setDestination] = useState(initialSearch);
   const [departureDate, setDepartureDate] = useState(initialDate);
@@ -44,18 +44,15 @@ const TourListPage = ({ categoryType }) => {
   const [priceRange, setPriceRange] = useState('');
   const [activeSort, setActiveSort] = useState('newest');
 
-  // Đồng bộ filter khi điều hướng từ Trang chủ / Header thay đổi URL params
   useEffect(() => {
     setDestination(searchParams.get('search') || '');
     setDepartureDate(searchParams.get('departure_date') || '');
   }, [searchParams]);
 
-  // Trạng thái dữ liệu danh sách tour
   const [tours, setTours] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  // Hàm gọi API lấy danh sách tour
   const fetchTours = useCallback(async () => {
     try {
       setLoading(true);
@@ -84,7 +81,7 @@ const TourListPage = ({ categoryType }) => {
         params.min_price = 10000000;
       }
 
-      const res = await axiosClient.get('/tours/public', { params });
+      const res = await toursApi.getPublishedTours(params);
       if (res?.success) {
         setTours(res.data.tours || []);
         setTotalCount(res.data.pagination?.total || 0);
@@ -109,7 +106,6 @@ const TourListPage = ({ categoryType }) => {
 
   return (
     <div className="tour-list-page">
-      {/* Breadcrumb phía trên banner */}
       <div className="tour-detail-breadcrumb-wrap">
         <div className="tour-breadcrumb-clean">
           <Link to="/" className="d-inline-flex align-items-center gap-1">
@@ -121,20 +117,13 @@ const TourListPage = ({ categoryType }) => {
         </div>
       </div>
 
-      {/* 1. Header Banner */}
       <section className="tour-page-banner">
-        <img
-          src={bannerImage}
-          alt={pageTitle}
-          className="tour-page-banner-img"
-        />
+        <img src={bannerImage} alt={pageTitle} className="tour-page-banner-img" />
         <div className="tour-list-banner-overlay" aria-hidden="true" />
       </section>
 
-      {/* 2. Main Content: Bộ lọc bên trái & Danh sách Tour bên phải */}
       <Container>
         <Row className="gy-4">
-          {/* Cột trái: Bộ Lọc (Filter Sidebar) */}
           <Col lg={3} md={4} xs={12}>
             <div className="tour-filter-card">
               <div className="tour-filter-title">
@@ -148,7 +137,6 @@ const TourListPage = ({ categoryType }) => {
               </div>
 
               <Form onSubmit={handleApplyFilter}>
-                {/* Điểm đi */}
                 <Form.Group className="mb-3">
                   <Form.Label className="tour-filter-label">Điểm đi</Form.Label>
                   <Form.Select
@@ -163,7 +151,6 @@ const TourListPage = ({ categoryType }) => {
                   </Form.Select>
                 </Form.Group>
 
-                {/* Điểm đến / Tìm kiếm */}
                 <Form.Group className="mb-3">
                   <Form.Label className="tour-filter-label">Điểm đến</Form.Label>
                   <Form.Control
@@ -175,7 +162,6 @@ const TourListPage = ({ categoryType }) => {
                   />
                 </Form.Group>
 
-                {/* Ngày khởi hành */}
                 <Form.Group className="mb-3">
                   <Form.Label className="tour-filter-label">Ngày khởi hành</Form.Label>
                   <Form.Control
@@ -186,7 +172,6 @@ const TourListPage = ({ categoryType }) => {
                   />
                 </Form.Group>
 
-                {/* Số lượng hành khách */}
                 <div className="mb-3">
                   <div className="tour-filter-label mb-2">Số Lượng Hành Khách</div>
                   <div className="tour-filter-passenger-row">
@@ -224,7 +209,6 @@ const TourListPage = ({ categoryType }) => {
                   </div>
                 </div>
 
-                {/* Mức giá */}
                 <Form.Group className="mb-3">
                   <Form.Label className="tour-filter-label">Mức giá</Form.Label>
                   <Form.Select
@@ -245,7 +229,6 @@ const TourListPage = ({ categoryType }) => {
                 </Button>
               </Form>
 
-              {/* Minh họa du lịch nhẹ ở chân bộ lọc */}
               <div className="tour-filter-illustration" aria-hidden="true">
                 <svg width="200" height="82" viewBox="0 0 200 82" fill="none">
                   <path d="M12 72 Q55 58 100 72 Q145 84 190 66" fill="#dbeafe" opacity="0.7" />
@@ -261,9 +244,7 @@ const TourListPage = ({ categoryType }) => {
             </div>
           </Col>
 
-          {/* Cột phải: Danh Sách Tour & Thanh Sắp Xếp */}
           <Col lg={9} md={8} xs={12}>
-            {/* Tiêu đề & Giới thiệu danh mục */}
             <div className="tour-list-header">
               <h2 className="tour-list-heading">{pageTitle}</h2>
               <p className="tour-list-subtitle">
@@ -275,10 +256,17 @@ const TourListPage = ({ categoryType }) => {
               </p>
             </div>
 
-            {/* Toolbar Sắp Xếp */}
             <div className="tour-sort-bar">
               <div className="d-flex flex-wrap align-items-center gap-2">
                 <span className="tour-sort-label">Sắp xếp :</span>
+                <button
+                  type="button"
+                  className={`tour-sort-btn ${activeSort === 'popular' ? 'active' : ''}`}
+                  onClick={() => setActiveSort('popular')}
+                >
+                  <span>Phổ biến nhất</span>
+                  <TrendingUp size={14} style={{ color: '#ea580c' }} />
+                </button>
                 <button
                   type="button"
                   className={`tour-sort-btn ${activeSort === 'price_asc' ? 'active' : ''}`}
@@ -318,7 +306,6 @@ const TourListPage = ({ categoryType }) => {
               </div>
             </div>
 
-            {/* Grid Thẻ Tour */}
             {loading ? (
               <div className="text-center py-5">
                 <Spinner animation="border" variant="warning" />
@@ -344,4 +331,3 @@ const TourListPage = ({ categoryType }) => {
 };
 
 export default TourListPage;
-

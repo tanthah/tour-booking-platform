@@ -11,7 +11,7 @@ import {
   ArrowRight,
   ShoppingCart,
 } from 'lucide-react';
-import FavoriteButton from '../../../features/wishlist/components/FavoriteButton';
+import FavoriteButton from '../../wishlist/components/FavoriteButton';
 
 /**
  * TourBookingCard Component - Khối đặt tour và chọn số lượng hành khách

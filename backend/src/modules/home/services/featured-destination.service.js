@@ -1,6 +1,6 @@
 const FeaturedDestination = require('../models/featuredDestination.model');
-const categoryService = require('../../category/category.service');
-const tourService = require('../../tour/tour.service');
+const categoryService = require('../../tours/services/category.service');
+const tourService = require('../../tours/services/tour-query.service');
 const {
   extractPublicIdFromUrl,
   resolvePublicId,

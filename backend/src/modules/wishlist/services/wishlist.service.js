@@ -1,13 +1,5 @@
 const WishlistItem = require('../models/wishlist.model');
-const Tour = require('../../tour/tour.model');
-
-/**
- * Helper cục bộ cô lập việc truy vấn Tour đang hoạt động.
- * TODO(Phase 12): Thay bằng lời gọi qua tầng `tours` service sau khi module `tours` được tách chuẩn.
- */
-const findActiveTourById = async (tourId) => (
-  Tour.findOne({ _id: tourId, status: 'ACTIVE', deleted_at: null }).select('_id')
-);
+const tourQueryService = require('../../tours/services/tour-query.service');
 
 const getWishlist = async (userId) => {
   const items = await WishlistItem.find({ user_id: userId })
@@ -25,7 +17,7 @@ const getWishlist = async (userId) => {
 };
 
 const addTour = async (userId, tourId) => {
-  const tour = await findActiveTourById(tourId);
+  const tour = await tourQueryService.findActiveTourById(tourId);
   if (!tour) {
     const error = new Error('Không tìm thấy tour đang hoạt động.');
     error.statusCode = 404;

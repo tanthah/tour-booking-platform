@@ -1,9 +1,5 @@
 const { body, param, query } = require('express-validator');
 
-/**
- * Validation rules cho việc tạo Tour mới (Create Tour)
- * Admin chỉ nhập original_price và discount_percent; sale_price do backend tính
- */
 const createTourValidation = [
   body('code')
     .trim()
@@ -126,10 +122,6 @@ const createTourValidation = [
     .withMessage('Trạng thái Tour phải là DRAFT, ACTIVE hoặc INACTIVE'),
 ];
 
-/**
- * Validation rules cho việc cập nhật Tour (Update Tour)
- * Tất cả trường optional, chỉ validate giá trị nếu được gửi lên
- */
 const updateTourValidation = [
   param('id')
     .isMongoId().withMessage('ID Tour không hợp lệ'),
@@ -227,9 +219,6 @@ const updateTourValidation = [
     .withMessage('Trạng thái Tour phải là DRAFT, ACTIVE hoặc INACTIVE'),
 ];
 
-/**
- * Validation rules cho việc đổi trạng thái Tour
- */
 const changeStatusValidation = [
   param('id')
     .isMongoId().withMessage('ID Tour không hợp lệ'),
@@ -241,17 +230,20 @@ const changeStatusValidation = [
     .withMessage('Trạng thái Tour phải là DRAFT, ACTIVE hoặc INACTIVE'),
 ];
 
-/**
- * Validation rules cho param ID Tour
- */
 const tourIdValidation = [
   param('id')
     .isMongoId().withMessage('ID Tour không hợp lệ'),
 ];
 
-/**
- * Validation rules cho query params tìm kiếm / lọc danh sách Tour
- */
+const similarToursValidation = [
+  param('id')
+    .isMongoId().withMessage('ID Tour không hợp lệ'),
+
+  query('limit')
+    .optional()
+    .isInt({ min: 1, max: 12 }).withMessage('Số lượng tour tương tự từ 1 đến 12'),
+];
+
 const listToursValidation = [
   query('page')
     .optional()
@@ -259,7 +251,7 @@ const listToursValidation = [
 
   query('limit')
     .optional()
-    .isInt({ min: 1, max: 50 }).withMessage('Số lượng mỗi trang từ 1 đến 50'),
+    .isInt({ min: 1, max: 100 }).withMessage('Số lượng mỗi trang từ 1 đến 100'),
 
   query('category_id')
     .optional()
@@ -271,9 +263,25 @@ const listToursValidation = [
   query('region')
     .optional(),
 
+  query('min_price')
+    .optional({ values: 'falsy' })
+    .isFloat({ min: 0 }).withMessage('Giá tối thiểu phải >= 0'),
+
+  query('max_price')
+    .optional({ values: 'falsy' })
+    .isFloat({ min: 0 }).withMessage('Giá tối đa phải >= 0'),
+
+  query('departure_date')
+    .optional({ values: 'falsy' })
+    .matches(/^\d{4}-\d{2}-\d{2}$/).withMessage('Ngày khởi hành phải theo định dạng YYYY-MM-DD'),
+
+  query('departure_location')
+    .optional({ values: 'falsy' })
+    .isString().trim().isLength({ max: 120 }).withMessage('Điểm đi không quá 120 ký tự'),
+
   query('sort')
     .optional()
-    .isIn(['price_asc', 'price_desc', 'newest'])
+    .isIn(['price_asc', 'price_desc', 'newest', 'popular', 'departure_date_asc'])
     .withMessage('Sắp xếp không hợp lệ'),
 ];
 
@@ -282,5 +290,6 @@ module.exports = {
   updateTourValidation,
   changeStatusValidation,
   tourIdValidation,
+  similarToursValidation,
   listToursValidation,
 };

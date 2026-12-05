@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const tourService = require('../../tour/tour.service');
+const tourService = require('../../tours/services/tour-query.service');
 
 /**
  * Lấy orderService theo dạng lazy require để tránh phụ thuộc vòng lặp
