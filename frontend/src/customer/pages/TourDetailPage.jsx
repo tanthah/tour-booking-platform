@@ -19,9 +19,9 @@ import {
   Phone,
 } from 'lucide-react';
 import TourBookingCard from '../modules/tours/components/TourBookingCard';
-import TourReviewList from '../modules/review/components/TourReviewList';
-import ReviewImagePicker from '../modules/review/components/ReviewImagePicker';
-import reviewService from '../modules/review/reviewService';
+import TourReviewList from '../features/reviews/components/TourReviewList';
+import ReviewImagePicker from '../features/reviews/components/ReviewImagePicker';
+import reviewService from '../features/reviews/api/reviews.api';
 import axiosClient from '../shared/lib/api-client';
 import { getCustomerToken } from '../shared/constants/storageKeys';
 import bannerDetailImg from '../assets/banner_detail_tour.png';

@@ -37,8 +37,8 @@ Module._load = function (request, parent, isMain) {
   return originalLoad.apply(this, arguments);
 };
 
-const Review = require('../src/modules/review/review.model');
-const reviewService = require('../src/modules/review/review.service');
+const Review = require('../src/modules/reviews/models/review.model');
+const reviewService = require('../src/modules/reviews/services/review.service');
 
 // Stub DB interactions trên reviewService & Review model
 const fakeOrderId = new mongoose.Types.ObjectId();

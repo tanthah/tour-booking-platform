@@ -25,7 +25,7 @@ import AlbumManage from '../modules/souvenir/pages/AlbumManage';
 import SouvenirReviewQueue from '../modules/souvenir/pages/SouvenirReviewQueue';
 import BannerManagement from '../features/home/pages/BannerManagement';
 import DestinationManagement from '../features/home/pages/DestinationManagement';
-import Reviews from '../pages/Reviews';
+import ReviewManagementPage from '../features/reviews/pages/ReviewManagementPage';
 
 // Module Authorization v2.0 (Phòng ban, Nhân viên, Khách hàng, Nhóm của tôi, Nhật ký)
 import Departments from '../modules/authorization/pages/Departments';
@@ -67,7 +67,7 @@ export default function AdminRouter() {
           <Route path="orders" element={guard(ROUTE_PERMISSIONS.orders, <Orders />)} />
 
           {/* Quản lý Đánh giá Tour */}
-          <Route path="reviews" element={guard(ROUTE_PERMISSIONS.reviews, <Reviews />)} />
+          <Route path="reviews" element={guard(ROUTE_PERMISSIONS.reviews, <ReviewManagementPage />)} />
 
           {/* Quản lý Hành trình & Hướng dẫn viên */}
           <Route path="journeys" element={guard(ROUTE_PERMISSIONS.journeysMonitor, <JourneyList />)} />

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Container } from 'react-bootstrap';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Home } from 'lucide-react';
-import reviewService from '../reviewService';
+import reviewService from '../api/reviews.api';
 import ReviewOverview from '../components/ReviewOverview';
 import ReviewFilters from '../components/ReviewFilters';
 import ReviewCard from '../components/ReviewCard';
@@ -12,7 +12,7 @@ import {
   ReviewEmptyState,
   ReviewErrorState,
 } from '../components/ReviewStates';
-import '../review.css';
+import '../styles/review.css';
 
 const PAGE_LIMIT = 10;
 const VALID_SORTS = ['newest', 'highest', 'lowest'];

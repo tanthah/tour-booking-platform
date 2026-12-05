@@ -1,9 +1,9 @@
-const Review = require('./review.model');
-const Order = require('../order/order.model');
+const Review = require('../models/review.model');
+const Order = require('../../order/order.model');
 const mongoose = require('mongoose');
-const { uploadToCloudinary } = require('../../middlewares/upload.middleware');
-const { CLOUDINARY_FOLDERS } = require('../../config/cloudinaryFolders');
-const { deleteImages, extractPublicIdFromUrl } = require('../../utils/cloudinaryHelper');
+const { uploadToCloudinary } = require('../../../infrastructure/storage/upload.middleware');
+const { CLOUDINARY_FOLDERS } = require('../../../config/cloudinary.config');
+const { deleteImages, extractPublicIdFromUrl } = require('../../../infrastructure/storage/cloudinary.service');
 const { shortenDisplayName, buildRatingStats } = require('./review.helper');
 
 const MAX_REVIEW_IMAGES = 5;
@@ -286,4 +286,3 @@ class ReviewService {
 }
 
 module.exports = new ReviewService();
-

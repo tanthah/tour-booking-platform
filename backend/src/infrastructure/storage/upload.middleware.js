@@ -28,6 +28,18 @@ const upload = multer({
 });
 
 /**
+ * Middleware cho phép endpoint nhận cả JSON truyền thống lẫn multipart/form-data đính kèm nhiều ảnh.
+ * @param {string} fieldName - Tên trường file trong multipart form
+ * @param {number} maxCount - Số lượng ảnh tối đa cho phép
+ */
+const uploadOptionalArray = (fieldName = 'images', maxCount = 5) => (req, res, next) => {
+  if (req.is('multipart/form-data')) {
+    return upload.array(fieldName, maxCount)(req, res, next);
+  }
+  return next();
+};
+
+/**
  * Hàm upload buffer ảnh lên Cloudinary và trả về kết quả
  * @param {Buffer} fileBuffer - Buffer dữ liệu file ảnh
  * @param {string} folder - Thư mục lưu trên Cloudinary
@@ -67,4 +79,4 @@ const deleteFromCloudinary = async (publicId) => {
   }
 };
 
-module.exports = { upload, uploadToCloudinary, deleteFromCloudinary };
+module.exports = { upload, uploadOptionalArray, uploadToCloudinary, deleteFromCloudinary };

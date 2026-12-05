@@ -8,7 +8,7 @@ const mongoose = require('mongoose');
 
 dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
 
-const Review = require('../../../modules/review/review.model');
+const Review = require('../../../modules/reviews/models/review.model');
 
 async function checkReviewDuplicates() {
   try {

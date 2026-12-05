@@ -1,5 +1,5 @@
 /**
- * Helper dùng chung cho Module Review
+ * Helper dùng chung cho Module Reviews
  * - Chuẩn hóa/rút gọn tên người đánh giá (DEC-08)
  * - Escape ký tự đặc biệt cho RegExp (AC-22)
  * - Chuẩn hóa dữ liệu user/tour trả ra API public (không lộ thông tin nhạy cảm)

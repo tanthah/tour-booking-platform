@@ -3,8 +3,8 @@ import { Spinner, Badge, Alert, Form, InputGroup, Modal, Button } from 'react-bo
 import { useNavigate } from 'react-router-dom';
 import { Star, CheckCircle2 } from 'lucide-react';
 import axiosClient from '../../../shared/lib/api-client';
-import reviewService from '../../review/reviewService';
-import ReviewImagePicker from '../../review/components/ReviewImagePicker';
+import reviewService from '../../../features/reviews/api/reviews.api';
+import ReviewImagePicker from '../../../features/reviews/components/ReviewImagePicker';
 
 const FILTER_TABS = [
   { id: 'ALL', label: 'Tất cả' },

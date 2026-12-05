@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Modal, Button, Form, Badge, Spinner, Alert } from 'react-bootstrap';
-import { Star, MessageSquare, CheckCircle, EyeOff, RefreshCw, Send } from 'lucide-react';
-import axiosAdmin from '../shared/lib/api-client';
-import { AdminPageHeader } from '../shared/components';
-import ReviewImageGallery from '../shared/components/AdminImageGallery';
+import { Badge, Spinner, Alert } from 'react-bootstrap';
+import { Star, MessageSquare, CheckCircle, EyeOff, RefreshCw } from 'lucide-react';
+import { AdminPageHeader } from '../../../shared/components';
+import adminReviewsApi from '../api/reviews.api';
+import ReviewImageGallery from '../components/ReviewImageGallery';
+import ReviewReplyModal from '../components/ReviewReplyModal';
 
 const STATUS_META = {
   approved: { label: 'Đang hiển thị', bg: 'success' },
@@ -11,7 +12,7 @@ const STATUS_META = {
   rejected: { label: 'Đã ẩn', bg: 'secondary' },
 };
 
-function Reviews() {
+function ReviewManagementPage() {
   const [reviews, setReviews] = useState([]);
   const [tours, setTours] = useState([]);
   const [summary, setSummary] = useState({ total: 0, approved: 0, pending: 0, rejected: 0 });
@@ -34,7 +35,7 @@ function Reviews() {
 
   const fetchTours = useCallback(async () => {
     try {
-      const res = await axiosAdmin.get('/tours/public', { params: { limit: 100 } });
+      const res = await adminReviewsApi.getFilterTours();
       const list = res?.data?.tours || res?.data || [];
       setTours(Array.isArray(list) ? list : []);
     } catch {
@@ -52,7 +53,7 @@ function Reviews() {
       if (filterStatus) params.status = filterStatus;
       if (searchText.trim()) params.search = searchText.trim();
 
-      const res = await axiosAdmin.get('/reviews/admin', { params });
+      const res = await adminReviewsApi.getAdminReviews(params);
       if (res?.success && res.data) {
         setReviews(res.data.reviews || []);
         setSummary(res.data.summary || { total: 0, approved: 0, pending: 0, rejected: 0 });
@@ -75,7 +76,7 @@ function Reviews() {
 
   const handleChangeStatus = async (reviewId, nextStatus) => {
     try {
-      await axiosAdmin.patch(`/reviews/admin/${reviewId}/status`, { status: nextStatus });
+      await adminReviewsApi.updateReviewStatus(reviewId, nextStatus);
       fetchReviews();
     } catch (err) {
       alert(err?.message || 'Không thể cập nhật trạng thái đánh giá.');
@@ -99,9 +100,7 @@ function Reviews() {
     try {
       setSubmittingReply(true);
       setReplyError('');
-      await axiosAdmin.patch(`/reviews/admin/${replyTarget._id}/reply`, {
-        content: replyContent.trim(),
-      });
+      await adminReviewsApi.replyToReview(replyTarget._id, replyContent.trim());
       setReplyTarget(null);
       fetchReviews();
     } catch (err) {
@@ -377,61 +376,17 @@ function Reviews() {
       </div>
 
       {/* Modal phản hồi đánh giá */}
-      <Modal show={Boolean(replyTarget)} onHide={() => !submittingReply && setReplyTarget(null)} centered>
-        <Modal.Header closeButton>
-          <Modal.Title style={{ fontSize: '17px', fontWeight: 700 }}>
-            Phản hồi đánh giá khách hàng
-          </Modal.Title>
-        </Modal.Header>
-        <Form onSubmit={handleSubmitReply}>
-          <Modal.Body>
-            {replyTarget && (
-              <div className="p-3 rounded bg-light border mb-3 small">
-                <div className="fw-bold text-dark mb-1">
-                  {replyTarget.user_id?.full_name || 'Khách hàng'} — {replyTarget.rating}★
-                </div>
-                <div className="text-secondary">{replyTarget.comment}</div>
-              </div>
-            )}
-
-            <Form.Group>
-              <Form.Label className="small fw-semibold">Nội dung phản hồi từ TourGo</Form.Label>
-              <Form.Control
-                as="textarea"
-                rows={4}
-                maxLength={2000}
-                placeholder="Nhập lời cảm ơn hoặc giải đáp góp ý cho khách hàng..."
-                value={replyContent}
-                onChange={(e) => setReplyContent(e.target.value)}
-                disabled={submittingReply}
-              />
-            </Form.Group>
-
-            {replyError && (
-              <Alert variant="danger" className="py-2 mt-2 mb-0 small">
-                {replyError}
-              </Alert>
-            )}
-          </Modal.Body>
-          <Modal.Footer>
-            <Button variant="secondary" size="sm" onClick={() => setReplyTarget(null)} disabled={submittingReply}>
-              Hủy
-            </Button>
-            <Button
-              type="submit"
-              variant="warning"
-              size="sm"
-              className="text-white fw-semibold d-inline-flex align-items-center gap-1"
-              disabled={submittingReply}
-            >
-              <Send size={14} />
-              {submittingReply ? 'Đang gửi...' : 'Gửi phản hồi'}
-            </Button>
-          </Modal.Footer>
-        </Form>
-      </Modal>
+      <ReviewReplyModal
+        review={replyTarget}
+        replyContent={replyContent}
+        onReplyContentChange={setReplyContent}
+        submitting={submittingReply}
+        replyError={replyError}
+        onSubmit={handleSubmitReply}
+        onClose={() => setReplyTarget(null)}
+      />
     </div>
   );
 }
 
-export default Reviews;
+export default ReviewManagementPage;

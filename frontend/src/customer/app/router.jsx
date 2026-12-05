@@ -9,7 +9,7 @@ import OrderDetailPage from '../pages/OrderDetailPage';
 import UserProfilePage from '../pages/UserProfilePage';
 import ArticleListPage from '../features/news/pages/ArticleListPage';
 import ArticleDetailPage from '../features/news/pages/ArticleDetailPage';
-import ReviewsPage from '../modules/review/pages/ReviewsPage';
+import ReviewsPage from '../features/reviews/pages/ReviewsPage';
 import AboutPage from '../modules/support/pages/AboutPage';
 import LegalPage from '../modules/support/pages/LegalPage';
 import FaqPage from '../modules/support/pages/FaqPage';

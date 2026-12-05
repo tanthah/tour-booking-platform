@@ -1,4 +1,4 @@
-import axiosClient from '../../shared/lib/api-client';
+import axiosClient from '../../../shared/lib/api-client';
 
 /**
  * Service tập trung các API cho Module Đánh giá Tour (Client)

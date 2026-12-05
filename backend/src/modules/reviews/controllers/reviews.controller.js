@@ -1,8 +1,8 @@
-const reviewService = require('./review.service');
-const reviewPublicService = require('./reviewPublic.service');
-const reviewAdminService = require('./reviewAdmin.service');
-const ApiResponse = require('../../common/utils/api-response');
-const asyncHandler = require('../../common/utils/async-handler');
+const reviewService = require('../services/review.service');
+const reviewPublicService = require('../services/reviewPublic.service');
+const reviewAdminService = require('../services/reviewAdmin.service');
+const ApiResponse = require('../../../common/utils/api-response');
+const asyncHandler = require('../../../common/utils/async-handler');
 
 const getLatestPublicReviews = asyncHandler(async (req, res) => {
   const result = await reviewPublicService.getPublicReviews(req.query);
@@ -100,4 +100,3 @@ module.exports = {
   updateReviewStatus,
   replyToReview,
 };
-
