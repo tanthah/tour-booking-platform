@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Clock, MapPin, Calendar } from 'lucide-react';
-import FavoriteButton from '../../wishlist/components/FavoriteButton';
+import FavoriteButton from '../../../features/wishlist/components/FavoriteButton';
 
 /**
  * TourCard Component - Thẻ hiển thị sản phẩm Tour

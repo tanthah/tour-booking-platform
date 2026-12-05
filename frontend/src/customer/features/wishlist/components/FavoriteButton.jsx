@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Heart } from 'lucide-react';
-import { useWishlist } from '../WishlistContext';
-import '../wishlist.css';
+import { useWishlist } from '../context/WishlistContext';
+import '../styles/wishlist.css';
 
 const FavoriteButton = ({ tour, className = '' }) => {
   const { isAuthenticated, isFavorite, loading, toggleFavorite } = useWishlist();

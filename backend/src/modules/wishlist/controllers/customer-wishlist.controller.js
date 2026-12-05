@@ -1,6 +1,6 @@
-const ApiResponse = require('../../utils/apiResponse');
-const asyncHandler = require('../../utils/asyncHandler');
-const wishlistService = require('./wishlist.service');
+const ApiResponse = require('../../../common/utils/api-response');
+const asyncHandler = require('../../../common/utils/async-handler');
+const wishlistService = require('../services/wishlist.service');
 
 const getWishlist = asyncHandler(async (req, res) => {
   const tours = await wishlistService.getWishlist(req.user._id);

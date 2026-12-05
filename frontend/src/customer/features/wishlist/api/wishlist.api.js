@@ -1,4 +1,4 @@
-import axiosClient from '../../shared/lib/api-client';
+import axiosClient from '../../../shared/lib/api-client';
 
 export const getWishlist = () => axiosClient.get('/wishlist');
 export const addWishlistTour = (tourId) => axiosClient.put(`/wishlist/${tourId}`);

@@ -1,5 +1,5 @@
 import { NotificationProvider } from '../modules/notification/NotificationContext';
-import { WishlistProvider } from '../modules/wishlist/WishlistContext';
+import { WishlistProvider } from '../features/wishlist/context/WishlistContext';
 
 /**
  * Gộp các Context Provider dùng chung cho phân hệ Khách hàng.

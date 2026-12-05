@@ -1,9 +1,9 @@
 import { Col, Row, Spinner } from 'react-bootstrap';
 import { Heart } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import TourCard from '../../tours/components/TourCard';
-import { useWishlist } from '../WishlistContext';
-import '../wishlist.css';
+import TourCard from '../../../modules/tours/components/TourCard';
+import { useWishlist } from '../context/WishlistContext';
+import '../styles/wishlist.css';
 
 const UserWishlistList = () => {
   const { favoriteTours, loading, error } = useWishlist();

@@ -13,7 +13,7 @@ import MySouvenirCardsList from '../modules/souvenir/components/MySouvenirCardsL
 import MyJourneys from '../modules/journey/pages/MyJourneys';
 import UserNotificationsList from '../modules/notification/components/UserNotificationsList';
 import { useNotification } from '../modules/notification/NotificationContext';
-import UserWishlistList from '../modules/wishlist/components/UserWishlistList';
+import UserWishlistList from '../features/wishlist/components/UserWishlistList';
 import userService from '../modules/user/userService';
 import '../styles/tour.css';
 

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { addWishlistTour, getWishlist, removeWishlistTour } from './wishlist.api';
-import { getCustomerToken } from '../../shared/constants/storageKeys';
+import { addWishlistTour, getWishlist, removeWishlistTour } from '../api/wishlist.api';
+import { getCustomerToken } from '../../../shared/constants/storageKeys';
 
 const WishlistContext = createContext(null);
 
