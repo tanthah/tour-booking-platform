@@ -9,7 +9,7 @@ import {
   clearCustomerSession,
 } from '../shared/constants/storageKeys';
 import UserOrdersList from '../modules/order/components/UserOrdersList';
-import MySouvenirCardsList from '../modules/souvenir/components/MySouvenirCardsList';
+import MySouvenirCardsList from '../features/album/components/MySouvenirCardsList';
 import MyJourneys from '../features/journey/pages/MyJourneys';
 import UserNotificationsList from '../features/notifications/components/UserNotificationsList';
 import { useNotification } from '../features/notifications/hooks/useNotification';

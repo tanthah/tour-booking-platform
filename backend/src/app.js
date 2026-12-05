@@ -17,6 +17,9 @@ const adminNotificationsRoutes = require('./modules/notifications/routes/admin-n
 const customerJourneysRoutes = require('./modules/journeys/routes/customer-journeys.routes');
 const adminJourneysRoutes = require('./modules/journeys/routes/admin-journeys.routes');
 const adminGuidesRoutes = require('./modules/journeys/routes/admin-guides.routes');
+const customerAlbumsRoutes = require('./modules/albums/routes/customer-albums.routes');
+const adminAlbumsRoutes = require('./modules/albums/routes/admin-albums.routes');
+const adminCardsRoutes = require('./modules/albums/routes/admin-cards.routes');
 const errorHandlerMiddleware = require('./common/middlewares/error-handler.middleware');
 
 const app = express();
@@ -45,6 +48,9 @@ app.use('/api/v1/admin/notifications', adminNotificationsRoutes);
 app.use('/api/v1/customer/journeys', customerJourneysRoutes);
 app.use('/api/v1/admin/journeys', adminJourneysRoutes);
 app.use('/api/v1/admin', adminGuidesRoutes);
+app.use('/api/v1/customer/albums', customerAlbumsRoutes);
+app.use('/api/v1/admin/albums', adminAlbumsRoutes);
+app.use('/api/v1/admin/souvenirs', adminCardsRoutes);
 
 // Route Health Check để kiểm tra trạng thái hoạt động của Server
 app.get('/health', (req, res) => {

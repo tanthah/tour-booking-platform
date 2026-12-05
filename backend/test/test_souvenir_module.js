@@ -8,18 +8,20 @@ dotenv.config();
 
 const { MONGO_URI } = require('../src/config/env');
 const User = require('../src/modules/user/user.model');
-const Tour = require('../src/modules/tour/tour.model');
+const Tour = require('../src/modules/tours/models/tour.model');
 const TourDeparture = require('../src/modules/departures/models/tourDeparture.model');
 const Order = require('../src/modules/order/order.model');
-const Album = require('../src/modules/souvenir/models/album.model');
-const AlbumPhoto = require('../src/modules/souvenir/models/albumPhoto.model');
-const SouvenirCard = require('../src/modules/souvenir/models/souvenirCard.model');
-const CardEmailLog = require('../src/modules/souvenir/models/cardEmailLog.model');
+const Album = require('../src/modules/albums/models/album.model');
+const AlbumPhoto = require('../src/modules/albums/models/albumPhoto.model');
+const SouvenirCard = require('../src/modules/albums/models/souvenirCard.model');
+const CardEmailLog = require('../src/modules/albums/models/cardEmailLog.model');
 
-const albumService = require('../src/modules/souvenir/services/album.service');
-const souvenirCardService = require('../src/modules/souvenir/services/souvenirCard.service');
-const souvenirCustomerService = require('../src/modules/souvenir/services/souvenirCustomer.service');
-const cardEmailService = require('../src/modules/souvenir/services/cardEmail.service');
+const albumService = require('../src/modules/albums/services/album.service');
+const albumPhotoService = require('../src/modules/albums/services/album-photo.service');
+const cardEditorService = require('../src/modules/albums/services/card-editor.service');
+const cardWorkflowService = require('../src/modules/albums/services/card-workflow.service');
+const customerAlbumService = require('../src/modules/albums/services/customer-album.service');
+const cardEmailService = require('../src/modules/albums/services/card-email.service');
 
 let passed = 0;
 let total = 0;
@@ -116,6 +118,7 @@ async function runTests() {
       title: `Tour Kỷ Niệm ${ts}`,
       code: `TK${ts.toString().slice(-6)}`,
       category: 'DOMESTIC',
+      category_id: new mongoose.Types.ObjectId(),
       destination_location: 'Hà Nội',
       duration: '3 Ngày 2 Đêm',
       original_price: 2500000,
@@ -295,7 +298,7 @@ async function runTests() {
     });
 
     // Gắn ảnh riêng cho hành khách A1
-    await albumService.assignPhotoToCustomers(photoPersonal._id, [
+    await albumPhotoService.assignPhotoToCustomers(photoPersonal._id, [
       {
         order_id: orderA._id,
         order_item_id: orderItemA_Id,
@@ -315,7 +318,7 @@ async function runTests() {
     // ==========================================
     console.log('\n--- 4. Kiểm thử State Machine và Duyệt thiệp ---');
 
-    testCardA = await souvenirCardService.createCard(
+    testCardA = await cardEditorService.createCard(
       {
         album_id: testAlbum._id,
         order_id: orderA._id,
@@ -337,7 +340,7 @@ async function runTests() {
     // BR03: Chặn tạo thiệp trùng cho cùng 1 hành khách
     await expectError(
       async () =>
-        souvenirCardService.createCard(
+        cardEditorService.createCard(
           {
             album_id: testAlbum._id,
             order_id: orderA._id,
@@ -352,65 +355,95 @@ async function runTests() {
 
     // Thử phát hành khi thiệp còn DRAFT -> Chặn (BR08)
     await expectError(
-      async () => souvenirCardService.adminPublish(testCardA._id, adminUser),
+      async () => cardWorkflowService.adminPublish(testCardA._id, adminUser),
       400,
       'BR08: Chặn phát hành khi thiệp chưa được APPROVED'
     );
 
     // Staff gửi duyệt: DRAFT -> PENDING_REVIEW
-    await souvenirCardService.submitReview(testCardA._id, staffUser);
+    await cardWorkflowService.submitReview(testCardA._id, staffUser);
     let cardStatus = (await SouvenirCard.findById(testCardA._id)).status;
     assert(cardStatus === 'PENDING_REVIEW', 'Nhân viên gửi duyệt thiệp thành công');
 
     // Admin yêu cầu sửa: PENDING_REVIEW -> REVISION_REQUESTED
-    await souvenirCardService.adminRequestRevision(testCardA._id, adminUser, 'Vui lòng bổ sung lời chúc');
+    await cardWorkflowService.adminRequestRevision(testCardA._id, adminUser, 'Vui lòng bổ sung lời chúc');
     cardStatus = (await SouvenirCard.findById(testCardA._id)).status;
     assert(cardStatus === 'REVISION_REQUESTED', 'Admin yêu cầu chỉnh sửa thiệp thành công');
 
     // Staff cập nhật và gửi duyệt lại
-    await souvenirCardService.updateCard(testCardA._id, staffUser, {
+    await cardEditorService.updateCard(testCardA._id, staffUser, {
       personal_message: 'Chúc anh A1 vạn dặm bình an!',
     });
-    await souvenirCardService.submitReview(testCardA._id, staffUser);
+    await cardWorkflowService.submitReview(testCardA._id, staffUser);
     cardStatus = (await SouvenirCard.findById(testCardA._id)).status;
     assert(cardStatus === 'PENDING_REVIEW', 'Nhân viên gửi duyệt lại thành công');
 
     // Admin duyệt: PENDING_REVIEW -> APPROVED
-    await souvenirCardService.adminApprove(testCardA._id, adminUser, 'Nội dung đạt');
+    await cardWorkflowService.adminApprove(testCardA._id, adminUser, 'Nội dung đạt');
     cardStatus = (await SouvenirCard.findById(testCardA._id)).status;
     assert(cardStatus === 'APPROVED', 'Admin duyệt thiệp thành công');
 
     // Admin phát hành: APPROVED -> PUBLISHED
-    await souvenirCardService.adminPublish(testCardA._id, adminUser);
+    await cardWorkflowService.adminPublish(testCardA._id, adminUser);
     cardStatus = (await SouvenirCard.findById(testCardA._id)).status;
     assert(cardStatus === 'PUBLISHED', 'Admin phát hành thiệp thành công');
 
     // ==========================================
-    // 5. KIỂM THỬ QUYỀN TRUY CẬP KHÁCH HÀNG & BẢO MẬT ẢNH (BR04, BR05, BR15)
+    // 5. KIỂM THỬ QUYỀN TRUY CẬP KHÁCH HÀNG & BẢO MẬT ẢNH (CRIT-04, MED-04, BR05, BR15)
     // ==========================================
-    console.log('\n--- 5. Kiểm thử Bảo Mật & Quyền Riêng Tư (BR04, BR05, BR15) ---');
+    console.log('\n--- 5. Kiểm thử Bảo Mật & Quyền Riêng Tư (CRIT-04, MED-04, BR05, BR15) ---');
 
-    // Customer A xem được thiệp của mình
-    const cardDetailA = await souvenirCustomerService.getMyCardDetail(testCardA.public_code, customerA._id);
+    // Customer A xem được thiệp của mình & ghi nhận first_viewed_at (MED-04)
+    const cardDetailA = await customerAlbumService.getMyCardDetail(testCardA.public_code, customerA._id);
     assert(
       cardDetailA && cardDetailA.card.recipient_name === 'Nguyễn Văn A1',
       'Customer A xem được thiệp của hành khách trong đơn mình'
     );
+    const viewedCard1 = await SouvenirCard.findById(testCardA._id).lean();
+    assert(
+      viewedCard1.customer_viewed === true && viewedCard1.first_viewed_at instanceof Date && viewedCard1.view_count === 1,
+      'MED-04: Ghi nhận chính xác first_viewed_at và view_count ở lần xem đầu tiên'
+    );
+    await customerAlbumService.getMyCardDetail(testCardA.public_code, customerA._id);
+    const viewedCard2 = await SouvenirCard.findById(testCardA._id).lean();
+    assert(
+      viewedCard2.first_viewed_at.getTime() === viewedCard1.first_viewed_at.getTime() && viewedCard2.view_count === 2,
+      'MED-04: Không ghi đè first_viewed_at ở các lần xem tiếp theo'
+    );
 
     // BR05: Customer B KHÔNG xem được thiệp của Customer A
     await expectError(
-      async () => souvenirCustomerService.getMyCardDetail(testCardA.public_code, customerB._id),
+      async () => customerAlbumService.getMyCardDetail(testCardA.public_code, customerB._id),
       403,
       'BR05: Chặn Customer B xem thiệp của Customer A'
     );
 
     // Customer A tải ảnh riêng của mình thành công
-    const downloadA = await souvenirCustomerService.getPhotoDownload(photoPersonal._id, customerA._id);
+    const downloadA = await customerAlbumService.getPhotoDownload(photoPersonal._id, customerA._id);
     assert(downloadA && downloadA.download_url, 'Customer A tải được ảnh riêng của mình');
+
+    // CRIT-04 / Q1: Customer A KHÔNG được tải ảnh SHARED chưa gắn riêng cho mình
+    await expectError(
+      async () => customerAlbumService.getPhotoDownload(photoShared._id, customerA._id),
+      403,
+      'CRIT-04 (Q1): Chặn Customer A tải ảnh SHARED chưa gắn riêng cho mình'
+    );
+
+    // CRIT-04 / Q1: Album cá nhân & payload ZIP chỉ chứa đúng ảnh gắn riêng (không lộ ảnh SHARED)
+    const personalAlbumA = await customerAlbumService.getMyCardPersonalAlbum(testCardA.public_code, customerA._id);
+    assert(
+      personalAlbumA.photos.length === 1 && personalAlbumA.photos[0]._id.toString() === photoPersonal._id.toString(),
+      'CRIT-04 (Q1): Endpoint album phía khách chỉ trả ảnh gắn riêng cho Customer A'
+    );
+    const zipPayloadA = await customerAlbumService.prepareAlbumZipData(testCardA.public_code, customerA._id);
+    assert(
+      zipPayloadA.photos.length === 1 && zipPayloadA.photos[0]._id.toString() === photoPersonal._id.toString(),
+      'CRIT-04 (Q1): Payload nén ZIP chỉ đóng gói đúng ảnh gắn riêng cho Customer A'
+    );
 
     // BR05: Customer B KHÔNG được tải ảnh riêng của Customer A
     await expectError(
-      async () => souvenirCustomerService.getPhotoDownload(photoPersonal._id, customerB._id),
+      async () => customerAlbumService.getPhotoDownload(photoPersonal._id, customerB._id),
       403,
       'BR05: Chặn Customer B tải ảnh riêng của Customer A'
     );
@@ -420,13 +453,13 @@ async function runTests() {
     // ==========================================
     console.log('\n--- 6. Kiểm thử Thu Hồi Thiệp (BR15) ---');
 
-    await souvenirCardService.adminRevoke(testCardA._id, adminUser, 'Sai sót danh sách');
+    await cardWorkflowService.adminRevoke(testCardA._id, adminUser, 'Sai sót danh sách');
     cardStatus = (await SouvenirCard.findById(testCardA._id)).status;
     assert(cardStatus === 'REVOKED', 'Admin thu hồi thiệp thành công');
 
     // BR15: Sau khi thu hồi, Customer A mất quyền truy cập
     await expectError(
-      async () => souvenirCustomerService.getMyCardDetail(testCardA.public_code, customerA._id),
+      async () => customerAlbumService.getMyCardDetail(testCardA.public_code, customerA._id),
       403,
       'BR15: Khách không thể truy cập thiệp sau khi bị thu hồi'
     );
@@ -437,7 +470,7 @@ async function runTests() {
     console.log('\n--- 7. Kiểm thử Batch và Email Idempotency ---');
 
     // Batch create cards cho các khách còn lại trong album
-    const batchResult = await souvenirCardService.batchCreateCards(testAlbum._id, staffUser);
+    const batchResult = await cardEditorService.batchCreateCards(testAlbum._id, staffUser);
     assert(batchResult.created_count >= 1, 'Tạo thiệp hàng loạt thành công');
 
     // Kiểm thử ghi nhận Email Log
@@ -472,6 +505,7 @@ async function runTests() {
     console.log('\n====================================================');
     console.log(`🏁 KẾT QUẢ: ${passed}/${total} TESTS ĐÃ VƯỢT QUA (${Math.round((passed / total) * 100)}%)`);
     console.log('====================================================');
+    if (passed !== total) process.exit(1);
   }
 }
 

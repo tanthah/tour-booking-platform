@@ -16,7 +16,7 @@ import FaqPage from '../features/support/pages/FaqPage';
 import SupportGuidePage from '../features/support/pages/SupportGuidePage';
 import ContactPage from '../features/support/pages/ContactPage';
 import JourneyDetail from '../features/journey/pages/JourneyDetail';
-import SouvenirCardViewPage from '../modules/souvenir/pages/SouvenirCardViewPage';
+import SouvenirCardViewPage from '../features/album/pages/SouvenirCardViewPage';
 
 export default function CustomerRouter({ user, setUser, settings }) {
   return (
