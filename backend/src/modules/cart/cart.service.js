@@ -1,6 +1,6 @@
 const Cart = require('./cart.model');
 const Tour = require('../tour/tour.model');
-const TourDeparture = require('../tour/tourDeparture.model');
+const TourDeparture = require('../departures/models/tourDeparture.model');
 const { resolveTourPrices } = require('../tour/tour.pricing');
 
 /**

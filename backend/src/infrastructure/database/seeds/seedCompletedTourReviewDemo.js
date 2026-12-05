@@ -16,7 +16,7 @@ const User = require('../../../modules/user/user.model');
 const Role = require('../../../modules/authorization/models/role.model');
 const Category = require('../../../modules/category/category.model');
 const Tour = require('../../../modules/tour/tour.model');
-const TourDeparture = require('../../../modules/tour/tourDeparture.model');
+const TourDeparture = require('../../../modules/departures/models/tourDeparture.model');
 const Order = require('../../../modules/order/order.model');
 
 const DEMO_CUSTOMER = {

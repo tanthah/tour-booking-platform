@@ -1,14 +1,28 @@
+const departureService = require('../../../modules/departures/services/departure.service');
+
+let isRunning = false;
+
 /**
- * Khung chờ Job định kỳ: tự động đóng/ẩn các lịch khởi hành đã qua thời gian xuất phát.
- * Sẽ được kích hoạt đầy đủ khi tái cấu trúc module `departures` ở Phase 13.
+ * Job định kỳ: tự động đóng (CLOSED) các lịch khởi hành đang OPEN/FULL nhưng đã qua thời gian xuất phát.
  */
 async function run() {
-  // TODO(Phase 13): Cập nhật trạng thái các lịch khởi hành đã qua ngày bắt đầu
+  if (isRunning) return;
+  isRunning = true;
+  try {
+    const { closedCount } = await departureService.hidePastDepartures();
+    if (closedCount > 0) {
+      console.log(`[Scheduler][hide-past-departures] Đã tự động đóng ${closedCount} đợt khởi hành quá hạn.`);
+    }
+  } catch (err) {
+    console.error('[Scheduler][hide-past-departures] Error:', err.message);
+  } finally {
+    isRunning = false;
+  }
 }
 
 module.exports = {
   name: 'hide-past-departures',
   intervalMs: 15 * 60 * 1000,
-  enabled: false,
+  enabled: true,
   run,
 };

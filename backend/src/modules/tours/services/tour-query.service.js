@@ -1,6 +1,6 @@
 const Tour = require('../models/tour.model');
 const Category = require('../models/category.model');
-const TourDeparture = require('../../tour/tourDeparture.model');
+const TourDeparture = require('../../departures/models/tourDeparture.model');
 const Order = require('../../order/order.model');
 const { buildMongoRegexFilter } = require('../../../common/utils/regex.util');
 

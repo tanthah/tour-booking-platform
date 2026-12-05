@@ -5,7 +5,7 @@ import axiosAdmin from '../../../shared/lib/api-client';
 import useTourForm from '../hooks/useTourForm';
 import { ImageUploader } from '../../../shared/components';
 import ItineraryEditor from '../components/ItineraryEditor';
-import TourDepartures from '../../../modules/tours/components/TourDepartures';
+import TourDeparturesPanel from '../../departures/components/TourDeparturesPanel';
 
 /**
  * TourForm Component - Form tạo mới / cập nhật Tour
@@ -379,7 +379,7 @@ function TourForm() {
       )}
 
       {activeTab === 'departures' && isEdit && (
-        <TourDepartures productId={tourId} autoOpenAdd={autoAdd} />
+        <TourDeparturesPanel productId={tourId} autoOpenAdd={autoAdd} />
       )}
     </div>
   );

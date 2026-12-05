@@ -1,7 +1,8 @@
 const TourJourney = require('./tourJourney.model');
 const JourneyStop = require('./journeyStop.model');
 const JourneyLog = require('./journeyLog.model');
-const TourDeparture = require('../tour/tourDeparture.model');
+const TourDeparture = require('../departures/models/tourDeparture.model');
+const { onDepartureCancelled } = require('../departures/events/departure.events');
 const Tour = require('../tour/tour.model');
 const User = require('../user/user.model');
 const Role = require('../authorization/models/role.model');
@@ -474,5 +475,12 @@ class JourneyAdminService {
   }
 }
 
-module.exports = new JourneyAdminService();
+const journeyAdminServiceInstance = new JourneyAdminService();
+
+// Đăng ký listener nhận sự kiện hủy đợt khởi hành từ module departures (phá vòng lặp phụ thuộc departures ↔ journey)
+onDepartureCancelled(({ departureId, actorId = null, reason = 'Đợt khởi hành đã bị hủy' }) =>
+  journeyAdminServiceInstance.syncCancelByDeparture(departureId, actorId, reason)
+);
+
+module.exports = journeyAdminServiceInstance;
 

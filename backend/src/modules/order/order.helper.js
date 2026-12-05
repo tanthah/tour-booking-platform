@@ -1,6 +1,7 @@
-const Tour = require('../tour/tour.model');
-const TourDeparture = require('../tour/tourDeparture.model');
-const { resolveTourPrices } = require('../tour/tour.pricing');
+const Tour = require('../tours/models/tour.model');
+const { resolveTourPrices } = require('../tours/services/tour.pricing');
+const departureService = require('../departures/services/departure.service');
+const departureSlotService = require('../departures/services/departure-slot.service');
 const Order = require('./order.model');
 const OrderLog = require('./orderLog.model');
 
@@ -32,7 +33,7 @@ const buildOrderItems = async (cartItems, departuresMap = {}) => {
     .map((item) => (item._id && departuresMap[item._id.toString()]) || item.departure_id)
     .filter(Boolean);
   const departures = departureIds.length > 0
-    ? await TourDeparture.find({ _id: { $in: departureIds }, deleted_at: null })
+    ? await departureService.getDeparturesByIds(departureIds)
     : [];
   const depMap = {};
   departures.forEach((d) => { depMap[d._id.toString()] = d; });
@@ -89,49 +90,10 @@ const buildOrderItems = async (cartItems, departuresMap = {}) => {
 };
 
 /**
- * Giữ chỗ tạm trên TourDeparture trong session transaction
- * Đảm bảo tính nhất quán của trạng thái OPEN/FULL và số chỗ còn lại
+ * Giữ chỗ tạm trên TourDeparture (ủy quyền sang departure-slot.service.js — MED-02)
  */
 const reserveSlotsForOrderItems = async (orderItems, session) => {
-  for (const item of orderItems) {
-    if (!item.departure_id) continue;
-    const departure = await TourDeparture.findOneAndUpdate(
-      {
-        _id: item.departure_id,
-        status: { $in: ['OPEN', 'FULL'] },
-        deleted_at: null,
-        $expr: {
-          $gte: [
-            { $subtract: ['$total_slots', { $add: ['$booked_slots', '$reserved_slots'] }] },
-            item.quantity,
-          ],
-        },
-      },
-      { $inc: { reserved_slots: item.quantity } },
-      { new: true, ...(session ? { session } : {}) }
-    );
-
-    if (!departure) {
-      const err = new Error(`Đợt khởi hành của tour "${item.tour_name}" không còn đủ chỗ.`);
-      err.statusCode = 400;
-      throw err;
-    }
-
-    const available = departure.total_slots - departure.booked_slots - departure.reserved_slots;
-    if (available === 0 && departure.status !== 'FULL') {
-      await TourDeparture.updateOne(
-        { _id: departure._id },
-        { $set: { status: 'FULL' } },
-        session ? { session } : {}
-      );
-    } else if (available > 0 && departure.status === 'FULL') {
-      await TourDeparture.updateOne(
-        { _id: departure._id },
-        { $set: { status: 'OPEN' } },
-        session ? { session } : {}
-      );
-    }
-  }
+  await departureSlotService.reserveSlotsForItems(orderItems, session);
 };
 
 /**
@@ -187,45 +149,20 @@ const mapBookingCustomers = (bookingCustomers, cartItems, order) => {
 };
 
 /**
- * Chuyển reserved → booked cho toàn bộ items trong đơn khi thanh toán thành công
+ * Chuyển reserved → booked cho toàn bộ items trong đơn khi thanh toán thành công (MED-02)
  */
 const confirmSlotsForOrder = async (order) => {
-  for (const item of order.items) {
-    if (!item.departure_id) continue;
-    await TourDeparture.findOneAndUpdate(
-      { _id: item.departure_id, reserved_slots: { $gte: item.quantity } },
-      { $inc: { reserved_slots: -item.quantity, booked_slots: item.quantity } }
-    );
-  }
+  await departureSlotService.confirmSlotsForItems(order?.items || []);
 };
 
 /**
- * Giải phóng chỗ khi hủy đơn, đồng bộ mở lại trạng thái OPEN nếu có chỗ trống
+ * Giải phóng chỗ khi hủy đơn, đồng bộ mở lại trạng thái OPEN nếu có chỗ trống (MED-02)
  */
 const releaseSlotsForOrder = async (order) => {
-  for (const item of order.items) {
-    if (!item.departure_id) continue;
-    // Nếu đơn chưa thanh toán (chưa PAID và chưa DEPOSIT_PAID) thì giải phóng reserved_slots;
-    // nếu đã cọc (DEPOSIT_PAID) hoặc thanh toán đủ (PAID) thì confirmSlotsForOrder đã chuyển sang booked_slots (CRIT-06)
-    const isReserved = !['PAID', 'DEPOSIT_PAID'].includes(order.payment_status);
-    const filter = isReserved
-      ? { _id: item.departure_id, reserved_slots: { $gte: item.quantity } }
-      : { _id: item.departure_id, booked_slots: { $gte: item.quantity } };
-    const update = isReserved
-      ? { $inc: { reserved_slots: -item.quantity } }
-      : { $inc: { booked_slots: -item.quantity } };
-
-    const dep = await TourDeparture.findOneAndUpdate(filter, update, { new: true });
-    if (dep) {
-      const avail = dep.total_slots - dep.booked_slots - dep.reserved_slots;
-      if (avail > 0 && dep.status === 'FULL') {
-        await TourDeparture.updateOne(
-          { _id: dep._id, status: 'FULL' },
-          { $set: { status: 'OPEN' } }
-        );
-      }
-    }
-  }
+  // Nếu đơn chưa thanh toán (chưa PAID và chưa DEPOSIT_PAID) thì giải phóng reserved_slots;
+  // nếu đã cọc (DEPOSIT_PAID) hoặc thanh toán đủ (PAID) thì confirmSlotsForOrder đã chuyển sang booked_slots (CRIT-06)
+  const isReserved = !['PAID', 'DEPOSIT_PAID'].includes(order?.payment_status);
+  await departureSlotService.releaseSlotsForItems(order?.items || [], { isReserved });
 };
 
 /**

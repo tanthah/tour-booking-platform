@@ -52,8 +52,16 @@ const useTourDetail = (tourId) => {
         const tourDoc = tourRes.data;
         setTour(tourDoc);
         setActiveImage(tourDoc.main_image || '');
-        setDepartures(depRes?.success && Array.isArray(depRes.data) ? depRes.data : []);
-        setSelectedDeparture(depRes?.success && depRes.data?.length > 0 ? depRes.data[0] : null);
+        const depList = depRes?.success && Array.isArray(depRes.data) ? depRes.data : [];
+        setDepartures(depList);
+        const firstBookable = depList.find((dep) => {
+          const remaining =
+            dep.remaining_slots ??
+            dep.available_slots ??
+            ((dep.total_slots || 0) - (dep.booked_slots || 0) - (dep.reserved_slots || 0));
+          return dep.status === 'OPEN' && remaining > 0;
+        });
+        setSelectedDeparture(firstBookable || depList[0] || null);
         setSimilarTours(simRes?.success && Array.isArray(simRes.data?.tours) ? simRes.data.tours : []);
 
         reviewService.getTourReviews(tourDoc._id)
@@ -86,13 +94,19 @@ const useTourDetail = (tourId) => {
   const babyPrice = tour ? (tour.price_baby ?? Math.round(unitPrice * 0.2)) : 0;
   const totalPrice = (adults * unitPrice) + (childrenCount * childPrice) + (babies * babyPrice);
   const availableSlots = selectedDeparture
-    ? (selectedDeparture.available_slots ?? (selectedDeparture.total_slots - selectedDeparture.booked_slots - selectedDeparture.reserved_slots))
+    ? (selectedDeparture.remaining_slots ?? selectedDeparture.available_slots ?? (selectedDeparture.total_slots - selectedDeparture.booked_slots - selectedDeparture.reserved_slots))
     : 0;
-  const canAddPassenger = (adults + childrenCount + babies) < availableSlots;
+  const isSelectedDepartureBookable = Boolean(
+    selectedDeparture && selectedDeparture.status === 'OPEN' && availableSlots > 0
+  );
+  const canAddPassenger = isSelectedDepartureBookable && (adults + childrenCount + babies) < availableSlots;
 
   const handleAddToCart = async () => {
     if (!getCustomerToken()) return alert('Vui lòng đăng nhập để thêm tour vào giỏ hàng.');
     if (!selectedDeparture) return alert('Vui lòng chọn đợt khởi hành.');
+    if (!isSelectedDepartureBookable) {
+      return alert('Đợt khởi hành này đã hết chỗ. Vui lòng chọn ngày khởi hành khác.');
+    }
     try {
       setAddingToCart(true);
       await toursApi.addToCart({
@@ -115,6 +129,9 @@ const useTourDetail = (tourId) => {
   const handleBuyNow = async () => {
     if (!getCustomerToken()) return alert('Vui lòng đăng nhập để tiến hành đặt tour.');
     if (!selectedDeparture) return alert('Vui lòng chọn đợt khởi hành.');
+    if (!isSelectedDepartureBookable) {
+      return alert('Đợt khởi hành này đã hết chỗ. Vui lòng chọn ngày khởi hành khác.');
+    }
     try {
       setBuyingNow(true);
       const res = await toursApi.addToCart({

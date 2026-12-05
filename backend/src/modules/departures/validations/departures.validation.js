@@ -115,7 +115,7 @@ const listDeparturesValidation = [
 
   query('status')
     .optional()
-    .isIn(['OPEN', 'FULL', 'CLOSED', 'CANCELLED'])
+    .isIn(['OPEN', 'FULL', 'CLOSED', 'CANCELLED', 'COMPLETED'])
     .withMessage('Trạng thái lọc không hợp lệ'),
 ];
 

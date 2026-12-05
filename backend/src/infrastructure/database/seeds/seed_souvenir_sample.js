@@ -13,7 +13,7 @@ const { MONGO_URI } = require('../../../config/env');
 require('../../../modules/authorization/models/role.model');
 const User = require('../../../modules/user/user.model');
 const Tour = require('../../../modules/tour/tour.model');
-const TourDeparture = require('../../../modules/tour/tourDeparture.model');
+const TourDeparture = require('../../../modules/departures/models/tourDeparture.model');
 const TourJourney = require('../../../modules/journey/tourJourney.model');
 const Order = require('../../../modules/order/order.model');
 const Album = require('../../../modules/souvenir/models/album.model');

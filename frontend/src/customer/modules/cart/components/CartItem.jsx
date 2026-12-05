@@ -38,7 +38,9 @@ const CartItem = ({ item, isSelected, onToggleSelect, onUpdateQuantity, onRemove
     try {
       const res = await axiosClient.get(`/tours/${item.tour_id}/departures/public`);
       const list = Array.isArray(res?.data) ? res.data : [];
-      setDepartures(list.filter((dep) => dep.available_slots > 0));
+      setDepartures(
+        list.filter((dep) => dep.status === 'OPEN' && (dep.remaining_slots ?? dep.available_slots) > 0)
+      );
     } catch {
       setDepartures([]);
     } finally {
@@ -163,11 +165,14 @@ const CartItem = ({ item, isSelected, onToggleSelect, onUpdateQuantity, onRemove
                 <option value="" disabled>
                   -- Chọn ngày khởi hành mới --
                 </option>
-                {departures.map((dep) => (
-                  <option key={dep._id} value={dep._id}>
-                    {formatDate(dep.start_datetime)} (Còn {dep.available_slots} chỗ)
-                  </option>
-                ))}
+                {departures.map((dep) => {
+                  const slots = dep.remaining_slots ?? dep.available_slots;
+                  return (
+                    <option key={dep._id} value={dep._id}>
+                      {formatDate(dep.start_datetime)} (Còn {slots} chỗ{dep.is_low_seat ? ' - Sắp hết' : ''})
+                    </option>
+                  );
+                })}
               </select>
             )}
             <button

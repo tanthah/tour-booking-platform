@@ -1,5 +1,5 @@
 const Order = require('../order/order.model');
-const TourDeparture = require('../tour/tourDeparture.model');
+const TourDeparture = require('../departures/models/tourDeparture.model');
 const TourJourney = require('../journey/tourJourney.model');
 const permissionService = require('../authorization/services/permission.service');
 const { PERMISSIONS } = require('../authorization/constants/permissionCodes');

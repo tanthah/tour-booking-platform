@@ -4,7 +4,8 @@ const router = express.Router();
 // Import router của các sub-module
 const userRoutes = require('./modules/user/user.routes');
 const tourRoutes = require('./modules/tours/routes/tours.routes');
-const departureRoutes = require('./modules/tour/tourDeparture.routes');
+const customerDeparturesRoutes = require('./modules/departures/routes/customer-departures.routes');
+const adminDeparturesRoutes = require('./modules/departures/routes/admin-departures.routes');
 const categoryRoutes = require('./modules/tours/routes/category.routes');
 const uploadRoutes = require('./modules/upload/upload.routes');
 const cartRoutes = require('./modules/cart/cart.routes');
@@ -27,11 +28,16 @@ const supportRoutes = require('./modules/support/routes');
 // Đăng ký các Endpoint phân hệ User & Authentication theo prefix /auth
 router.use('/auth', userRoutes);
 
-// Đăng ký các Endpoint phân hệ Tour theo prefix /tours (bao gồm đợt khởi hành nested)
+// Đăng ký route lồng /:productId/departures* trước tourRoutes để /public không bị khớp bởi /:id
+router.use('/tours', customerDeparturesRoutes.tourNestedRouter);
+router.use('/tours', adminDeparturesRoutes.tourNestedRouter);
+
+// Đăng ký các Endpoint phân hệ Tour theo prefix /tours
 router.use('/tours', tourRoutes);
 
 // Đăng ký các Endpoint Đợt khởi hành theo prefix /departures (dùng departure ID)
-router.use('/departures', departureRoutes);
+router.use('/departures', customerDeparturesRoutes);
+router.use('/departures', adminDeparturesRoutes);
 
 // Đăng ký các Endpoint phân hệ Danh mục theo prefix /categories
 router.use('/categories', categoryRoutes);

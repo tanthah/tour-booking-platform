@@ -9,7 +9,7 @@ dotenv.config();
 const { MONGO_URI } = require('../src/config/env');
 const User = require('../src/modules/user/user.model');
 const Tour = require('../src/modules/tour/tour.model');
-const TourDeparture = require('../src/modules/tour/tourDeparture.model');
+const TourDeparture = require('../src/modules/departures/models/tourDeparture.model');
 const Order = require('../src/modules/order/order.model');
 const Album = require('../src/modules/souvenir/models/album.model');
 const AlbumPhoto = require('../src/modules/souvenir/models/albumPhoto.model');

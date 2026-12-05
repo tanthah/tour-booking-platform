@@ -1376,6 +1376,36 @@
   border-radius: 6px;
 }
 
+.badge-low-seat {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #c2410c;
+  background: #ffedd5;
+  border: 1px solid #fed7aa;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.tour-departure-alert-low {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #9a3412;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.tour-departure-alert-full {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 /* 9.4 Highlight Box & Review Card */
 .tour-highlight-box {
   background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
