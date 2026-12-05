@@ -33,7 +33,7 @@ import DepartmentDetail from '../modules/authorization/pages/DepartmentDetail';
 import StaffList from '../modules/authorization/pages/StaffList';
 import CustomerList from '../modules/authorization/pages/CustomerList';
 import MyTeam from '../modules/authorization/pages/MyTeam';
-import AuditLogs from '../modules/authorization/pages/AuditLogs';
+import AuditLogsPage from '../features/audit/pages/AuditLogsPage';
 import NoPermission from '../modules/authorization/pages/NoPermission';
 import Forbidden from '../modules/authorization/pages/Forbidden';
 import GuideManagement from '../modules/journey/pages/GuideManagement';
@@ -109,7 +109,7 @@ export default function AdminRouter() {
           <Route path="users" element={<Navigate to="/admin/staff" replace />} />
           <Route path="customers" element={guard(ROUTE_PERMISSIONS.customers, <CustomerList />)} />
           <Route path="my-team" element={guard(ROUTE_PERMISSIONS.myTeam, <MyTeam />)} />
-          <Route path="audit-logs" element={guard(ROUTE_PERMISSIONS.auditLogs, <AuditLogs />)} />
+          <Route path="audit-logs" element={guard(ROUTE_PERMISSIONS.auditLogs, <AuditLogsPage />)} />
 
           {/* Cài đặt chung & Trang chủ */}
           <Route path="support" element={guard(ROUTE_PERMISSIONS.support, <SupportManagement />)} />

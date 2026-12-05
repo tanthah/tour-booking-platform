@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { ClipboardList, RefreshCw } from 'lucide-react';
-import authorizationService from '../authorizationService';
-import { AdminPageHeader, AdminFilterBar, AdminDataTable } from '../../../shared/components';
+import adminAuditApi from '../api/audit.api';
+import { AdminPageHeader, AdminDataTable } from '../../../shared/components';
 
 const ACTION_OPTIONS = [
   { value: '', label: 'Tất cả hành động' },
@@ -20,7 +20,7 @@ const ACTION_OPTIONS = [
   { value: 'CHANGE_TOUR_LEAD', label: 'Đổi Trưởng đoàn tạm thời' },
 ];
 
-export default function AuditLogs() {
+export default function AuditLogsPage() {
   const [logs, setLogs] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -33,8 +33,8 @@ export default function AuditLogs() {
   const [toDate, setToDate] = useState('');
 
   useEffect(() => {
-    authorizationService
-      .listDepartments({ limit: 50 })
+    adminAuditApi
+      .getFilterDepartments({ limit: 50 })
       .then((res) => setDepartments(res?.data?.items || []))
       .catch(() => {});
   }, []);
@@ -50,7 +50,7 @@ export default function AuditLogs() {
         if (fromDate) params.from_date = fromDate;
         if (toDate) params.to_date = `${toDate}T23:59:59Z`;
 
-        const res = await authorizationService.getAuditLogs(params);
+        const res = await adminAuditApi.getAuditLogs(params);
         setLogs(res?.data?.items || []);
         setPagination(res?.data?.pagination || { page, limit: 20, total: 0, total_pages: 1 });
       } catch (err) {
