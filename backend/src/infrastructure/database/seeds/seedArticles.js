@@ -7,8 +7,8 @@ const mongoose = require('mongoose');
 const dotenv = require('dotenv');
 dotenv.config();
 
-const Article = require('../../../modules/article/article.model');
-const ArticleCategory = require('../../../modules/article/articleCategory.model');
+const Article = require('../../../modules/news/models/article.model');
+const ArticleCategory = require('../../../modules/news/models/articleCategory.model');
 const User = require('../../../modules/user/user.model');
 const { MONGO_URI } = require('../../../config/env');
 

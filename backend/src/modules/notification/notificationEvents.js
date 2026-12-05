@@ -41,6 +41,9 @@ const NOTIFICATION_EVENTS = {
   /** Ảnh hành trình được thêm (realtime-only, không lưu bell) */
   PHOTO_ADDED: 'PHOTO_ADDED',
 
+  /** Tin tức du lịch mới được xuất bản (Web notification — I.7) */
+  NEWS_PUBLISHED: 'NEWS_PUBLISHED',
+
   // ============================================================
   // ADMIN EVENTS (dùng sau)
   // ============================================================

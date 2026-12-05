@@ -2,6 +2,9 @@ const express = require('express');
 const cors = require('cors');
 const routes = require('./routes');
 const adminDashboardRoutes = require('./modules/dashboard/routes/admin-dashboard.routes');
+const customerNewsRoutes = require('./modules/news/routes/customer-news.routes');
+const adminNewsRoutes = require('./modules/news/routes/admin-news.routes');
+const adminNewsCategoryRoutes = require('./modules/news/routes/admin-news-category.routes');
 const errorHandlerMiddleware = require('./common/middlewares/error-handler.middleware');
 
 const app = express();
@@ -15,6 +18,9 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/api', routes);
 // Alias chuẩn v1 cho module mới (Zero-Downtime Aliasing - Q6)
 app.use('/api/v1/admin/dashboard', adminDashboardRoutes);
+app.use('/api/v1/customer/news', customerNewsRoutes);
+app.use('/api/v1/admin/news', adminNewsRoutes);
+app.use('/api/v1/admin/news-categories', adminNewsCategoryRoutes);
 
 // Route Health Check để kiểm tra trạng thái hoạt động của Server
 app.get('/health', (req, res) => {

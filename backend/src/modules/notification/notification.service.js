@@ -124,6 +124,18 @@ const contentBuilders = {
   // ẢNH HÀNH TRÌNH – KHÔNG LƯU BẢN GHI BELL, chỉ emit socket
   // ----------------------------------------------------------
   [EVENTS.PHOTO_ADDED]: () => null,
+
+  // ----------------------------------------------------------
+  // TIN TỨC DU LỊCH MỚI ĐƯỢC XUẤT BẢN (Web notification — I.7)
+  // data: { articleId, title, slug, summary }
+  // ----------------------------------------------------------
+  [EVENTS.NEWS_PUBLISHED]: (data) => ({
+    title: 'Tin tức du lịch mới từ TourGo!',
+    body: data.summary
+      ? `${data.title} — ${String(data.summary).slice(0, 120)}`
+      : `Khám phá bài viết mới: "${data.title}".`,
+    link: `/tin-tuc/${data.slug}`,
+  }),
 };
 
 // ============================================================
