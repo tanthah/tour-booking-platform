@@ -1,10 +1,10 @@
-const { Coupon, CouponUsage } = require('./coupon.model');
+const Coupon = require('../models/coupon.model');
+const CouponUsage = require('../models/couponUsage.model');
 const { validateCouponScope } = require('./coupon.helper');
 
 /**
- * CouponRecommendService — Gợi ý mã giảm giá tối ưu nhất cho khách hàng (Giai đoạn 6)
+ * CouponRecommendService — Gợi ý mã giảm giá tối ưu nhất cho khách hàng
  * Tự động tính toán các mã hợp lệ và chọn mã đem lại mức giảm cao nhất
- * Tuân thủ rangbuoc.txt: < 300 dòng, try-catch, kiểm tra lỗi
  */
 class CouponRecommendService {
   /**

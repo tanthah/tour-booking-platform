@@ -138,6 +138,15 @@ class TourService {
     return tour;
   }
 
+  /**
+   * Lấy thông tin cơ bản (category, title, region) theo danh sách ID tour
+   * Dùng cho giao tiếp chéo tầng service (VD: module promotions kiểm tra phạm vi áp dụng — MED-01)
+   */
+  async getToursBasicByIds(tourIds = []) {
+    if (!Array.isArray(tourIds) || tourIds.length === 0) return [];
+    return Tour.find({ _id: { $in: tourIds } }).select('category title region').lean();
+  }
+
   // ============ ADMIN API — Quản lý Tour ============
 
   /**

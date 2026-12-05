@@ -3,7 +3,6 @@ const TourDeparture = require('../tour/tourDeparture.model');
 const { resolveTourPrices } = require('../tour/tour.pricing');
 const Order = require('./order.model');
 const OrderLog = require('./orderLog.model');
-const couponService = require('../coupon/coupon.service');
 
 /**
  * Sinh mã đơn hàng duy nhất: ORD-YYYYMMDD-XXXX (4 ký tự hex)

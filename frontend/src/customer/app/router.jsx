@@ -2,7 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import HomePage from '../pages/HomePage';
 import TourListPage from '../pages/TourListPage';
 import TourDetailPage from '../pages/TourDetailPage';
-import PromotionPage from '../pages/PromotionPage';
+import PromotionPage from '../features/promotions/pages/PromotionPage';
 import CartPage from '../pages/CartPage';
 import CheckoutPage from '../pages/CheckoutPage';
 import OrderDetailPage from '../pages/OrderDetailPage';

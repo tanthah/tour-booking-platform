@@ -1,10 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Save } from 'lucide-react';
-import axiosAdmin from '../../../shared/lib/api-client';
+import promotionsApi from '../api/promotions.api';
 import CouponScopeFields from '../components/CouponScopeFields';
-
-const API_URL = '/coupons/admin';
 
 function CouponForm() {
   const navigate = useNavigate();
@@ -38,7 +36,7 @@ function CouponForm() {
     const fetchDetail = async () => {
       try {
         setLoading(true);
-        const res = await axiosAdmin.get(`${API_URL}/${id}`);
+        const res = await promotionsApi.getCouponById(id);
         const c = res?.data || res;
         setFormData({
           code: c.code || '',
@@ -96,10 +94,10 @@ function CouponForm() {
     try {
       setSubmitting(true);
       if (isEdit) {
-        await axiosAdmin.patch(`${API_URL}/${id}`, payload);
+        await promotionsApi.updateCoupon(id, payload);
         alert('Cập nhật mã giảm giá thành công!');
       } else if (formData.is_batch) {
-        const batchRes = await axiosAdmin.post(`${API_URL}/batch`, {
+        const batchRes = await promotionsApi.createBatchCoupons({
           prefix: formData.prefix || 'VOUCHER',
           count: Number(formData.count) || 10,
           ...payload,
@@ -107,7 +105,7 @@ function CouponForm() {
         const totalGen = batchRes?.data?.total_generated || formData.count;
         alert(`Phát hành thành công lô ${totalGen} mã giảm giá!`);
       } else {
-        await axiosAdmin.post(API_URL, payload);
+        await promotionsApi.createCoupon(payload);
         alert('Tạo mã giảm giá mới thành công!');
       }
       navigate('/admin/coupons');

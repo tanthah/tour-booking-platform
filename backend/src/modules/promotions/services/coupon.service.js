@@ -1,9 +1,11 @@
-const { Coupon, CouponUsage } = require('./coupon.model');
+const Coupon = require('../models/coupon.model');
+const CouponUsage = require('../models/couponUsage.model');
 const { validateCouponScope, generateBatchCodes } = require('./coupon.helper');
+const { buildMongoRegexFilter } = require('../../../common/utils/regex.util');
 
 /**
- * CouponService — Xử lý logic nghiệp vụ Coupon
- * Tính giảm giá, kiểm tra hạn mức, giữ/xác nhận/giải phóng lượt sử dụng, sinh mã theo lô
+ * CouponService — Xử lý logic nghiệp vụ Mã giảm giá (`promotions`)
+ * Tính giảm giá, kiểm tra hạn mức, giữ/xác nhận/giải phóng lượt sử dụng nguyên tử (MED-04), sinh mã theo lô
  */
 class CouponService {
   // ============ ADMIN — Quản lý Coupon ============
@@ -42,10 +44,11 @@ class CouponService {
     if (status) filter.status = status;
     if (applies_to) filter.applies_to = applies_to;
     if (user_target) filter.user_target = user_target;
-    if (search) {
+    const regexFilter = buildMongoRegexFilter(search);
+    if (regexFilter) {
       filter.$or = [
-        { code: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
+        { code: regexFilter },
+        { description: regexFilter },
       ];
     }
 
@@ -195,8 +198,72 @@ class CouponService {
 
   // ============ TRANSACTION — Giữ / Xác nhận / Giải phóng lượt ============
 
-  /** Giữ lượt coupon khi tạo đơn */
+  /**
+   * Giữ lượt coupon khi tạo đơn với kiểm tra nguyên tử `per_user_limit` (MED-04):
+   * - Gán `usage_slot` trong `1..per_user_limit` được bảo vệ bởi unique partial index
+   *   `uniq_active_coupon_user_slot` (khi status ∈ ['RESERVED', 'USED']).
+   * - Tự hoàn `used_count` nếu ghi nhận `CouponUsage` gặp xung đột đồng thời khi chạy không transaction.
+   */
   async reserveCoupon(couponId, userId, bookingId, discountAmount, session) {
+    const queryOptions = session ? { session } : {};
+    const coupon = await Coupon.findOne(
+      { _id: couponId, status: 'ACTIVE', deleted_at: null },
+      null,
+      queryOptions
+    )
+      .select('per_user_limit usage_limit')
+      .lean();
+
+    if (!coupon) {
+      const err = new Error('Mã giảm giá không còn hiệu lực.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const perUserLimit = Math.max(1, Number(coupon.per_user_limit) || 1);
+
+    const existingUsages = await CouponUsage.find(
+      {
+        coupon_id: couponId,
+        user_id: userId,
+        status: { $in: ['RESERVED', 'USED'] },
+      },
+      null,
+      queryOptions
+    )
+      .select('usage_slot')
+      .lean();
+
+    if (existingUsages.length >= perUserLimit) {
+      const err = new Error('Bạn đã sử dụng mã giảm giá này đủ số lần cho phép.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    let legacyCount = 0;
+    const occupiedSlots = new Set();
+    for (const usage of existingUsages) {
+      if (typeof usage.usage_slot === 'number') {
+        occupiedSlots.add(usage.usage_slot);
+      } else {
+        legacyCount += 1;
+      }
+    }
+
+    const maxAssignableSlot = perUserLimit - legacyCount;
+    const candidateSlots = [];
+    for (let slot = 1; slot <= maxAssignableSlot; slot += 1) {
+      if (!occupiedSlots.has(slot)) {
+        candidateSlots.push(slot);
+      }
+    }
+
+    if (candidateSlots.length === 0) {
+      const err = new Error('Bạn đã sử dụng mã giảm giá này đủ số lần cho phép.');
+      err.statusCode = 400;
+      throw err;
+    }
+
     const updateFilter = { _id: couponId, status: 'ACTIVE', deleted_at: null };
     const updated = await Coupon.findOneAndUpdate(
       {
@@ -213,47 +280,94 @@ class CouponService {
       throw err;
     }
 
-    const usageData = {
-      coupon_id: couponId,
-      user_id: userId,
-      booking_id: bookingId,
-      discount_amount: discountAmount,
-      status: 'RESERVED',
-    };
+    let createdUsage = null;
+    for (const slot of candidateSlots) {
+      const usageData = {
+        coupon_id: couponId,
+        user_id: userId,
+        booking_id: bookingId,
+        discount_amount: discountAmount,
+        status: 'RESERVED',
+        usage_slot: slot,
+      };
 
-    if (session) {
-      await CouponUsage.create([usageData], { session });
-    } else {
-      await CouponUsage.create(usageData);
+      try {
+        if (session) {
+          const [doc] = await CouponUsage.create([usageData], { session });
+          createdUsage = doc;
+        } else {
+          createdUsage = await CouponUsage.create(usageData);
+        }
+        break;
+      } catch (err) {
+        if (err && err.code === 11000) {
+          // Trong MongoDB transaction, lỗi trùng khóa làm hủy transaction hiện tại → dừng ngay để caller abort
+          if (session) break;
+          continue;
+        }
+
+        if (!session) {
+          await Coupon.updateOne(
+            { _id: couponId, used_count: { $gt: 0 } },
+            { $inc: { used_count: -1 } }
+          );
+        }
+        throw err;
+      }
     }
+
+    if (!createdUsage) {
+      if (!session) {
+        await Coupon.updateOne(
+          { _id: couponId, used_count: { $gt: 0 } },
+          { $inc: { used_count: -1 } }
+        );
+      }
+      const err = new Error('Bạn đã sử dụng mã giảm giá này đủ số lần cho phép.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    return createdUsage;
   }
 
   /** Xác nhận lượt: RESERVED → USED */
   async confirmCouponUsed(bookingId) {
+    if (!bookingId) return;
     await CouponUsage.updateMany(
       { booking_id: bookingId, status: 'RESERVED' },
       { $set: { status: 'USED', used_at: new Date() } }
     );
   }
 
-  /** Giải phóng lượt: RESERVED → RELEASED và giảm used_count */
+  /** Giải phóng lượt nguyên tử: RESERVED → RELEASED và giảm used_count */
   async releaseCouponReservation(bookingId) {
-    const usages = await CouponUsage.find({ booking_id: bookingId, status: 'RESERVED' });
+    if (!bookingId) return;
+    const usages = await CouponUsage.find({ booking_id: bookingId, status: 'RESERVED' })
+      .select('_id coupon_id')
+      .lean();
+
     for (const usage of usages) {
-      await Coupon.updateOne(
-        { _id: usage.coupon_id, used_count: { $gt: 0 } },
-        { $inc: { used_count: -1 } }
+      const released = await CouponUsage.findOneAndUpdate(
+        { _id: usage._id, status: 'RESERVED' },
+        { $set: { status: 'RELEASED' } },
+        { new: true }
       );
-      usage.status = 'RELEASED';
-      await usage.save();
+      if (released) {
+        await Coupon.updateOne(
+          { _id: usage.coupon_id, used_count: { $gt: 0 } },
+          { $inc: { used_count: -1 } }
+        );
+      }
     }
   }
 
   /** Lấy lịch sử sử dụng của một coupon (Admin) */
   async getCouponUsages(couponId, queryParams) {
-    const { page = 1, limit = 20 } = queryParams;
+    const { page = 1, limit = 20, status } = queryParams;
     const skip = (Number(page) - 1) * Number(limit);
     const filter = { coupon_id: couponId };
+    if (status) filter.status = status;
 
     const [usages, total] = await Promise.all([
       CouponUsage.find(filter)

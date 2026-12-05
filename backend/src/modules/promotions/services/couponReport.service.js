@@ -1,8 +1,8 @@
-const { Coupon, CouponUsage } = require('./coupon.model');
+const Coupon = require('../models/coupon.model');
+const CouponUsage = require('../models/couponUsage.model');
 
 /**
- * CouponReportService — Báo cáo thống kê hiệu quả chiến dịch & Quản lý lịch sử sử dụng (Giai đoạn 5)
- * Tuân thủ rangbuoc.txt: < 300 dòng, try-catch, kiểm tra lỗi
+ * CouponReportService — Báo cáo thống kê hiệu quả chiến dịch & Quản lý lịch sử sử dụng
  */
 class CouponReportService {
   /**

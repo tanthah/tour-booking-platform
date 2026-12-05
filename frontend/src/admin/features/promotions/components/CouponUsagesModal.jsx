@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { X, Download, Filter } from 'lucide-react';
-import axiosAdmin from '../../../shared/lib/api-client';
+import promotionsApi from '../api/promotions.api';
 import { StatusBadge, AdminDataTable } from '../../../shared/components';
 
 const USAGE_STATUS_MAP = {
@@ -18,11 +18,10 @@ function CouponUsagesModal({ coupon, onClose }) {
   const fetchUsages = useCallback(async (page = 1) => {
     try {
       setLoading(true);
-      const url = coupon ? `/coupons/admin/${coupon._id}/usages` : '/coupons/admin/usages/all';
       const params = { page, limit: 10 };
       if (statusFilter) params.status = statusFilter;
 
-      const res = await axiosAdmin.get(url, { params });
+      const res = await promotionsApi.getCouponUsages(coupon?._id || null, params);
       const data = res?.data || res;
       setUsages(data.usages || []);
       setPagination(data.pagination || { page, limit: 10, total: 0, totalPages: 0 });
@@ -43,10 +42,7 @@ function CouponUsagesModal({ coupon, onClose }) {
       if (coupon) params.coupon_id = coupon._id;
       if (statusFilter) params.status = statusFilter;
 
-      const res = await axiosAdmin.get('/coupons/admin/usages/export', {
-        params,
-        responseType: 'blob',
-      });
+      const res = await promotionsApi.exportUsagesCsv(params);
       const blob = new Blob([res.data || res], { type: 'text/csv;charset=utf-8;' });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
@@ -119,7 +115,7 @@ function CouponUsagesModal({ coupon, onClose }) {
   return (
     <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px' }}>
       <div style={{ background: '#ffffff', borderRadius: '16px', maxWidth: '820px', width: '100%', maxHeight: '88vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', position: 'relative', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)' }}>
-        
+
         {/* Header Modal */}
         <div style={{ padding: '16px 24px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc' }}>
           <div>

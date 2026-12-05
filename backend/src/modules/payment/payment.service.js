@@ -8,7 +8,7 @@ const {
 } = require('../../infrastructure/zalopay/zalopay.client');
 const { verifyCallbackMac } = require('../../infrastructure/zalopay/zalopay-signature.util');
 const { confirmSlotsForOrder } = require('../order/order.helper');
-const couponService = require('../coupon/coupon.service');
+const couponService = require('../promotions/services/coupon.service');
 const { processZaloPayRefund, expirePendingPayments } = require('./paymentRefund.service');
 const notificationService = require('../notification/notification.service');
 const EVENTS = require('../notification/notificationEvents');

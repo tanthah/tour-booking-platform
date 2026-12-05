@@ -1,6 +1,11 @@
 const crypto = require('crypto');
-const Tour = require('../tour/tour.model');
-const Order = require('../order/order.model');
+const tourService = require('../../tour/tour.service');
+
+/**
+ * Lấy orderService theo dạng lazy require để tránh phụ thuộc vòng lặp
+ * giữa `order.service` -> `promotions/services/coupon.service` -> `coupon.helper`.
+ */
+const getOrderService = () => require('../../order/order.service');
 
 /**
  * Xác định mùa du lịch từ ngày khởi hành (hoặc ngày hiện tại)
@@ -40,16 +45,14 @@ const generateBatchCodes = (prefix, count = 10) => {
 };
 
 /**
- * Kiểm tra đối tượng khách hàng (user_target)
- * Nếu NEW_USER: Khách chưa có đơn CONFIRMED hoặc COMPLETED nào
+ * Kiểm tra đối tượng khách hàng (user_target) thông qua tầng service của module `order` (MED-01).
+ * Nếu NEW_USER: Khách chưa có đơn CONFIRMED, COMPLETED hoặc PENDING_PAYMENT nào.
  */
 const validateUserTarget = async (coupon, userId) => {
   if (coupon.user_target !== 'NEW_USER') return;
 
-  const orderCount = await Order.countDocuments({
-    user_id: userId,
-    order_status: { $in: ['CONFIRMED', 'COMPLETED', 'PENDING_PAYMENT'] },
-  });
+  const orderService = getOrderService();
+  const orderCount = await orderService.countActiveOrdersForUser(userId);
 
   if (orderCount > 0) {
     const err = new Error('Mã giảm giá này chỉ áp dụng cho khách hàng mới (chưa từng đặt tour).');
@@ -102,9 +105,9 @@ const validateCouponScope = async (coupon, userId, totalSubtotal, context = {}) 
     return { eligibleSubtotal: totalSubtotal };
   }
 
-  // Lấy chi tiết tour từ DB để đối chiếu category và metadata
+  // Lấy chi tiết tour qua tầng service của module `tour` thay vì import trực tiếp Tour model (MED-01)
   const tourIds = tourItems.map((it) => it.tour_id).filter(Boolean);
-  const toursInDb = await Tour.find({ _id: { $in: tourIds } }).select('category title region').lean();
+  const toursInDb = await tourService.getToursBasicByIds(tourIds);
   const tourMap = new Map(toursInDb.map((t) => [t._id.toString(), t]));
 
   let eligibleSubtotal = 0;

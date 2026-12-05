@@ -12,7 +12,7 @@ import {
   BarChart3,
   FileText,
 } from 'lucide-react';
-import axiosAdmin from '../../../shared/lib/api-client';
+import promotionsApi from '../api/promotions.api';
 import Can from '../../../shared/components/Can';
 import { usePermission } from '../../../shared/hooks/usePermission';
 import CouponUsagesModal from '../components/CouponUsagesModal';
@@ -23,8 +23,6 @@ import {
   AdminDataTable,
   ActionButtons,
 } from '../../../shared/components';
-
-const API_URL = '/coupons/admin';
 
 function Coupons() {
   const navigate = useNavigate();
@@ -47,7 +45,7 @@ function Coupons() {
       if (filterStatus) params.status = filterStatus;
       if (search.trim()) params.search = search.trim();
 
-      const res = await axiosAdmin.get(API_URL, { params });
+      const res = await promotionsApi.getCoupons(params);
       const data = res?.data || res;
       setCoupons(data.coupons || []);
       setPagination(data.pagination || { page, limit, total: 0, totalPages: 1 });
@@ -69,9 +67,10 @@ function Coupons() {
   };
 
   const handleToggleStatus = async (coupon) => {
+    if (!hasPerm('coupon.manage')) return;
     const nextStatus = coupon.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
     try {
-      await axiosAdmin.patch(`${API_URL}/${coupon._id}/status`, { status: nextStatus });
+      await promotionsApi.changeCouponStatus(coupon._id, nextStatus);
       fetchCoupons(pagination.page);
     } catch (err) {
       alert(err.message || 'Lỗi khi cập nhật trạng thái');
@@ -81,7 +80,7 @@ function Coupons() {
   const handleDelete = async (id) => {
     if (!window.confirm('Bạn có chắc chắn muốn xóa coupon này?')) return;
     try {
-      await axiosAdmin.delete(`${API_URL}/${id}`);
+      await promotionsApi.deleteCoupon(id);
       fetchCoupons(pagination.page);
     } catch (err) {
       alert(err.message || 'Lỗi khi xóa coupon');
@@ -199,29 +198,34 @@ function Coupons() {
       key: 'status',
       title: 'Trạng thái',
       width: '130px',
-      render: (c) => (
-        <button
-          type="button"
-          onClick={() => handleToggleStatus(c)}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '4px',
-            background: c.status === 'ACTIVE' ? '#dcfce7' : '#f1f5f9',
-            color: c.status === 'ACTIVE' ? '#166534' : '#475569',
-            padding: '4px 8px',
-            borderRadius: '6px',
-            fontSize: '12px',
-            fontWeight: 600,
-            border: 'none',
-            cursor: 'pointer',
-          }}
-          title="Bấm để bật/tắt kích hoạt"
-        >
-          {c.status === 'ACTIVE' ? <ToggleRight size={16} /> : <ToggleLeft size={16} />}
-          <span>{c.status}</span>
-        </button>
-      ),
+      render: (c) => {
+        const canManage = hasPerm('coupon.manage');
+        return (
+          <button
+            type="button"
+            disabled={!canManage}
+            onClick={() => handleToggleStatus(c)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              background: c.status === 'ACTIVE' ? '#dcfce7' : '#f1f5f9',
+              color: c.status === 'ACTIVE' ? '#166534' : '#475569',
+              padding: '4px 8px',
+              borderRadius: '6px',
+              fontSize: '12px',
+              fontWeight: 600,
+              border: 'none',
+              cursor: canManage ? 'pointer' : 'not-allowed',
+              opacity: canManage ? 1 : 0.75,
+            }}
+            title={canManage ? 'Bấm để bật/tắt kích hoạt' : 'Bạn không có quyền thay đổi trạng thái'}
+          >
+            {c.status === 'ACTIVE' ? <ToggleRight size={16} /> : <ToggleLeft size={16} />}
+            <span>{c.status}</span>
+          </button>
+        );
+      },
     },
     {
       key: 'actions',
@@ -326,7 +330,6 @@ function Coupons() {
         onPageSizeChange={(newLimit) => fetchCoupons(1, newLimit)}
       />
 
-      {/* Các Modals giữ nguyên */}
       {selectedCouponForUsage && (
         <CouponUsagesModal
           coupon={selectedCouponForUsage}

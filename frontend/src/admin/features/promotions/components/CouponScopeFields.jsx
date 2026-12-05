@@ -2,7 +2,6 @@ import React from 'react';
 
 /**
  * CouponScopeFields — Cấu hình phạm vi áp dụng và đối tượng khách hàng (Admin)
- * Tách riêng để giữ CouponForm.jsx 
  */
 const CouponScopeFields = ({ formData, setFormData, isEdit }) => {
   const handleScopeChange = (e) => {

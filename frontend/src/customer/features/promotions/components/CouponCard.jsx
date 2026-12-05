@@ -14,7 +14,6 @@ const CouponCard = ({ coupon, onCopied, onUseNow }) => {
     discount_percent = 0,
     max_discount_amount = null,
     min_order_amount = null,
-    start_at,
     end_at,
     usage_limit = null,
     used_count = 0,

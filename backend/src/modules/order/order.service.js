@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const Order = require('./order.model');
 const OrderLog = require('./orderLog.model');
 const Cart = require('../cart/cart.model');
-const couponService = require('../coupon/coupon.service');
+const couponService = require('../promotions/services/coupon.service');
 const refundService = require('./refund.service');
 const orderAdminService = require('./orderAdmin.service');
 const { getBookingPolicy, getCancelFeePercent, calculateRefundAmount } = require('./booking.policy');
@@ -293,11 +293,24 @@ const cancelOrder = async (userId, orderId, cancelReason) => {
   return { order, refundAmount, cancelFeeAmount, refund };
 };
 
+/**
+ * Đếm số đơn hàng đang hiệu lực / đã hoàn tất của một khách hàng
+ * Dùng cho giao tiếp chéo tầng service (VD: module promotions kiểm tra điều kiện khách mới — MED-01)
+ */
+const countActiveOrdersForUser = async (userId) => {
+  if (!userId) return 0;
+  return Order.countDocuments({
+    user_id: userId,
+    order_status: { $in: ['CONFIRMED', 'COMPLETED', 'PENDING_PAYMENT'] },
+  });
+};
+
 module.exports = {
   createOrderFromCart,
   getMyOrders,
   getOrderDetail,
   cancelOrder,
+  countActiveOrdersForUser,
   flagOverdueOrders,
   expirePendingOrders,
   getAllOrdersAdmin: orderAdminService.getAllOrdersAdmin,

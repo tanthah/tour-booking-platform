@@ -1,11 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Row, Col, Spinner, Alert, Button, Badge } from 'react-bootstrap';
 import CouponCard from './CouponCard';
-import { getPublicCoupons } from '../couponService';
+import { getPublicCoupons } from '../api/promotions.api';
 
 /**
  * CouponSection Component - Khối hiển thị danh sách các Mã Giảm Giá trên Trang Ưu Đãi
- * Tuân thủ quy định rangbuoc.txt: try-catch, kiểm tra lỗi, < 300 dòng
  */
 const CouponSection = ({ onSelectCoupon }) => {
   const [coupons, setCoupons] = useState([]);

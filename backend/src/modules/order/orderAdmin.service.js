@@ -1,6 +1,6 @@
 const Order = require('./order.model');
 const OrderLog = require('./orderLog.model');
-const couponService = require('../coupon/coupon.service');
+const couponService = require('../promotions/services/coupon.service');
 const refundService = require('./refund.service');
 const { confirmSlotsForOrder, releaseSlotsForOrder } = require('./order.helper');
 const { getCancelFeePercent, calculateRefundAmount } = require('./booking.policy');

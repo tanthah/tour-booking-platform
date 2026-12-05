@@ -1,10 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
-import { X, TrendingUp, CheckCircle, Clock, AlertTriangle, Layers, DollarSign } from 'lucide-react';
-import axiosAdmin from '../../../shared/lib/api-client';
+import { X, TrendingUp, CheckCircle, Clock, Layers, DollarSign } from 'lucide-react';
+import promotionsApi from '../api/promotions.api';
 
 /**
- * CouponReportModal — Báo cáo & Thống kê Chiến dịch Khuyến mãi (Giai đoạn 5 & 6)
- * Tuân thủ rangbuoc.txt: try-catch, kiểm tra lỗi
+ * CouponReportModal — Báo cáo & Thống kê Chiến dịch Khuyến mãi
  */
 function CouponReportModal({ onClose }) {
   const [report, setReport] = useState(null);
@@ -13,7 +12,7 @@ function CouponReportModal({ onClose }) {
   const fetchReport = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await axiosAdmin.get('/coupons/admin/report');
+      const res = await promotionsApi.getCouponReport();
       const data = res?.data || res;
       setReport(data);
     } catch (err) {

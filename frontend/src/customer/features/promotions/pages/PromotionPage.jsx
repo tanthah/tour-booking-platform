@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Container, Row, Col, Button, Spinner, Badge } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
-import TourCard from '../modules/tours/components/TourCard';
-import CouponSection from '../modules/coupon/components/CouponSection';
-import axiosClient from '../shared/lib/api-client';
-import '../styles/tour.css';
+import TourCard from '../../../modules/tours/components/TourCard';
+import CouponSection from '../components/CouponSection';
+import axiosClient from '../../../shared/lib/api-client';
+import '../../../styles/tour.css';
 
 /**
  * PromotionPage Component - Trang danh sách các Tour Ưu Đãi & Khuyến Mãi

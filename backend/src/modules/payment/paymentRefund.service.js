@@ -8,7 +8,7 @@ const {
   getConfig,
 } = require('../../infrastructure/zalopay/zalopay.client');
 const { releaseSlotsForOrder } = require('../order/order.helper');
-const couponService = require('../coupon/coupon.service');
+const couponService = require('../promotions/services/coupon.service');
 
 /**
  * Xử lý hoàn tiền qua ZaloPay API (chỉ Admin)
