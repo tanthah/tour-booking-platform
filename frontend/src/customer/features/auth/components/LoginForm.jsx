@@ -1,14 +1,10 @@
 import { useState } from 'react';
-import userService from '../userService';
-import {
-  setCustomerSession,
-  setAdminHandoffSession,
-  isAdminEligibleUser,
-} from '../../../shared/constants/storageKeys';
+import authApi from '../api/auth.api';
+import { setCustomerSession } from '../../../shared/constants/storageKeys';
 
 /**
- * LoginForm Component - Form Đăng nhập hệ thống
- * Sau khi đăng nhập thành công: Lưu JWT Token & User Info vào LocalStorage và giữ nguyên trang hiện tại
+ * LoginForm Component - Form Đăng nhập dành riêng cho Website Khách hàng.
+ * Lưu phiên độc lập vào `tourgo_customer_*`, không ghi đè hoặc chuyển hướng lẫn phiên Admin (CRIT-02).
  */
 const LoginForm = ({ onSwitchToRegister, onSwitchToForgot, onLoginSuccess, onClose }) => {
   const [formData, setFormData] = useState({
@@ -21,21 +17,22 @@ const LoginForm = ({ onSwitchToRegister, onSwitchToForgot, onLoginSuccess, onClo
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
 
-  // Handler xử lý thay đổi giá trị Input và xóa lỗi trường tương ứng
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
     setFormData((prev) => ({
       ...prev,
       [name]: type === 'checkbox' ? checked : value,
     }));
-    // Xóa lỗi tại trường đó khi user bắt đầu nhập lại
     if (fieldErrors[name]) {
-      setFieldErrors((prev) => { const n = { ...prev }; delete n[name]; return n; });
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[name];
+        return next;
+      });
     }
     if (error) setError('');
   };
 
-  // Client-side Validation trước khi gọi API
   const validateForm = () => {
     const errors = {};
     if (!formData.email.trim()) errors.email = 'Email là bắt buộc';
@@ -45,7 +42,6 @@ const LoginForm = ({ onSwitchToRegister, onSwitchToForgot, onLoginSuccess, onClo
     return Object.keys(errors).length === 0;
   };
 
-  // Handler xử lý Form Submit đăng nhập
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validateForm()) return;
@@ -53,26 +49,20 @@ const LoginForm = ({ onSwitchToRegister, onSwitchToForgot, onLoginSuccess, onClo
     setError('');
 
     try {
-      const response = await userService.login({
+      const response = await authApi.login({
         email: formData.email,
         password: formData.password,
       });
 
-      // Lưu Token và thông tin User vào khóa cô lập theo phân hệ (CRIT-02)
       const { token, user: loggedInUser } = response.data || {};
-      if (isAdminEligibleUser(loggedInUser)) {
-        setAdminHandoffSession(token, loggedInUser);
-      } else {
-        setCustomerSession(token, loggedInUser);
-      }
+      setCustomerSession(token, loggedInUser);
 
-      // Kich hoat callback chuyen huong truoc, sau do moi dong Modal
       if (onLoginSuccess) {
         onLoginSuccess(response.data);
       }
       onClose();
     } catch (err) {
-      setError(err.message || 'Dang nhap that bai. Vui long thu lai.');
+      setError(err.message || 'Đăng nhập thất bại. Vui lòng thử lại.');
     } finally {
       setLoading(false);
     }
@@ -81,7 +71,7 @@ const LoginForm = ({ onSwitchToRegister, onSwitchToForgot, onLoginSuccess, onClo
   return (
     <div className="auth-form-active">
       <div className="auth-modal-header">
-        <h2>Chào mừng bạn trở lại </h2>
+        <h2>Chào mừng bạn trở lại</h2>
         <p>Vui lòng đăng nhập email và mật khẩu để tiếp tục</p>
       </div>
 

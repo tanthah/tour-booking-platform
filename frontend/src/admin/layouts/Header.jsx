@@ -1,8 +1,10 @@
-import { LogOut, RefreshCw, X } from 'lucide-react';
+import { KeyRound, LogOut, RefreshCw, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { usePermission } from '../shared/hooks/usePermission';
 import NotificationBell from '../features/notifications/components/NotificationBell';
 
 function Header() {
+  const navigate = useNavigate();
   const { user, isAdmin, isHead, logout, refreshAuth, permissionNotice, dismissNotice } = usePermission();
 
   const displayName = user?.full_name || 'Quản trị viên';
@@ -42,6 +44,14 @@ function Header() {
               <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{roleLabel}</span>
             </div>
           </div>
+          <button
+            className="icon-btn"
+            onClick={() => navigate('/admin/change-password')}
+            title="Đổi mật khẩu"
+            style={{ cursor: 'pointer', border: 'none', background: 'transparent', color: '#475569' }}
+          >
+            <KeyRound size={18} />
+          </button>
           <button
             className="icon-btn"
             onClick={logout}

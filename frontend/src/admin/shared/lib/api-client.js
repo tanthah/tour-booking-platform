@@ -32,8 +32,13 @@ axiosAdmin.interceptors.response.use(
   (error) => {
     const response = error.response;
     if (response && response.status === 401) {
-      clearAdminSession();
-      window.location.href = '/';
+      const isLoginRequest = error.config?.url?.includes('/auth/login');
+      if (!isLoginRequest) {
+        clearAdminSession();
+        if (window.location.pathname !== '/admin/login') {
+          window.location.href = '/admin/login';
+        }
+      }
     }
     if (response && response.status === 403) {
       const code = response.data?.code;

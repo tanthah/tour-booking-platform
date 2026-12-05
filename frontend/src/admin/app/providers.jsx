@@ -26,7 +26,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback(() => {
     clearAdminSession();
     setUser(null);
-    window.location.href = '/';
+    window.location.href = '/admin/login';
   }, []);
 
   const updateLocalUser = useCallback((nextUser) => {

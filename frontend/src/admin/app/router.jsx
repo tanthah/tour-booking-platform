@@ -3,6 +3,8 @@ import ProtectedRoute from './ProtectedRoute';
 import PermissionRoute from './PermissionRoute';
 import { usePermission } from '../shared/hooks/usePermission';
 import { ROUTE_PERMISSIONS, getFirstAllowedAdminRoute } from '../shared/constants/routePermissions';
+import LoginPage from '../features/auth/pages/LoginPage';
+import ChangePasswordPage from '../features/auth/pages/ChangePasswordPage';
 import AdminLayout from '../layouts/AdminLayout';
 import DashboardPage from '../features/dashboard/pages/DashboardPage';
 
@@ -52,9 +54,15 @@ const guard = (required, element) => <PermissionRoute required={required}>{eleme
 export default function AdminRouter() {
   return (
     <Routes>
+      {/* Trang đăng nhập quản trị công khai riêng biệt (Phase 18) */}
+      <Route path="login" element={<LoginPage />} />
+
       <Route element={<ProtectedRoute />}>
         <Route path="/" element={<AdminLayout />}>
           <Route index element={<AdminIndexRedirect />} />
+
+          {/* Đổi mật khẩu tài khoản quản trị/nhân sự */}
+          <Route path="change-password" element={<ChangePasswordPage />} />
 
           {/* Trang trạng thái phân quyền */}
           <Route path="no-permission" element={<NoPermission />} />

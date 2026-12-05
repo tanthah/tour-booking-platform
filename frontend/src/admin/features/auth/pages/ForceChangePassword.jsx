@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { KeyRound, LogOut, CheckCircle2 } from 'lucide-react';
-import axiosAdmin from '../../../shared/lib/api-client';
+import adminAuthApi from '../api/auth.api';
 import { usePermission } from '../../../shared/hooks/usePermission';
 
 export default function ForceChangePassword() {
@@ -23,15 +23,16 @@ export default function ForceChangePassword() {
 
     setSubmitting(true);
     try {
-      const res = await axiosAdmin.post('/auth/change-first-password', form);
+      const res = await adminAuthApi.changeFirstPassword(form);
       if (res?.data?.user) {
         updateLocalUser(res.data.user);
       }
       window.alert('Đổi mật khẩu lần đầu thành công!');
     } catch (err) {
-      const detailMsg = Array.isArray(err?.errors) && err.errors.length > 0
-        ? err.errors.map((eItem) => eItem.message).join('. ')
-        : err?.message || 'Không thể đổi mật khẩu. Vui lòng thử lại.';
+      const detailMsg =
+        Array.isArray(err?.errors) && err.errors.length > 0
+          ? err.errors.map((eItem) => eItem.message).join('. ')
+          : err?.message || 'Không thể đổi mật khẩu. Vui lòng thử lại.';
       setError(detailMsg);
     } finally {
       setSubmitting(false);
@@ -118,6 +119,8 @@ export default function ForceChangePassword() {
                 color: '#fff',
                 fontWeight: 600,
                 fontSize: '14px',
+                border: 'none',
+                cursor: 'pointer',
               }}
             >
               <CheckCircle2 size={16} />
@@ -136,6 +139,8 @@ export default function ForceChangePassword() {
                 color: '#475569',
                 fontWeight: 600,
                 fontSize: '14px',
+                border: 'none',
+                cursor: 'pointer',
               }}
             >
               <LogOut size={16} />

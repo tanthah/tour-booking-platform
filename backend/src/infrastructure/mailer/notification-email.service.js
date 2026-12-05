@@ -1,7 +1,7 @@
 const { sendMail } = require('./resend.client');
 const NotificationEmailLog = require('./notification-email-log.model');
 const { customerNotificationTemplates } = require('./templates');
-const User = require('../../modules/user/user.model');
+const User = require('../../modules/auth/models/user.model');
 
 const getEventReference = (eventType, userId, data) => {
   const reference =

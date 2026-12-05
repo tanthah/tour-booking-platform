@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 const { JWT_SECRET } = require('../../config/jwt.config');
-const User = require('../../modules/user/user.model');
+const User = require('../../modules/auth/models/user.model');
 const permissionService = require('../../modules/authorization/services/permission.service');
 const { registerJourneyGateway } = require('./journey.gateway');
 const notificationsGateway = require('./notifications.gateway');

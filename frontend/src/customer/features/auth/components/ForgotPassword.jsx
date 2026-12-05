@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import userService from '../userService';
+import userService from '../api/auth.api';
 
 /**
  * ForgotPassword Component - Form Quên mật khẩu

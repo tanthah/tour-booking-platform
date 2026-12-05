@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import userService from '../userService';
+import userService from '../api/auth.api';
 
 /**
  * OtpVerification Component - Form nhập mã OTP 6 ô chữ số độc lập

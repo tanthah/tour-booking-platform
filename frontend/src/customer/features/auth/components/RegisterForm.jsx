@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import userService from '../userService';
+import userService from '../api/auth.api';
 
 /**
  * RegisterForm Component - Form Đăng ký tài khoản Customer (gồm 5 trường thông tin)

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
 import { usePermission } from '../shared/hooks/usePermission';
 import { getAdminToken } from '../shared/constants/storageKeys';
-import ForceChangePassword from '../modules/authorization/pages/ForceChangePassword';
+import ForceChangePassword from '../features/auth/pages/ForceChangePassword';
 
 /**
  * ProtectedRoute cho toàn bộ khu vực /admin/* (FR-UI-01, TC-18, TC-26)
@@ -19,7 +19,7 @@ export default function ProtectedRoute({ children }) {
   }, [loading, token, user, canAccessAdmin]);
 
   if (!token) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/admin/login" replace />;
   }
 
   if (loading && !user) {
@@ -31,7 +31,7 @@ export default function ProtectedRoute({ children }) {
   }
 
   if (!user || !canAccessAdmin) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/admin/login" replace />;
   }
 
   if (user.must_change_password) {

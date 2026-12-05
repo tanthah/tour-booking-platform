@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import Header from '../layouts/Header';
 import Footer from '../layouts/Footer';
-import AuthModal from '../modules/user/components/AuthModal';
-import useAuthModal from '../modules/user/useAuthModal';
+import AuthModal from '../features/auth/components/AuthModal';
+import useAuthModal from '../features/auth/hooks/useAuthModal';
 import apiClient from '../shared/lib/api-client';
 import ScrollToTop from '../shared/components/ScrollToTop';
 import NotificationToast from '../features/notifications/components/NotificationToast';
@@ -11,7 +11,6 @@ import CustomerRouter from './router';
 import {
   getCustomerUser,
   clearCustomerSession,
-  isAdminEligibleUser,
 } from '../shared/constants/storageKeys';
 import '../styles/index.css';
 
@@ -41,18 +40,13 @@ export default function CustomerApp() {
     return () => window.removeEventListener('tourgo:open-login', openLoginModal);
   }, [openModal]);
 
-  // Callback khi đăng nhập thành công
+  // Callback đăng nhập Khách hàng: giữ nguyên phiên Customer độc lập, không đẩy sang /admin
   const handleLoginSuccess = useCallback((data) => {
-    const loggedInUser = data?.user || {};
-
-    // Tài khoản quản trị/nhân viên đã lưu riêng vào tourgo_admin_* ở LoginForm -> chuyển sang /admin
-    if (isAdminEligibleUser(loggedInUser)) {
-      window.location.href = '/admin';
-      return;
+    const loggedInUser = data?.user || null;
+    if (loggedInUser) {
+      setUser(loggedInUser);
+      window.dispatchEvent(new Event('cartUpdated'));
     }
-
-    setUser(loggedInUser);
-    window.dispatchEvent(new Event('cartUpdated'));
   }, []);
 
   // Callback đăng xuất Khách hàng (chỉ xóa khóa tourgo_customer_*, không làm rớt phiên Admin)

@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 
 // Import router của các sub-module
+const authRoutes = require('./modules/auth/routes/auth.routes');
 const userRoutes = require('./modules/user/user.routes');
 const tourRoutes = require('./modules/tours/routes/tours.routes');
 const customerDeparturesRoutes = require('./modules/departures/routes/customer-departures.routes');
@@ -25,7 +26,8 @@ const homeBannerRoutes = require('./modules/home/routes/home-banner.routes');
 const featuredDestinationRoutes = require('./modules/home/routes/featured-destination.routes');
 const supportRoutes = require('./modules/support/routes');
 
-// Đăng ký các Endpoint phân hệ User & Authentication theo prefix /auth
+// Đăng ký các Endpoint phân hệ Authentication & Profile theo prefix /auth
+router.use('/auth', authRoutes);
 router.use('/auth', userRoutes);
 
 // Đăng ký route lồng /:productId/departures* trước tourRoutes để /public không bị khớp bởi /:id

@@ -14,7 +14,8 @@ import MyJourneys from '../features/journey/pages/MyJourneys';
 import UserNotificationsList from '../features/notifications/components/UserNotificationsList';
 import { useNotification } from '../features/notifications/hooks/useNotification';
 import UserWishlistList from '../features/wishlist/components/UserWishlistList';
-import userService from '../modules/user/userService';
+import authApi from '../features/auth/api/auth.api';
+import ChangePasswordSection from '../features/auth/components/ChangePasswordSection';
 import '../styles/tour.css';
 
 const UserProfilePage = ({ user, setUser }) => {
@@ -184,7 +185,7 @@ const UserProfilePage = ({ user, setUser }) => {
 
     try {
       setAvatarLoading(true);
-      const res = await userService.updateAvatar(avatarFile);
+      const res = await authApi.updateAvatar(avatarFile);
       const updatedUser = res?.data || res;
       if (updatedUser) {
         setUser(updatedUser);
@@ -220,7 +221,7 @@ const UserProfilePage = ({ user, setUser }) => {
     e.preventDefault();
     try {
       setLoading(true);
-      const res = await userService.updateProfile(formData);
+      const res = await authApi.updateProfile(formData);
 
       const updatedUser = res?.data || res;
       if (updatedUser) {
@@ -529,6 +530,7 @@ const UserProfilePage = ({ user, setUser }) => {
                       </Button>
                     </div>
                   </Form>
+                  <ChangePasswordSection />
                 </div>
               )}
 

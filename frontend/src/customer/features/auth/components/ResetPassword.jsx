@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import userService from '../userService';
+import userService from '../api/auth.api';
 
 /**
  * ResetPassword Component - Form Đặt lại mật khẩu mới
