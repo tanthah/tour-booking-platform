@@ -1,6 +1,6 @@
-const featuredDestinationService = require('./featuredDestination.service');
-const asyncHandler = require('../../utils/asyncHandler');
-const ApiResponse = require('../../utils/apiResponse');
+const featuredDestinationService = require('../services/featured-destination.service');
+const asyncHandler = require('../../../common/utils/async-handler');
+const ApiResponse = require('../../../common/utils/api-response');
 
 const getPublicDestinations = asyncHandler(async (req, res) => {
   const destinations = await featuredDestinationService.getPublicDestinations();

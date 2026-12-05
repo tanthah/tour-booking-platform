@@ -1,12 +1,12 @@
-const FeaturedDestination = require('./featuredDestination.model');
-const Category = require('../category/category.model');
-const Tour = require('../tour/tour.model');
+const FeaturedDestination = require('../models/featuredDestination.model');
+const categoryService = require('../../category/category.service');
+const tourService = require('../../tour/tour.service');
 const {
   extractPublicIdFromUrl,
   resolvePublicId,
   cleanupRemovedImages,
   safeDeleteFromCloudinary,
-} = require('../../utils/cloudinaryHelper');
+} = require('../../../infrastructure/storage/cloudinary.service');
 
 const MAX_DESTINATIONS = 10;
 
@@ -39,35 +39,15 @@ class FeaturedDestinationService {
   }
 
   /**
-   * Lấy danh sách gợi ý nguồn chọn cho Admin:
+   * Lấy danh sách gợi ý nguồn chọn cho Admin thông qua tầng service của `category` & `tour` (MED-01):
    * - Danh mục cha/con đang ACTIVE
    * - Danh sách điểm đến chính (destination_location) đang có trong các Tour ACTIVE
    */
   async getSourceOptions() {
-    const [categories, destinationAgg] = await Promise.all([
-      Category.find({ status: 'ACTIVE', deleted_at: null })
-        .select('name slug code parent_id position')
-        .populate('parent_id', 'name slug code')
-        .sort({ position: 1, name: 1 })
-        .lean(),
-      Tour.aggregate([
-        { $match: { status: 'ACTIVE', deleted_at: null, destination_location: { $nin: [null, ''] } } },
-        {
-          $group: {
-            _id: '$destination_location',
-            count: { $sum: 1 },
-            categories: { $addToSet: '$category' },
-          },
-        },
-        { $sort: { _id: 1 } },
-      ]),
+    const [categories, destinations] = await Promise.all([
+      categoryService.getActiveCategoriesWithParent(),
+      tourService.getActiveDestinationSummary(),
     ]);
-
-    const destinations = destinationAgg.map((item) => ({
-      name: item._id,
-      count: item.count,
-      categories: (item.categories || []).filter(Boolean),
-    }));
 
     return { categories, destinations };
   }
@@ -85,7 +65,7 @@ class FeaturedDestinationService {
         error.statusCode = 400;
         throw error;
       }
-      const cat = await Category.findOne({ _id: catId, deleted_at: null }).lean();
+      const cat = await categoryService.findActiveCategoryById(catId);
       if (!cat) {
         const error = new Error('Danh mục đã chọn không tồn tại');
         error.statusCode = 400;

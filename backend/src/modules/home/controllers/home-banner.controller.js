@@ -1,6 +1,6 @@
-const homeBannerService = require('./homeBanner.service');
-const asyncHandler = require('../../utils/asyncHandler');
-const ApiResponse = require('../../utils/apiResponse');
+const homeBannerService = require('../services/home-banner.service');
+const asyncHandler = require('../../../common/utils/async-handler');
+const ApiResponse = require('../../../common/utils/api-response');
 
 const getPublicBanners = asyncHandler(async (req, res) => {
   const banners = await homeBannerService.getPublicBanners();

@@ -23,8 +23,8 @@ import JourneyManage from '../modules/journey/pages/JourneyManage';
 import SouvenirDepartures from '../modules/souvenir/pages/SouvenirDepartures';
 import AlbumManage from '../modules/souvenir/pages/AlbumManage';
 import SouvenirReviewQueue from '../modules/souvenir/pages/SouvenirReviewQueue';
-import BannerManagement from '../modules/homepage/pages/BannerManagement';
-import DestinationManagement from '../modules/homepage/pages/DestinationManagement';
+import BannerManagement from '../features/home/pages/BannerManagement';
+import DestinationManagement from '../features/home/pages/DestinationManagement';
 import Reviews from '../pages/Reviews';
 
 // Module Authorization v2.0 (Phòng ban, Nhân viên, Khách hàng, Nhóm của tôi, Nhật ký)

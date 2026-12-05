@@ -1,10 +1,10 @@
-const HomeBanner = require('./homeBanner.model');
+const HomeBanner = require('../models/homeBanner.model');
 const {
   extractPublicIdFromUrl,
   resolvePublicId,
   cleanupRemovedImages,
   safeDeleteFromCloudinary,
-} = require('../../utils/cloudinaryHelper');
+} = require('../../../infrastructure/storage/cloudinary.service');
 
 const MAX_BANNERS = 8;
 

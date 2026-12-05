@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Modal, Form, Button, Row, Col } from 'react-bootstrap';
 import { Plus, Edit2, Trash2, RefreshCw, Eye, EyeOff } from 'lucide-react';
-import axiosAdmin from '../../../shared/lib/api-client';
+import homeApi from '../api/home.api';
 import {
   AdminPageHeader,
   AdminDataTable,
@@ -9,7 +9,6 @@ import {
   ImageUploader,
 } from '../../../shared/components';
 
-const API_URL = '/home-banners';
 const MAX_BANNERS = 8;
 
 const INITIAL_FORM = {
@@ -36,8 +35,8 @@ function BannerManagement() {
     try {
       setLoading(true);
       setError(null);
-      const res = await axiosAdmin.get(API_URL);
-      setBanners(Array.isArray(res.data) ? res.data : []);
+      const res = await homeApi.getBanners();
+      setBanners(Array.isArray(res?.data) ? res.data : []);
     } catch (err) {
       console.error('Lỗi tải danh sách ảnh banner:', err);
       setError(err.message || 'Không thể tải danh sách ảnh banner');
@@ -87,9 +86,9 @@ function BannerManagement() {
     try {
       setSubmitting(true);
       if (editingBanner) {
-        await axiosAdmin.put(`${API_URL}/${editingBanner._id}`, formData);
+        await homeApi.updateBanner(editingBanner._id, formData);
       } else {
-        await axiosAdmin.post(API_URL, formData);
+        await homeApi.createBanner(formData);
       }
       setShowModal(false);
       setEditingBanner(null);
@@ -103,7 +102,7 @@ function BannerManagement() {
 
   const handleToggleActive = async (banner) => {
     try {
-      await axiosAdmin.put(`${API_URL}/${banner._id}`, {
+      await homeApi.updateBanner(banner._id, {
         is_active: !banner.is_active,
       });
       fetchBanners();
@@ -115,7 +114,7 @@ function BannerManagement() {
   const handleDelete = async (id) => {
     if (!window.confirm('Bạn có chắc chắn muốn xóa ảnh banner này?')) return;
     try {
-      await axiosAdmin.delete(`${API_URL}/${id}`);
+      await homeApi.deleteBanner(id);
       fetchBanners();
     } catch (err) {
       alert(err.message || 'Lỗi khi xóa ảnh banner');
@@ -229,7 +228,6 @@ function BannerManagement() {
         emptyText="Chưa có ảnh banner nào. Hãy bấm Thêm Ảnh để tải ảnh trình chiếu lên trang chủ."
       />
 
-      {/* Modal Thêm / Sửa Ảnh Banner */}
       <Modal show={showModal} onHide={handleCloseModal} centered>
         <Form onSubmit={handleSubmit}>
           <Modal.Header closeButton>

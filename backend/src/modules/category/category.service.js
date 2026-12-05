@@ -90,6 +90,26 @@ class CategoryService {
   }
 
   /**
+   * Lấy danh sách danh mục ACTIVE kèm thông tin danh mục cha (code/slug/name)
+   * Dùng cho giao tiếp chéo tầng service (VD: module home gợi ý nguồn điểm đến — MED-01)
+   */
+  async getActiveCategoriesWithParent() {
+    return Category.find({ status: 'ACTIVE', deleted_at: null })
+      .select('name slug code parent_id position')
+      .populate('parent_id', 'name slug code')
+      .sort({ position: 1, name: 1 })
+      .lean();
+  }
+
+  /**
+   * Kiểm tra tồn tại danh mục chưa bị xóa mềm theo ID (trả null nếu không thấy)
+   */
+  async findActiveCategoryById(categoryId) {
+    if (!categoryId) return null;
+    return Category.findOne({ _id: categoryId, deleted_at: null }).lean();
+  }
+
+  /**
    * Lấy chi tiết danh mục theo ID
    */
   async getCategoryById(categoryId) {

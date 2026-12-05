@@ -20,8 +20,8 @@ const journeyRoutes = require('./modules/journey/journey.routes');
 const souvenirRoutes = require('./modules/souvenir/souvenir.routes');
 const notificationRoutes = require('./modules/notification/notification.routes');
 const wishlistRoutes = require('./modules/wishlist/wishlist.routes');
-const homeBannerRoutes = require('./modules/home-banner/homeBanner.routes');
-const featuredDestinationRoutes = require('./modules/featured-destination/featuredDestination.routes');
+const homeBannerRoutes = require('./modules/home/routes/home-banner.routes');
+const featuredDestinationRoutes = require('./modules/home/routes/featured-destination.routes');
 const supportRoutes = require('./modules/support/support.routes');
 
 // Đăng ký các Endpoint phân hệ User & Authentication theo prefix /auth

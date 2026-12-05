@@ -147,6 +147,30 @@ class TourService {
     return Tour.find({ _id: { $in: tourIds } }).select('category title region').lean();
   }
 
+  /**
+   * Tổng hợp danh sách điểm đến chính (destination_location) đang có trên các Tour ACTIVE
+   * Dùng cho giao tiếp chéo tầng service (VD: module home gợi ý nguồn điểm đến — MED-01)
+   */
+  async getActiveDestinationSummary() {
+    const destinationAgg = await Tour.aggregate([
+      { $match: { status: 'ACTIVE', deleted_at: null, destination_location: { $nin: [null, ''] } } },
+      {
+        $group: {
+          _id: '$destination_location',
+          count: { $sum: 1 },
+          categories: { $addToSet: '$category' },
+        },
+      },
+      { $sort: { _id: 1 } },
+    ]);
+
+    return destinationAgg.map((item) => ({
+      name: item._id,
+      count: item.count,
+      categories: (item.categories || []).filter(Boolean),
+    }));
+  }
+
   // ============ ADMIN API — Quản lý Tour ============
 
   /**
