@@ -1,13 +1,23 @@
 import { useState, useEffect } from 'react';
 import { Save } from 'lucide-react';
-import { Form, Button, Row, Col, Card } from 'react-bootstrap';
+import { Form, Row, Col, Card } from 'react-bootstrap';
 import settingsApi from '../api/settings.api';
-import { ImageUploader } from '../../../shared/components';
+import { parseAdminError, getErrorMessage } from '../../../shared/lib/error-handler';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import {
+  AdminPageHeader,
+  ErrorState,
+  GlobalAlert,
+  ImageUploader,
+  LoadingState,
+} from '../../../shared/components';
 
 /**
- * SettingsPage Component - Quản lý cài đặt chung (Header, Footer, Logo, Contact)
+ * SettingsPage — Quản lý cài đặt chung (Header, Footer, Logo, Contact).
  */
 function SettingsPage() {
+  const { showSuccess, showError } = useAdminFeedback();
+
   const [formData, setFormData] = useState({
     logo_url: '',
     logo_public_id: '',
@@ -18,15 +28,20 @@ function SettingsPage() {
     instagram_url: '',
     youtube_url: '',
   });
-  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [fetching, setFetching] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
+    let active = true;
     const fetchSettings = async () => {
       try {
         setFetching(true);
+        setLoadError(null);
         const res = await settingsApi.getPublicSettings();
-        if (res?.data) {
+        if (active && res?.data) {
           setFormData({
             logo_url: res.data.logo_url || '',
             logo_public_id: res.data.logo_public_id || '',
@@ -38,16 +53,19 @@ function SettingsPage() {
             youtube_url: res.data.youtube_url || '',
           });
         }
-      } catch (error) {
-        console.error('Lỗi tải cài đặt:', error);
-        alert('Không thể tải dữ liệu cài đặt');
+      } catch (err) {
+        if (active) setLoadError(parseAdminError(err, 'Không thể tải dữ liệu cài đặt'));
       } finally {
-        setFetching(false);
+        if (active) setFetching(false);
       }
     };
-
     fetchSettings();
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
+
+  const handleRetryLoad = () => setReloadKey((k) => k + 1);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -60,31 +78,56 @@ function SettingsPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSaveError('');
     try {
-      setLoading(true);
+      setSaving(true);
       await settingsApi.updateSettings(formData);
-      alert('Cập nhật cài đặt thành công!');
-    } catch (error) {
-      console.error('Lỗi khi cập nhật cài đặt:', error);
-      alert('Cập nhật thất bại. Vui lòng kiểm tra lại!');
+      showSuccess('Cập nhật cài đặt thành công.');
+    } catch (err) {
+      const msg = getErrorMessage(err, 'Cập nhật cài đặt thất bại. Vui lòng kiểm tra lại.');
+      setSaveError(msg);
+      showError(msg);
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
-  if (fetching) return <p>Đang tải dữ liệu cài đặt...</p>;
+  if (fetching) {
+    return (
+      <div className="card">
+        <LoadingState message="Đang tải dữ liệu cài đặt..." />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="card">
+        <ErrorState error={loadError} onRetry={handleRetryLoad} />
+      </div>
+    );
+  }
 
   return (
-    <div className="admin-page-container">
-      <div className="admin-page-header">
-        <h2>Quản lý cài đặt chung</h2>
-      </div>
+    <div>
+      <AdminPageHeader
+        title="Cài đặt chung"
+        subtitle="Cấu hình logo, thông tin liên hệ và liên kết mạng xã hội hiển thị trên website"
+      />
+
+      {saveError && (
+        <GlobalAlert
+          variant="danger"
+          message={saveError}
+          onClose={() => setSaveError('')}
+        />
+      )}
 
       <Form onSubmit={handleSubmit}>
         <Row>
           <Col md={4}>
             <Card className="mb-4">
-              <Card.Header>Logo Website</Card.Header>
+              <Card.Header className="fw-semibold">Logo Website</Card.Header>
               <Card.Body>
                 <Form.Group className="mb-3">
                   <Form.Label>Logo</Form.Label>
@@ -103,7 +146,7 @@ function SettingsPage() {
 
           <Col md={8}>
             <Card className="mb-4">
-              <Card.Header>Thông tin liên hệ (Header & Footer)</Card.Header>
+              <Card.Header className="fw-semibold">Thông tin liên hệ (Header &amp; Footer)</Card.Header>
               <Card.Body>
                 <Form.Group className="mb-3">
                   <Form.Label>Số điện thoại</Form.Label>
@@ -123,7 +166,7 @@ function SettingsPage() {
                     name="email"
                     value={formData.email}
                     onChange={handleChange}
-                    placeholder="VD: contact@tourbooking.com"
+                    placeholder="VD: contact@tourgo.vn"
                   />
                 </Form.Group>
 
@@ -141,7 +184,7 @@ function SettingsPage() {
             </Card>
 
             <Card className="mb-4">
-              <Card.Header>Mạng xã hội (Footer)</Card.Header>
+              <Card.Header className="fw-semibold">Mạng xã hội (Footer)</Card.Header>
               <Card.Body>
                 <Form.Group className="mb-3">
                   <Form.Label>Link Facebook</Form.Label>
@@ -179,9 +222,10 @@ function SettingsPage() {
             </Card>
 
             <div className="d-flex justify-content-end mb-4">
-              <Button type="submit" variant="primary" disabled={loading}>
-                {loading ? 'Đang lưu...' : <><Save size={16} className="me-2" /> Lưu Thay Đổi</>}
-              </Button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                <Save size={16} aria-hidden="true" />
+                <span>{saving ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
+              </button>
             </div>
           </Col>
         </Row>

@@ -1,178 +1,205 @@
-import { useState, useEffect, useCallback } from 'react';
-import { X, TrendingUp, CheckCircle, Clock, Layers, DollarSign } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import {
+  TrendingUp,
+  CheckCircle,
+  Clock,
+  Layers,
+  DollarSign,
+  Flame,
+  Package,
+} from 'lucide-react';
 import promotionsApi from '../api/promotions.api';
+import {
+  AdminModal,
+  StatCard,
+  LoadingState,
+  ErrorState,
+  EmptyState,
+} from '../../../shared/components';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
 
 /**
  * CouponReportModal — Báo cáo & Thống kê Chiến dịch Khuyến mãi
  */
-function CouponReportModal({ onClose }) {
+function CouponReportModal({ show = true, onClose }) {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
-
-  const fetchReport = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await promotionsApi.getCouponReport();
-      const data = res?.data || res;
-      setReport(data);
-    } catch (err) {
-      alert(err.message || 'Lỗi khi tải báo cáo thống kê');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [error, setError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    fetchReport();
-  }, [fetchReport]);
+    if (!show) return;
+    let active = true;
+    async function loadReport() {
+      try {
+        setLoading(true);
+        setError(null);
+        const res = await promotionsApi.getCouponReport();
+        if (!active) return;
+        const data = res?.data || res;
+        setReport(data);
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Lỗi khi tải báo cáo thống kê').message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadReport();
+    return () => {
+      active = false;
+    };
+  }, [show, reloadKey]);
 
   const summary = report?.summary || {};
   const topCoupons = report?.top_coupons || [];
   const batchStats = report?.batch_stats || [];
 
   return (
-    <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px' }}>
-      <div style={{ background: '#ffffff', borderRadius: '16px', maxWidth: '850px', width: '100%', maxHeight: '90vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)' }}>
-
-        {/* Header Modal */}
-        <div style={{ padding: '18px 24px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc' }}>
-          <div>
-            <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <TrendingUp size={20} color="#ea580c" /> Báo Cáo Hiệu Quả Chiến Dịch Coupon
-            </h3>
-            <p style={{ fontSize: '12.5px', color: '#64748b', margin: '2px 0 0 0' }}>
-              Số liệu tổng hợp lượt dùng, doanh thu giảm và tỷ lệ chuyển đổi
-            </p>
+    <AdminModal
+      show={show}
+      onClose={onClose}
+      size="lg"
+      title={
+        <span className="admin-row-gap-sm">
+          <TrendingUp size={20} className="admin-text-accent" />
+          <span>Báo cáo hiệu quả chiến dịch Coupon</span>
+        </span>
+      }
+      subtitle="Số liệu tổng hợp lượt dùng, doanh thu giảm và tỷ lệ chuyển đổi"
+      footer={
+        <button type="button" className="btn btn-secondary" onClick={onClose}>
+          Đóng
+        </button>
+      }
+    >
+      {loading ? (
+        <LoadingState compact message="Đang tải báo cáo số liệu..." />
+      ) : error ? (
+        <ErrorState
+          compact
+          title="Không thể tải báo cáo"
+          message={error}
+          onRetry={() => setReloadKey((k) => k + 1)}
+        />
+      ) : (
+        <div className="admin-stack-md">
+          <div className="admin-grid-2">
+            <StatCard
+              label="Tổng tiền đã giảm"
+              value={`${(summary.total_discount_amount || 0).toLocaleString('vi-VN')} đ`}
+              icon={DollarSign}
+              tone="accent"
+            />
+            <StatCard
+              label="Đã sử dụng"
+              value={`${summary.total_used_count || 0} lượt`}
+              icon={CheckCircle}
+              tone="success"
+            />
+            <StatCard
+              label="Đang giữ chỗ"
+              value={`${summary.total_reserved_count || 0} lượt`}
+              icon={Clock}
+              tone="warning"
+            />
+            <StatCard
+              label="Tổng mã phát hành"
+              value={`${summary.total_coupons || 0}`}
+              subtext={`${summary.active_coupons || 0} đang bật`}
+              icon={Layers}
+              tone="neutral"
+            />
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '6px', color: '#64748b' }}>
-            <X size={20} />
-          </button>
-        </div>
 
-        {/* Nội dung báo cáo */}
-        <div style={{ padding: '24px', overflowY: 'auto', flex: 1 }}>
-          {loading ? (
-            <div style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>Đang tải báo cáo số liệu...</div>
-          ) : (
-            <>
-              {/* Thẻ KPI Thống kê */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '14px', marginBottom: '24px' }}>
-                <div style={{ background: '#fff', border: '1px solid #fed7aa', borderRadius: '10px', padding: '14px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#ea580c', fontSize: '12px', fontWeight: 700 }}>
-                    <DollarSign size={16} /> TỔNG TIỀN ĐÃ GIẢM
-                  </div>
-                  <div style={{ fontSize: '20px', fontWeight: 800, color: '#ea580c', marginTop: '6px' }}>
-                    {(summary.total_discount_amount || 0).toLocaleString('vi-VN')} đ
-                  </div>
-                </div>
-
-                <div style={{ background: '#fff', border: '1px solid #bbf7d0', borderRadius: '10px', padding: '14px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#16a34a', fontSize: '12px', fontWeight: 700 }}>
-                    <CheckCircle size={16} /> ĐÃ SỬ DỤNG
-                  </div>
-                  <div style={{ fontSize: '20px', fontWeight: 800, color: '#15803d', marginTop: '6px' }}>
-                    {summary.total_used_count || 0} lượt
-                  </div>
-                </div>
-
-                <div style={{ background: '#fff', border: '1px solid #fef08a', borderRadius: '10px', padding: '14px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#ca8a04', fontSize: '12px', fontWeight: 700 }}>
-                    <Clock size={16} /> ĐANG GIỮ CHỖ
-                  </div>
-                  <div style={{ fontSize: '20px', fontWeight: 800, color: '#a16207', marginTop: '6px' }}>
-                    {summary.total_reserved_count || 0} lượt
-                  </div>
-                </div>
-
-                <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '14px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#475569', fontSize: '12px', fontWeight: 700 }}>
-                    <Layers size={16} /> TỔNG MÃ PHÁT HÀNH
-                  </div>
-                  <div style={{ fontSize: '20px', fontWeight: 800, color: '#0f172a', marginTop: '6px' }}>
-                    {summary.total_coupons || 0} ({summary.active_coupons || 0} đang bật)
-                  </div>
-                </div>
-              </div>
-
-              {/* Bảng Top 5 Mã Hiệu Quả */}
-              <div style={{ marginBottom: '24px' }}>
-                <h4 style={{ fontSize: '14.5px', fontWeight: 700, color: '#1e293b', marginBottom: '10px' }}>
-                  🔥 Top 5 Mã Giảm Giá Được Dùng Nhiều Nhất
-                </h4>
-                {topCoupons.length === 0 ? (
-                  <p style={{ color: '#94a3b8', fontSize: '13px' }}>Chưa có lượt sử dụng nào.</p>
-                ) : (
-                  <table className="table" style={{ fontSize: '13px' }}>
-                    <thead>
-                      <tr>
-                        <th>Mã Coupon</th>
-                        <th>% Giảm</th>
-                        <th>Đã Dùng</th>
-                        <th>Hạn mức</th>
+          <div>
+            <h4
+              className="admin-row-gap-sm"
+              style={{ fontSize: '0.9375rem', fontWeight: 700, marginBottom: '10px' }}
+            >
+              <Flame size={16} className="admin-text-accent" />
+              <span>Top 5 mã giảm giá được dùng nhiều nhất</span>
+            </h4>
+            {topCoupons.length === 0 ? (
+              <EmptyState compact title="Chưa có lượt sử dụng nào." />
+            ) : (
+              <div className="table-responsive">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Mã Coupon</th>
+                      <th>% Giảm</th>
+                      <th>Đã Dùng</th>
+                      <th>Hạn mức</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {topCoupons.map((c) => (
+                      <tr key={c._id}>
+                        <td>
+                          <strong className="admin-code-text admin-text-primary">{c.code}</strong>
+                        </td>
+                        <td className="admin-cell-strong admin-text-success">
+                          {c.discount_percent}%
+                        </td>
+                        <td>
+                          <strong className="admin-text-accent">{c.used_count}</strong> lượt
+                        </td>
+                        <td>{c.usage_limit ? `${c.usage_limit} lượt` : 'Không giới hạn'}</td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {topCoupons.map((c) => (
-                        <tr key={c._id}>
-                          <td>
-                            <strong style={{ fontFamily: 'monospace', color: '#2563eb' }}>{c.code}</strong>
-                          </td>
-                          <td style={{ color: '#16a34a', fontWeight: 700 }}>{c.discount_percent}%</td>
-                          <td><strong style={{ color: '#ea580c' }}>{c.used_count}</strong> lượt</td>
-                          <td>{c.usage_limit ? `${c.usage_limit} lượt` : 'Không giới hạn'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
+                    ))}
+                  </tbody>
+                </table>
               </div>
+            )}
+          </div>
 
-              {/* Bảng Thống kê Theo Lô Phát Hành (Batch) */}
-              {batchStats.length > 0 && (
-                <div>
-                  <h4 style={{ fontSize: '14.5px', fontWeight: 700, color: '#1e293b', marginBottom: '10px' }}>
-                    📦 Thống Kê Theo Lô Phát Hành (Batch Coupons)
-                  </h4>
-                  <table className="table" style={{ fontSize: '13px' }}>
-                    <thead>
-                      <tr>
-                        <th>Mã Lô</th>
-                        <th>Số lượng phát hành</th>
-                        <th>Số lượt đã dùng</th>
-                        <th>Mức giảm</th>
-                        <th>Ngày tạo</th>
+          {batchStats.length > 0 && (
+            <div>
+              <h4
+                className="admin-row-gap-sm"
+                style={{ fontSize: '0.9375rem', fontWeight: 700, marginBottom: '10px' }}
+              >
+                <Package size={16} className="admin-text-primary" />
+                <span>Thống kê theo lô phát hành (Batch Coupons)</span>
+              </h4>
+              <div className="table-responsive">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Mã Lô</th>
+                      <th>Số lượng phát hành</th>
+                      <th>Số lượt đã dùng</th>
+                      <th>Mức giảm</th>
+                      <th>Ngày tạo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {batchStats.map((b) => (
+                      <tr key={b._id}>
+                        <td>
+                          <span className="admin-code-pill admin-code-pill--neutral">{b._id}</span>
+                        </td>
+                        <td>
+                          <strong>{b.issued_count}</strong> mã
+                        </td>
+                        <td>
+                          <strong className="admin-text-accent">{b.used_count}</strong> lượt
+                        </td>
+                        <td>{b.discount_percent}%</td>
+                        <td>
+                          {b.created_at ? new Date(b.created_at).toLocaleDateString('vi-VN') : ''}
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {batchStats.map((b) => (
-                        <tr key={b._id}>
-                          <td>
-                            <span style={{ fontFamily: 'monospace', background: '#f1f5f9', padding: '3px 6px', borderRadius: '4px' }}>
-                              {b._id}
-                            </span>
-                          </td>
-                          <td><strong>{b.issued_count}</strong> mã</td>
-                          <td><strong style={{ color: '#ea580c' }}>{b.used_count}</strong> lượt</td>
-                          <td>{b.discount_percent}%</td>
-                          <td>{b.created_at ? new Date(b.created_at).toLocaleDateString('vi-VN') : ''}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           )}
         </div>
-
-        {/* Footer */}
-        <div style={{ padding: '14px 24px', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', background: '#f8fafc' }}>
-          <button className="btn btn-secondary" onClick={onClose}>
-            Đóng
-          </button>
-        </div>
-      </div>
-    </div>
+      )}
+    </AdminModal>
   );
 }
 

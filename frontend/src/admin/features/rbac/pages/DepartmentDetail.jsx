@@ -1,12 +1,33 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Building2, Shield, Users, Package, ClipboardList, Save, Plus, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  Building2,
+  Shield,
+  Users,
+  Package,
+  ClipboardList,
+  Save,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import rbacApi from '../api/rbac.api';
 import PermissionMatrix from '../components/PermissionMatrix';
 import DepartmentCeilingTab from '../components/DepartmentCeilingTab';
 import DepartmentMembersTab from '../components/DepartmentMembersTab';
 import Can from '../../../shared/components/Can';
 import { PERMISSIONS, PERMISSION_LEVELS } from '../../../shared/constants/permission-keys';
+import {
+  AdminPageHeader,
+  StatusBadge,
+  LoadingState,
+  ErrorState,
+  EmptyState,
+  ReasonDialog,
+  ConfirmDialog,
+} from '../../../shared/components';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
 
 const TABS = [
   { key: 'info', label: 'Thông tin', icon: Building2 },
@@ -19,12 +40,15 @@ const TABS = [
 export default function DepartmentDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { showSuccess, showError } = useAdminFeedback();
 
   const [activeTab, setActiveTab] = useState('info');
   const [dept, setDept] = useState(null);
   const [catalog, setCatalog] = useState(null);
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const [saving, setSaving] = useState(false);
 
   // Editable states
@@ -34,45 +58,57 @@ export default function DepartmentDetail() {
   const [presets, setPresets] = useState([]);
   const [newPreset, setNewPreset] = useState({ name: '', description: '', permissions: [] });
 
-  const loadAll = useCallback(async () => {
-    try {
-      setLoading(true);
-      const [deptRes, catRes, logRes] = await Promise.all([
-        rbacApi.getDepartmentById(id),
-        rbacApi.getPermissionCatalog(),
-        rbacApi.getDepartmentAuditLogs(id, { limit: 30 }).catch(() => ({ data: { items: [] } })),
-      ]);
-      const d = deptRes?.data;
-      setDept(d);
-      setCatalog(catRes?.data || null);
-      setLogs(logRes?.data?.items || []);
-
-      if (d) {
-        setInfoForm({ name: d.name || '', code: d.code || '', description: d.description || '' });
-        setCeilingPerms(d.allowed_permissions || []);
-        setHeadPerms(d.head_permissions || []);
-        setPresets(d.presets || []);
-      }
-    } catch (err) {
-      window.alert(err?.message || 'Không thể tải chi tiết phòng ban');
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
+  // Dialog states
+  const [headAction, setHeadAction] = useState(null); // { userId, memberName }
+  const [deletePresetIdx, setDeletePresetIdx] = useState(null);
 
   useEffect(() => {
+    let active = true;
+    async function loadAll() {
+      try {
+        setLoading(true);
+        setError('');
+        const [deptRes, catRes, logRes] = await Promise.all([
+          rbacApi.getDepartmentById(id),
+          rbacApi.getPermissionCatalog(),
+          rbacApi.getDepartmentAuditLogs(id, { limit: 30 }).catch(() => ({ data: { items: [] } })),
+        ]);
+        if (!active) return;
+        const d = deptRes?.data;
+        setDept(d);
+        setCatalog(catRes?.data || null);
+        setLogs(logRes?.data?.items || []);
+
+        if (d) {
+          setInfoForm({ name: d.name || '', code: d.code || '', description: d.description || '' });
+          setCeilingPerms(d.allowed_permissions || []);
+          setHeadPerms(d.head_permissions || []);
+          setPresets(d.presets || []);
+        }
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Không thể tải chi tiết phòng ban').message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
     loadAll();
-  }, [loadAll]);
+    return () => {
+      active = false;
+    };
+  }, [id, reloadKey]);
+
+  const handleReload = () => setReloadKey((k) => k + 1);
 
   const handleSaveInfo = async (e) => {
     e.preventDefault();
     setSaving(true);
     try {
       await rbacApi.updateDepartment(id, { ...infoForm, version: dept.version });
-      window.alert('Cập nhật thông tin phòng ban thành công!');
-      loadAll();
+      showSuccess('Cập nhật thông tin phòng ban thành công!');
+      handleReload();
     } catch (err) {
-      window.alert(err?.message || 'Lỗi khi cập nhật thông tin');
+      showError(parseAdminError(err, 'Lỗi khi cập nhật thông tin').message);
     } finally {
       setSaving(false);
     }
@@ -81,7 +117,9 @@ export default function DepartmentDetail() {
   const handleCeilingChange = (next) => {
     const added = next.filter((p) => !ceilingPerms.includes(p));
     setCeilingPerms(next);
-    setHeadPerms((prev) => Array.from(new Set([...prev.filter((p) => next.includes(p)), ...added])));
+    setHeadPerms((prev) =>
+      Array.from(new Set([...prev.filter((p) => next.includes(p)), ...added])),
+    );
   };
 
   const handleSavePermissions = async () => {
@@ -94,28 +132,39 @@ export default function DepartmentDetail() {
         head_permissions: filteredHead,
         version: dept.version,
       });
-      window.alert('Cập nhật trần quyền & quyền nền Trưởng phòng thành công!');
-      loadAll();
+      showSuccess('Cập nhật trần quyền & quyền nền Trưởng phòng thành công!');
+      handleReload();
     } catch (err) {
-      window.alert(err?.message || 'Lỗi khi lưu cấu hình quyền phòng ban');
+      showError(parseAdminError(err, 'Lỗi khi lưu cấu hình quyền phòng ban').message);
     } finally {
       setSaving(false);
     }
   };
 
-  const handleSetHead = async (userId) => {
-    const reason = window.prompt('Nhập lý do chỉ định/thay đổi Trưởng phòng (tối thiểu 10 ký tự):', 'Bổ nhiệm Trưởng phòng phụ trách nghiệp vụ');
-    if (!reason || reason.trim().length < 10) return;
+  const handleRequestSetHead = (userId, member) => {
+    setHeadAction({
+      userId,
+      memberName: member?.full_name || '',
+      isRemove: userId === null,
+    });
+  };
+
+  const handleConfirmSetHead = async (reason) => {
+    if (!headAction) return;
+    setSaving(true);
     try {
       await rbacApi.setDepartmentHead(id, {
-        user_id: userId,
+        user_id: headAction.userId,
         reason: reason.trim(),
         version: dept.version,
       });
-      window.alert('Đã cập nhật Trưởng phòng thành công!');
-      loadAll();
+      showSuccess('Đã cập nhật Trưởng phòng thành công!');
+      setHeadAction(null);
+      handleReload();
     } catch (err) {
-      window.alert(err?.message || 'Lỗi khi chỉ định Trưởng phòng');
+      showError(parseAdminError(err, 'Lỗi khi chỉ định Trưởng phòng').message);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -126,43 +175,73 @@ export default function DepartmentDetail() {
         presets: nextPresets,
         version: dept.version,
       });
-      window.alert('Cập nhật gói quyền gợi ý thành công!');
+      showSuccess('Cập nhật gói quyền gợi ý thành công!');
       setNewPreset({ name: '', description: '', permissions: [] });
-      loadAll();
+      setDeletePresetIdx(null);
+      handleReload();
     } catch (err) {
-      window.alert(err?.message || 'Lỗi khi lưu gói quyền');
+      showError(parseAdminError(err, 'Lỗi khi lưu gói quyền').message);
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading) {
-    return <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>Đang tải chi tiết phòng ban...</div>;
+  if (loading && !dept) {
+    return <LoadingState message="Đang tải chi tiết phòng ban..." />;
   }
-  if (!dept) {
-    return <div style={{ padding: '40px', textAlign: 'center', color: '#dc2626' }}>Không tìm thấy phòng ban</div>;
+
+  if (error || !dept) {
+    return (
+      <div>
+        <AdminPageHeader
+          title="Chi tiết phòng ban"
+          actions={
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => navigate('/admin/departments')}
+            >
+              <ArrowLeft size={16} /> Quay lại
+            </button>
+          }
+        />
+        <ErrorState
+          title="Không thể tải chi tiết phòng ban"
+          message={error || 'Không tìm thấy phòng ban'}
+          onRetry={handleReload}
+        />
+      </div>
+    );
   }
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
-        <button
-          type="button"
-          onClick={() => navigate('/admin/departments')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 12px', borderRadius: '8px', background: '#f1f5f9', fontWeight: 600, fontSize: '13px' }}
-        >
-          <ArrowLeft size={16} /> Quay lại
-        </button>
-        <div>
-          <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 700 }}>{dept.name}</h2>
-          <div style={{ fontSize: '12px', color: '#64748b' }}>
-            Mã: <code>{dept.code}</code> • Phiên bản v{dept.version} • {dept.is_active ? 'Đang hoạt động' : 'Đang tạm ngưng'}
-          </div>
-        </div>
-      </div>
+      <AdminPageHeader
+        title={dept.name}
+        subtitle={
+          <span className="admin-row-gap-sm" style={{ flexWrap: 'wrap', marginTop: '4px' }}>
+            <span>
+              Mã: <code className="admin-code-text">{dept.code}</code> • Phiên bản v{dept.version}
+            </span>
+            <StatusBadge
+              tone={dept.is_active ? 'success' : 'danger'}
+              label={dept.is_active ? 'Đang hoạt động' : 'Đang tạm ngưng'}
+            />
+          </span>
+        }
+        actions={
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => navigate('/admin/departments')}
+          >
+            <ArrowLeft size={16} /> Quay lại
+          </button>
+        }
+      />
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: '6px', borderBottom: '1px solid #e2e8f0', marginBottom: '20px', flexWrap: 'wrap' }}>
+      <div className="admin-tabs" style={{ flexWrap: 'wrap', gap: '8px', marginBottom: '20px' }}>
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.key;
@@ -170,20 +249,11 @@ export default function DepartmentDetail() {
             <button
               key={t.key}
               type="button"
+              className={`admin-tab-btn admin-row-gap-sm ${active ? 'is-active' : ''}`}
               onClick={() => setActiveTab(t.key)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '10px 16px',
-                borderBottom: active ? '2px solid #2563eb' : '2px solid transparent',
-                color: active ? '#2563eb' : '#64748b',
-                fontWeight: active ? 700 : 500,
-                fontSize: '14px',
-              }}
             >
               <Icon size={16} />
-              {t.label}
+              <span>{t.label}</span>
             </button>
           );
         })}
@@ -191,41 +261,49 @@ export default function DepartmentDetail() {
 
       {/* Tab 1: Thông tin */}
       {activeTab === 'info' && (
-        <form onSubmit={handleSaveInfo} style={{ maxWidth: '600px', background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'grid', gap: '14px' }}>
-          <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>Tên phòng ban</label>
+        <form onSubmit={handleSaveInfo} className="card admin-stack-sm" style={{ maxWidth: '600px' }}>
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Tên phòng ban</label>
             <input
               type="text"
               required
+              className="form-control"
               value={infoForm.name}
               onChange={(e) => setInfoForm({ ...infoForm, name: e.target.value })}
-              style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
             />
           </div>
-          <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
-              Mã phòng ban {dept.member_count > 0 && <span style={{ color: '#64748b', fontWeight: 400 }}>(đã có thành viên — không được sửa)</span>}
+
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">
+              Mã phòng ban{' '}
+              {dept.member_count > 0 && (
+                <span className="admin-text-muted" style={{ fontWeight: 400 }}>
+                  (đã có thành viên — không được sửa)
+                </span>
+              )}
             </label>
             <input
               type="text"
               disabled={dept.member_count > 0}
+              className="form-control admin-mono"
               value={infoForm.code}
               onChange={(e) => setInfoForm({ ...infoForm, code: e.target.value })}
-              style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontFamily: 'monospace', background: dept.member_count > 0 ? '#f8fafc' : '#fff' }}
             />
           </div>
-          <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>Mô tả nhiệm vụ</label>
+
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Mô tả nhiệm vụ</label>
             <textarea
               rows={3}
+              className="form-control"
               value={infoForm.description}
               onChange={(e) => setInfoForm({ ...infoForm, description: e.target.value })}
-              style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
             />
           </div>
+
           <Can perform={PERMISSIONS.DEPARTMENT_MANAGE}>
-            <div>
-              <button type="submit" disabled={saving} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '10px 18px', borderRadius: '8px', background: '#2563eb', color: '#fff', fontWeight: 600 }}>
+            <div style={{ marginTop: '6px' }}>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
                 <Save size={16} /> {saving ? 'Đang lưu...' : 'Lưu thông tin'}
               </button>
             </div>
@@ -251,28 +329,43 @@ export default function DepartmentDetail() {
         <DepartmentMembersTab
           members={dept.members || []}
           catalog={catalog}
-          onSetHead={handleSetHead}
-          onPermissionsSaved={loadAll}
+          onSetHead={handleRequestSetHead}
+          onPermissionsSaved={handleReload}
         />
       )}
 
       {/* Tab 4: Gói quyền gợi ý */}
       {activeTab === 'presets' && (
-        <div style={{ display: 'grid', gap: '16px' }}>
-          <div style={{ background: '#fff', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-            <h4 style={{ margin: '0 0 12px', fontSize: '15px' }}>Các gói quyền gợi ý hiện có ({presets.length})</h4>
+        <div className="admin-stack-md">
+          <div className="card">
+            <h4 className="admin-card-title" style={{ marginBottom: '12px' }}>
+              Các gói quyền gợi ý hiện có ({presets.length})
+            </h4>
             {presets.length === 0 ? (
-              <p style={{ color: '#64748b', fontSize: '13px' }}>Chưa có gói quyền gợi ý nào.</p>
+              <EmptyState compact title="Chưa có gói quyền gợi ý nào." />
             ) : (
-              <div style={{ display: 'grid', gap: '10px' }}>
+              <div className="admin-stack-sm">
                 {presets.map((pr, idx) => (
-                  <div key={pr._id || idx} style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+                  <div
+                    key={pr._id || idx}
+                    className="admin-subcard"
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      gap: '12px',
+                    }}
+                  >
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: '14px' }}>{pr.name}</div>
-                      {pr.description && <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '6px' }}>{pr.description}</div>}
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                      <div className="admin-cell-strong">{pr.name}</div>
+                      {pr.description && (
+                        <div className="admin-cell-sub" style={{ marginBottom: '6px' }}>
+                          {pr.description}
+                        </div>
+                      )}
+                      <div className="admin-row-gap-sm" style={{ flexWrap: 'wrap', gap: '4px' }}>
                         {(pr.permissions || []).map((c) => (
-                          <span key={c} style={{ background: '#eff6ff', color: '#1d4ed8', fontSize: '11px', padding: '2px 7px', borderRadius: '6px', fontFamily: 'monospace' }}>
+                          <span key={c} className="admin-code-pill" style={{ fontSize: '0.7rem' }}>
                             {c}
                           </span>
                         ))}
@@ -281,11 +374,11 @@ export default function DepartmentDetail() {
                     <Can perform={PERMISSIONS.DEPARTMENT_MANAGE}>
                       <button
                         type="button"
-                        onClick={() => handleSavePresets(presets.filter((_, i) => i !== idx))}
-                        style={{ color: '#dc2626', padding: '6px' }}
+                        className="btn btn-outline-danger btn-sm"
+                        onClick={() => setDeletePresetIdx(idx)}
                         title="Xóa gói quyền"
                       >
-                        <Trash2 size={16} />
+                        <Trash2 size={15} />
                       </button>
                     </Can>
                   </div>
@@ -295,24 +388,24 @@ export default function DepartmentDetail() {
           </div>
 
           <Can perform={PERMISSIONS.DEPARTMENT_MANAGE}>
-            <div style={{ background: '#fff', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-              <h4 style={{ margin: '0 0 12px', fontSize: '15px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <div className="card">
+              <h4 className="admin-card-title" style={{ marginBottom: '12px' }}>
                 <Plus size={16} /> Thêm gói quyền gợi ý mới
               </h4>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
+              <div className="admin-grid-2" style={{ marginBottom: '12px' }}>
                 <input
                   type="text"
+                  className="form-control"
                   placeholder="Tên gói (vd: Biên tập viên)"
                   value={newPreset.name}
                   onChange={(e) => setNewPreset({ ...newPreset, name: e.target.value })}
-                  style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
                 />
                 <input
                   type="text"
+                  className="form-control"
                   placeholder="Mô tả ngắn"
                   value={newPreset.description}
                   onChange={(e) => setNewPreset({ ...newPreset, description: e.target.value })}
-                  style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
                 />
               </div>
               <PermissionMatrix
@@ -320,15 +413,17 @@ export default function DepartmentDetail() {
                 selected={newPreset.permissions}
                 onChange={(perms) => setNewPreset({ ...newPreset, permissions: perms })}
                 mode="delegate"
-                allowedScope={ceilingPerms.filter((p) => catalog?.meta?.[p]?.level === PERMISSION_LEVELS.DELEGABLE)}
+                allowedScope={ceilingPerms.filter(
+                  (p) => catalog?.meta?.[p]?.level === PERMISSION_LEVELS.DELEGABLE,
+                )}
                 hideAdminOnly
               />
               <div style={{ marginTop: '12px' }}>
                 <button
                   type="button"
+                  className="btn btn-primary"
                   disabled={saving || !newPreset.name.trim() || newPreset.permissions.length === 0}
                   onClick={() => handleSavePresets([...presets, newPreset])}
-                  style={{ padding: '9px 18px', borderRadius: '8px', background: '#2563eb', color: '#fff', fontWeight: 600, fontSize: '13px' }}
                 >
                   Lưu gói quyền mới
                 </button>
@@ -340,31 +435,87 @@ export default function DepartmentDetail() {
 
       {/* Tab 5: Nhật ký phòng */}
       {activeTab === 'logs' && (
-        <div style={{ background: '#fff', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <h4 style={{ margin: '0 0 14px', fontSize: '15px' }}>Nhật ký thay đổi của phòng ({logs.length})</h4>
+        <div className="card">
+          <h4 className="admin-card-title" style={{ marginBottom: '14px' }}>
+            Nhật ký thay đổi của phòng ({logs.length})
+          </h4>
           {logs.length === 0 ? (
-            <p style={{ color: '#64748b', fontSize: '13px' }}>Chưa có bản ghi nhật ký nào cho phòng ban này.</p>
+            <EmptyState compact title="Chưa có bản ghi nhật ký nào cho phòng ban này." />
           ) : (
-            <div style={{ display: 'grid', gap: '10px' }}>
+            <div className="admin-stack-sm">
               {logs.map((log) => (
-                <div key={log._id} style={{ borderBottom: '1px solid #f1f5f9', paddingBottom: '10px', fontSize: '13px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                <div
+                  key={log._id}
+                  style={{
+                    borderBottom: '1px solid var(--admin-border-subtle)',
+                    paddingBottom: '10px',
+                    fontSize: '0.85rem',
+                  }}
+                >
+                  <div className="admin-kv-row" style={{ marginBottom: '4px' }}>
                     <strong>{log.action}</strong>
-                    <span style={{ color: '#64748b', fontSize: '12px' }}>
+                    <span className="admin-cell-sub">
                       {new Date(log.created_at).toLocaleString('vi-VN')}
                     </span>
                   </div>
-                  <div style={{ color: '#475569' }}>
+                  <div className="admin-cell-sub">
                     Thực hiện: <strong>{log.actor_user_id?.full_name || 'Hệ thống'}</strong>
-                    {log.target_user_id && <> → Đối tượng: <strong>{log.target_user_id.full_name}</strong></>}
+                    {log.target_user_id && (
+                      <>
+                        {' '}
+                        → Đối tượng: <strong>{log.target_user_id.full_name}</strong>
+                      </>
+                    )}
                   </div>
-                  {log.reason && <div style={{ color: '#64748b', fontSize: '12px', marginTop: '2px' }}>Lý do: {log.reason}</div>}
+                  {log.reason && (
+                    <div className="admin-cell-sub" style={{ marginTop: '2px' }}>
+                      Lý do: {log.reason}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
           )}
         </div>
       )}
+
+      <ReasonDialog
+        show={Boolean(headAction)}
+        title={headAction?.isRemove ? 'Gỡ chức Trưởng phòng' : 'Chỉ định Trưởng phòng'}
+        description={
+          headAction?.isRemove
+            ? `Gỡ chức Trưởng phòng của ${headAction.memberName || 'nhân viên hiện tại'} (yêu cầu lý do tối thiểu 10 ký tự theo BR-12).`
+            : `Bổ nhiệm ${headAction?.memberName || 'nhân viên'} làm Trưởng phòng ${dept.name} (yêu cầu lý do tối thiểu 10 ký tự theo BR-12).`
+        }
+        label="Lý do thay đổi Trưởng phòng"
+        defaultValue={
+          headAction?.isRemove
+            ? 'Điều chỉnh nhân sự Trưởng phòng theo quyết định quản trị'
+            : 'Bổ nhiệm Trưởng phòng phụ trách nghiệp vụ'
+        }
+        minLength={10}
+        required
+        confirmText={headAction?.isRemove ? 'Gỡ chức Trưởng phòng' : 'Xác nhận chỉ định'}
+        variant={headAction?.isRemove ? 'danger' : 'primary'}
+        loading={saving}
+        onConfirm={handleConfirmSetHead}
+        onClose={() => !saving && setHeadAction(null)}
+      />
+
+      <ConfirmDialog
+        show={deletePresetIdx !== null}
+        title="Xóa gói quyền gợi ý"
+        message={
+          deletePresetIdx !== null && presets[deletePresetIdx]
+            ? `Bạn có chắc chắn muốn xóa gói quyền "${presets[deletePresetIdx].name}"?`
+            : ''
+        }
+        confirmText="Xóa gói quyền"
+        variant="danger"
+        loading={saving}
+        onConfirm={() => handleSavePresets(presets.filter((_, i) => i !== deletePresetIdx))}
+        onCancel={() => !saving && setDeletePresetIdx(null)}
+      />
     </div>
   );
 }

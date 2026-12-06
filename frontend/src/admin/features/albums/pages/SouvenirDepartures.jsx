@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Camera,
@@ -12,67 +12,74 @@ import {
   AdminPageHeader,
   AdminFilterBar,
   AdminDataTable,
+  StatusBadge,
+  ConfirmDialog,
 } from '../../../shared/components';
 import Can from '../../../shared/components/Can';
 import { PERMISSIONS } from '../../../shared/constants/permission-keys';
-import {
-  getCompletedDepartures,
-  createAlbum,
-} from '../api/albums.api';
+import { getCompletedDepartures, createAlbum } from '../api/albums.api';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
+import { normalizePagination } from '../../../shared/lib/pagination';
 
 function SouvenirDepartures() {
   const navigate = useNavigate();
+  const { showSuccess, showError } = useAdminFeedback();
 
   const [loading, setLoading] = useState(true);
   const [departures, setDepartures] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0 });
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [search, setSearch] = useState('');
   const [error, setError] = useState(null);
-  const [creatingDepId, setCreatingDepId] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  const fetchDepartures = useCallback(async (page = 1, searchQuery = '') => {
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await getCompletedDepartures({
-        page,
-        limit: 10,
-        search: searchQuery,
-      });
-
-      if (res?.success) {
-        setDepartures(res.data.items || []);
-        setPagination({
-          page: res.data.pagination.page,
-          limit: res.data.pagination.limit,
-          total: res.data.pagination.total,
-          totalPages: res.data.pagination.total_pages,
-        });
-      }
-    } catch (err) {
-      setError(err?.response?.data?.message || err?.message || 'Không thể tải danh sách đợt khởi hành');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [createTargetDepId, setCreateTargetDepId] = useState(null);
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
-    fetchDepartures(1, '');
-  }, [fetchDepartures]);
+    let active = true;
+    async function loadDepartures() {
+      try {
+        setLoading(true);
+        setError(null);
+        const res = await getCompletedDepartures({
+          page,
+          limit: 10,
+          search,
+        });
+        if (!active) return;
+        if (res?.success) {
+          setDepartures(res.data.items || []);
+          setPagination(normalizePagination(res.data.pagination, { page, limit: 10 }));
+        }
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Không thể tải danh sách đợt khởi hành').message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadDepartures();
+    return () => {
+      active = false;
+    };
+  }, [page, search, reloadKey]);
 
-  const handleCreateAlbum = async (depId) => {
-    if (!window.confirm('Bạn có chắc muốn tạo Album kỷ niệm cho đợt khởi hành này?')) return;
-
+  const handleConfirmCreateAlbum = async () => {
+    if (!createTargetDepId) return;
     try {
-      setCreatingDepId(depId);
-      const res = await createAlbum({ departure_id: depId });
+      setCreating(true);
+      const res = await createAlbum({ departure_id: createTargetDepId });
       if (res?.success) {
+        showSuccess('Đã tạo Album kỷ niệm thành công');
+        setCreateTargetDepId(null);
         navigate(`/admin/souvenirs/albums/${res.data._id}`);
       }
     } catch (err) {
-      window.alert(err?.response?.data?.message || err?.message || 'Lỗi khi tạo album');
+      showError(parseAdminError(err, 'Lỗi khi tạo album').message);
     } finally {
-      setCreatingDepId(null);
+      setCreating(false);
     }
   };
 
@@ -83,34 +90,35 @@ function SouvenirDepartures() {
       render: (row) => {
         const tour = row.tour || {};
         return (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div className="admin-row-gap-md">
             {tour.main_image ? (
               <img
                 src={tour.main_image}
                 alt={tour.title || tour.name}
-                style={{ width: '48px', height: '48px', borderRadius: '8px', objectFit: 'cover' }}
+                className="admin-thumb-sm"
+                style={{ width: '48px', height: '48px', margin: 0, flexShrink: 0 }}
               />
             ) : (
               <div
+                className="admin-thumb-placeholder"
                 style={{
                   width: '48px',
                   height: '48px',
-                  borderRadius: '8px',
-                  background: '#f1f5f9',
+                  margin: 0,
+                  flexShrink: 0,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#94a3b8',
                 }}
               >
-                <Camera size={20} />
+                <Camera size={18} className="admin-text-muted" />
               </div>
             )}
             <div>
-              <div style={{ fontWeight: 600, color: '#1e293b' }}>
+              <div className="admin-cell-strong">
                 {tour.title || tour.name || 'Tour chưa đặt tên'}
               </div>
-              <div style={{ fontSize: '0.813rem', color: '#64748b', marginTop: '2px' }}>
+              <div className="admin-cell-sub" style={{ marginTop: '2px' }}>
                 Mã: <strong>{tour.code || 'N/A'}</strong> · {tour.duration || ''}
               </div>
             </div>
@@ -126,10 +134,8 @@ function SouvenirDepartures() {
         const d = row.start_datetime ? new Date(row.start_datetime) : null;
         return (
           <div>
-            <div style={{ fontWeight: 500, color: '#1e293b' }}>
-              {d ? d.toLocaleDateString('vi-VN') : '---'}
-            </div>
-            <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+            <div className="admin-cell-strong">{d ? d.toLocaleDateString('vi-VN') : '---'}</div>
+            <div className="admin-cell-sub">
               {d ? d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : ''}
             </div>
           </div>
@@ -141,41 +147,33 @@ function SouvenirDepartures() {
       title: 'Số khách',
       width: '110px',
       align: 'center',
-      render: (row) => (
-        <span
-          style={{
-            display: 'inline-block',
-            padding: '4px 10px',
-            borderRadius: '12px',
-            backgroundColor: '#f1f5f9',
-            fontWeight: 600,
-            fontSize: '0.875rem',
-            color: '#334155',
-          }}
-        >
-          {row.total_customers} khách
-        </span>
-      ),
+      render: (row) => <StatusBadge tone="neutral" label={`${row.total_customers} khách`} />,
     },
     {
       key: 'album_status',
       title: 'Trạng thái Album',
-      width: '180px',
+      width: '185px',
       render: (row) => {
         if (!row.has_album) {
           return (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#64748b', fontSize: '0.875rem' }}>
+            <span className="admin-row-gap-sm admin-cell-sub" style={{ gap: '6px' }}>
               <Clock size={15} /> Chưa tạo Album
             </span>
           );
         }
         return (
           <div>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#059669', fontWeight: 600, fontSize: '0.875rem' }}>
-              <CheckCircle2 size={16} /> Đã có Album
+            <span
+              className="admin-row-gap-sm admin-cell-strong admin-text-success"
+              style={{ gap: '6px', fontSize: '0.85rem' }}
+            >
+              <CheckCircle2 size={15} /> Đã có Album
             </span>
-            <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
-              📸 <strong>{row.album?.photo_count || 0}</strong> ảnh trong kho
+            <div
+              className="admin-row-gap-sm admin-cell-sub"
+              style={{ gap: '4px', marginTop: '2px' }}
+            >
+              <Camera size={12} /> <strong>{row.album?.photo_count || 0}</strong> ảnh trong kho
             </div>
           </div>
         );
@@ -193,25 +191,25 @@ function SouvenirDepartures() {
 
         return (
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.813rem', marginBottom: '4px' }}>
+            <div className="admin-kv-row admin-cell-sub" style={{ marginBottom: '4px' }}>
               <span>Phát hành:</span>
               <strong>
                 {published}/{total}
               </strong>
             </div>
-            <div style={{ height: '6px', borderRadius: '3px', backgroundColor: '#e2e8f0', overflow: 'hidden' }}>
+            <div className="admin-progress-track">
               <div
-                style={{
-                  width: `${pct}%`,
-                  height: '100%',
-                  backgroundColor: pct === 100 ? '#10b981' : '#3b82f6',
-                  transition: 'width 0.3s',
-                }}
+                className={`admin-progress-fill ${
+                  pct === 100 ? 'admin-progress-fill--complete' : ''
+                }`}
+                style={{ width: `${pct}%` }}
               />
             </div>
-            <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
-              {created > published ? `(${created - published} thiệp chờ duyệt/nháp)` : ''}
-            </div>
+            {created > published && (
+              <div className="admin-cell-sub" style={{ marginTop: '2px' }}>
+                ({created - published} thiệp chờ duyệt/nháp)
+              </div>
+            )}
           </div>
         );
       },
@@ -226,24 +224,13 @@ function SouvenirDepartures() {
           return (
             <Can perform={PERMISSIONS.SOUVENIR_ALBUM_CREATE}>
               <button
+                type="button"
                 className="btn btn-primary btn-sm"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  fontSize: '0.813rem',
-                  padding: '6px 12px',
-                  backgroundColor: '#2563eb',
-                  color: '#fff',
-                  border: 'none',
-                  borderRadius: '6px',
-                  cursor: 'pointer',
-                }}
-                disabled={creatingDepId === row.departure_id}
-                onClick={() => handleCreateAlbum(row.departure_id)}
+                disabled={creating && createTargetDepId === row.departure_id}
+                onClick={() => setCreateTargetDepId(row.departure_id)}
               >
                 <FolderPlus size={15} />
-                {creatingDepId === row.departure_id ? 'Đang tạo...' : 'Tạo Album'}
+                <span>Tạo Album</span>
               </button>
             </Can>
           );
@@ -252,23 +239,11 @@ function SouvenirDepartures() {
         return (
           <Can perform={[PERMISSIONS.SOUVENIR_ALBUM_VIEW, PERMISSIONS.SOUVENIR_CARD_VIEW]}>
             <button
+              type="button"
               className="btn btn-outline-primary btn-sm"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontSize: '0.813rem',
-                padding: '6px 12px',
-                backgroundColor: '#fff',
-                color: '#2563eb',
-                border: '1px solid #2563eb',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                fontWeight: 500,
-              }}
               onClick={() => navigate(`/admin/souvenirs/albums/${row.album._id}`)}
             >
-              Quản lý Album <ArrowRight size={14} />
+              <span>Quản lý Album</span> <ArrowRight size={14} />
             </button>
           </Can>
         );
@@ -277,27 +252,18 @@ function SouvenirDepartures() {
   ];
 
   return (
-    <div className="admin-page-container">
+    <div>
       <AdminPageHeader
         title="Thiệp Điện Tử & Album Kỷ Niệm"
         subtitle="Quản lý kho ảnh, gắn ảnh hành khách và tạo thiệp tri ân cho các đợt khởi hành đã hoàn thành"
         actions={
           <button
-            className="btn btn-outline btn-sm"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '8px 14px',
-              borderRadius: '8px',
-              border: '1px solid #cbd5e1',
-              background: '#fff',
-              cursor: 'pointer',
-            }}
-            onClick={() => fetchDepartures(pagination.page, search)}
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setReloadKey((k) => k + 1)}
           >
-            <RefreshCw size={15} className={loading ? 'spin' : ''} />
-            Làm mới
+            <RefreshCw size={15} className={loading ? 'spinning' : ''} />
+            <span>Làm mới</span>
           </button>
         }
       />
@@ -306,12 +272,12 @@ function SouvenirDepartures() {
         searchValue={search}
         onSearchChange={(val) => {
           setSearch(val);
-          fetchDepartures(1, val);
+          setPage(1);
         }}
         searchPlaceholder="Tìm kiếm theo tên hoặc mã tour..."
         onClearFilters={() => {
           setSearch('');
-          fetchDepartures(1, '');
+          setPage(1);
         }}
       />
 
@@ -320,13 +286,25 @@ function SouvenirDepartures() {
         data={departures}
         loading={loading}
         error={error}
+        onRetry={() => setReloadKey((k) => k + 1)}
         emptyText="Không có đợt khởi hành hoàn thành nào phù hợp."
         currentPage={pagination.page}
         pageSize={pagination.limit}
         totalItems={pagination.total}
         totalPages={pagination.totalPages}
-        onPageChange={(p) => fetchDepartures(p, search)}
+        onPageChange={(p) => setPage(p)}
         rowKey="departure_id"
+      />
+
+      <ConfirmDialog
+        show={Boolean(createTargetDepId)}
+        title="Tạo Album kỷ niệm"
+        message="Bạn có chắc muốn tạo Album kỷ niệm cho đợt khởi hành này?"
+        confirmText="Tạo Album"
+        variant="primary"
+        loading={creating}
+        onConfirm={handleConfirmCreateAlbum}
+        onCancel={() => !creating && setCreateTargetDepId(null)}
       />
     </div>
   );

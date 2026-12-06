@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -13,15 +13,8 @@ import {
   UserCheck,
   RefreshCw,
 } from 'lucide-react';
-import {
-  getJourneyDetail,
-  startJourney,
-  completeJourney,
-} from '../api/journeys.api';
-import {
-  JOURNEY_STATUS_META,
-  formatDateTimeVN,
-} from '../constants/journeyConstants';
+import { getJourneyDetail, startJourney, completeJourney } from '../api/journeys.api';
+import { JOURNEY_STATUS_META, formatDateTimeVN } from '../constants/journeyConstants';
 import StopStatusControl from '../components/StopStatusControl';
 import AddStopModal from '../components/AddStopModal';
 import SkipStopModal from '../components/SkipStopModal';
@@ -30,14 +23,24 @@ import ReorderStops from '../components/ReorderStops';
 import JourneyLogs from './JourneyLogs';
 import JourneyMap from '../components/AdminJourneyMap';
 import { usePermission } from '../../../shared/hooks/usePermission';
+import {
+  StatusBadge,
+  LoadingState,
+  ErrorState,
+  GlobalAlert,
+  ConfirmDialog,
+} from '../../../shared/components';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
 
 function JourneyManage() {
   const { journeyId } = useParams();
   const { user, isAdmin: isAdminRole } = usePermission();
+  const { showSuccess, showError } = useAdminFeedback();
+
   const currentUser = user || {};
   const isAdmin =
-    isAdminRole ||
-    (Array.isArray(currentUser.roles) && currentUser.roles.includes('ADMIN'));
+    isAdminRole || (Array.isArray(currentUser.roles) && currentUser.roles.includes('ADMIN'));
 
   const [journey, setJourney] = useState(null);
   const [stops, setStops] = useState([]);
@@ -46,6 +49,7 @@ function JourneyManage() {
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [activeTab, setActiveTab] = useState('operations'); // 'operations' | 'map' | 'logs'
   const [selectedStopId, setSelectedStopId] = useState(null);
@@ -53,133 +57,136 @@ function JourneyManage() {
   const [skipTargetStop, setSkipTargetStop] = useState(null);
   const [adjustTargetStop, setAdjustTargetStop] = useState(null);
   const [reorderMode, setReorderMode] = useState(false);
-
-  const loadDetail = useCallback(async () => {
-    try {
-      setError('');
-      const res = await getJourneyDetail(journeyId);
-      setJourney(res?.data?.journey || null);
-      setStops(res?.data?.stops || []);
-      setStats(res?.data?.stats || null);
-    } catch (err) {
-      setError(err?.message || 'Không thể tải chi tiết hành trình.');
-    } finally {
-      setLoading(false);
-    }
-  }, [journeyId]);
+  const [confirmMode, setConfirmMode] = useState(null); // 'START' | 'COMPLETE' | null
 
   useEffect(() => {
-    setLoading(true);
-    loadDetail();
-  }, [loadDetail]);
-
-  const handleStartJourney = async () => {
-    if (!window.confirm('Xác nhận BẮT ĐẦU hành trình? Điểm đầu tiên sẽ chuyển sang "Đang di chuyển".')) {
-      return;
+    let active = true;
+    async function loadDetail() {
+      try {
+        setError('');
+        const res = await getJourneyDetail(journeyId);
+        if (!active) return;
+        setJourney(res?.data?.journey || null);
+        setStops(res?.data?.stops || []);
+        setStats(res?.data?.stats || null);
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Không thể tải chi tiết hành trình.').message);
+      } finally {
+        if (active) setLoading(false);
+      }
     }
+    loadDetail();
+    return () => {
+      active = false;
+    };
+  }, [journeyId, reloadKey]);
+
+  const handleReload = () => setReloadKey((k) => k + 1);
+
+  const handleConfirmStartJourney = async () => {
     try {
       setActionBusy(true);
       setActionError('');
       await startJourney(journeyId, { version: journey?.version });
-      await loadDetail();
+      showSuccess('Đã bắt đầu hành trình!');
+      setConfirmMode(null);
+      handleReload();
     } catch (err) {
-      setActionError(err?.message || 'Không thể bắt đầu hành trình.');
+      const msg = parseAdminError(err, 'Không thể bắt đầu hành trình.').message;
+      setActionError(msg);
+      showError(msg);
     } finally {
       setActionBusy(false);
     }
   };
 
-  const handleCompleteJourney = async () => {
-    if (
-      !window.confirm(
-        'Xác nhận KẾT THÚC toàn bộ hành trình? Thao tác này sẽ đóng tiến độ và thông báo hoàn thành cho tất cả khách hàng.'
-      )
-    ) {
-      return;
-    }
+  const handleConfirmCompleteJourney = async () => {
     try {
       setActionBusy(true);
       setActionError('');
       await completeJourney(journeyId, { version: journey?.version });
-      await loadDetail();
+      showSuccess('Đã kết thúc hành trình!');
+      setConfirmMode(null);
+      handleReload();
     } catch (err) {
-      setActionError(err?.message || 'Không thể kết thúc hành trình.');
+      const msg = parseAdminError(err, 'Không thể kết thúc hành trình.').message;
+      setActionError(msg);
+      showError(msg);
     } finally {
       setActionBusy(false);
     }
   };
 
-  if (loading) {
-    return <div className="p-5 text-center text-muted">Đang tải chi tiết hành trình...</div>;
+  if (loading && !journey) {
+    return <LoadingState message="Đang tải chi tiết hành trình..." />;
   }
 
   if (error || !journey) {
     return (
-      <div className="p-4">
-        <div className="alert alert-danger">{error || 'Hành trình không tồn tại.'}</div>
-        <Link to="/admin/journeys" className="btn btn-secondary">
-          Quay lại danh sách
-        </Link>
+      <div>
+        <div style={{ marginBottom: '14px' }}>
+          <Link to="/admin/journeys" className="btn btn-secondary btn-sm">
+            <ArrowLeft size={16} /> Quay lại danh sách
+          </Link>
+        </div>
+        <ErrorState
+          title="Không thể tải chi tiết hành trình"
+          message={error || 'Hành trình không tồn tại.'}
+          onRetry={handleReload}
+        />
       </div>
     );
   }
 
   const tour = journey.tour_id || {};
   const dep = journey.departure_id || {};
-  const statusMeta = JOURNEY_STATUS_META[journey.status] || JOURNEY_STATUS_META.NOT_STARTED;
   const hasActiveOtherStop = stops.some((s) => ['TRAVELLING', 'VISITING'].includes(s.status));
   const canEditSchedule = !['COMPLETED', 'CANCELLED'].includes(journey.status);
 
   return (
     <div>
       {/* Top navigation */}
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <Link
-          to="/admin/journeys"
-          className="text-decoration-none d-inline-flex align-items-center gap-1 fw-semibold text-secondary"
-        >
+      <div className="admin-panel-header" style={{ marginBottom: '12px' }}>
+        <Link to="/admin/journeys" className="btn btn-secondary btn-sm">
           <ArrowLeft size={16} /> Danh sách hành trình
         </Link>
-        <button
-          type="button"
-          className="btn btn-sm btn-light border d-inline-flex align-items-center gap-1"
-          onClick={loadDetail}
-        >
-          <RefreshCw size={14} /> Làm mới
+        <button type="button" className="btn btn-secondary btn-sm" onClick={handleReload}>
+          <RefreshCw size={14} className={loading ? 'spinning' : ''} /> Làm mới
         </button>
       </div>
 
       {/* Header card */}
-      <div className="bg-white rounded-3 border p-3 p-md-4 mb-3">
-        <div className="d-flex flex-wrap justify-content-between align-items-start gap-3">
+      <div className="card" style={{ marginBottom: '16px' }}>
+        <div className="admin-panel-header" style={{ alignItems: 'flex-start', marginBottom: 0 }}>
           <div>
-            <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
-              <span className="badge bg-light text-dark border">{tour.code}</span>
-              <span className="badge" style={{ backgroundColor: statusMeta.bg, color: statusMeta.color }}>
-                {statusMeta.label}
-              </span>
+            <div className="admin-row-gap-sm" style={{ flexWrap: 'wrap', marginBottom: '6px' }}>
+              <span className="admin-code-pill admin-code-pill--neutral">{tour.code}</span>
+              <StatusBadge status={journey.status} statusMap={JOURNEY_STATUS_META} />
             </div>
-            <h4 className="fw-bold mb-2">{tour.title}</h4>
-            <div className="d-flex flex-wrap gap-3 text-muted small">
-              <span className="d-inline-flex align-items-center gap-1">
+            <h4 className="admin-panel-title" style={{ marginBottom: '8px' }}>
+              {tour.title}
+            </h4>
+            <div className="admin-row-gap-md admin-cell-sub" style={{ flexWrap: 'wrap' }}>
+              <span className="admin-row-gap-sm" style={{ gap: '4px' }}>
                 <Calendar size={14} /> Khởi hành: {formatDateTimeVN(dep.start_datetime)}
               </span>
-              <span className="d-inline-flex align-items-center gap-1">
+              <span className="admin-row-gap-sm" style={{ gap: '4px' }}>
                 <MapPin size={14} /> Tập trung: {dep.meeting_point}
               </span>
-              <span className="d-inline-flex align-items-center gap-1">
+              <span className="admin-row-gap-sm" style={{ gap: '4px' }}>
                 <UserCheck size={14} /> HDV: {journey.guide_id?.full_name || 'Chưa phân công'}
               </span>
             </div>
           </div>
 
-          <div className="d-flex flex-wrap gap-2">
+          <div className="admin-row-gap-sm" style={{ flexWrap: 'wrap' }}>
             {journey.status === 'NOT_STARTED' && (
               <button
                 type="button"
-                className="btn btn-success d-inline-flex align-items-center gap-2 fw-bold px-3 py-2"
+                className="btn btn-success"
                 disabled={actionBusy || !journey.is_departure_day_reached}
-                onClick={handleStartJourney}
+                onClick={() => setConfirmMode('START')}
                 title={
                   !journey.is_departure_day_reached
                     ? 'Chỉ có thể bắt đầu vào đúng ngày khởi hành'
@@ -193,9 +200,9 @@ function JourneyManage() {
             {journey.status === 'IN_PROGRESS' && (
               <button
                 type="button"
-                className="btn btn-dark d-inline-flex align-items-center gap-2 fw-bold px-3 py-2"
+                className="btn btn-primary"
                 disabled={actionBusy}
-                onClick={handleCompleteJourney}
+                onClick={() => setConfirmMode('COMPLETE')}
               >
                 <Flag size={16} /> Kết thúc hành trình
               </button>
@@ -204,17 +211,28 @@ function JourneyManage() {
         </div>
 
         {/* Progress bar */}
-        <div className="mt-3 pt-3 border-top">
-          <div className="d-flex justify-content-between small mb-1">
+        <div
+          style={{
+            marginTop: '14px',
+            paddingTop: '12px',
+            borderTop: '1px solid var(--admin-border-subtle)',
+          }}
+        >
+          <div className="admin-kv-row admin-cell-sub" style={{ marginBottom: '6px' }}>
             <span>
-              Tiến độ thực tế: <strong>{stats?.completed_stops || 0}/{stats?.active_stops || 0} điểm</strong>
+              Tiến độ thực tế:{' '}
+              <strong>
+                {stats?.completed_stops || 0}/{stats?.active_stops || 0} điểm
+              </strong>
               {stats?.skipped_stops ? ` (${stats.skipped_stops} điểm bỏ qua)` : ''}
             </span>
             <strong>{journey.progress || 0}%</strong>
           </div>
           <div className="progress" style={{ height: '10px' }}>
             <div
-              className={`progress-bar ${journey.status === 'COMPLETED' ? 'bg-success' : 'bg-warning'}`}
+              className={`progress-bar ${
+                journey.status === 'COMPLETED' ? 'bg-success' : 'bg-warning'
+              }`}
               style={{ width: `${journey.progress || 0}%` }}
             />
           </div>
@@ -222,33 +240,33 @@ function JourneyManage() {
       </div>
 
       {!journey.is_departure_day_reached && journey.status === 'NOT_STARTED' && (
-        <div className="alert alert-info py-2 small">
-          Chưa đến ngày khởi hành. Nút <strong>"Bắt đầu hành trình"</strong> sẽ tự động khả dụng vào ngày khởi hành.
-        </div>
+        <GlobalAlert
+          variant="info"
+          message='Chưa đến ngày khởi hành. Nút "Bắt đầu hành trình" sẽ tự động khả dụng vào ngày khởi hành.'
+        />
       )}
 
       {actionError && (
-        <div className="alert alert-danger py-2 d-flex justify-content-between align-items-center">
-          <span>{actionError}</span>
-          <button type="button" className="btn-close" onClick={() => setActionError('')} />
-        </div>
+        <GlobalAlert
+          variant="error"
+          message={actionError}
+          onDismiss={() => setActionError('')}
+        />
       )}
 
-      {/* Tabs */}
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div className="btn-group">
+      {/* Tabs & schedule tools */}
+      <div className="admin-panel-header">
+        <div className="admin-tabs" style={{ marginBottom: 0 }}>
           <button
             type="button"
-            className={`btn btn-sm ${activeTab === 'operations' ? 'btn-primary' : 'btn-outline-secondary'}`}
+            className={`admin-tab-btn ${activeTab === 'operations' ? 'is-active' : ''}`}
             onClick={() => setActiveTab('operations')}
           >
             Điều hành điểm dừng ({stops.length})
           </button>
           <button
             type="button"
-            className={`btn btn-sm d-inline-flex align-items-center gap-1 ${
-              activeTab === 'map' ? 'btn-primary' : 'btn-outline-secondary'
-            }`}
+            className={`admin-tab-btn admin-row-gap-sm ${activeTab === 'map' ? 'is-active' : ''}`}
             onClick={() => setActiveTab('map')}
           >
             <MapIcon size={14} /> Bản đồ
@@ -256,9 +274,7 @@ function JourneyManage() {
           {isAdmin && (
             <button
               type="button"
-              className={`btn btn-sm d-inline-flex align-items-center gap-1 ${
-                activeTab === 'logs' ? 'btn-primary' : 'btn-outline-secondary'
-              }`}
+              className={`admin-tab-btn admin-row-gap-sm ${activeTab === 'logs' ? 'is-active' : ''}`}
               onClick={() => setActiveTab('logs')}
             >
               <History size={14} /> Lịch sử cập nhật
@@ -267,19 +283,17 @@ function JourneyManage() {
         </div>
 
         {activeTab === 'operations' && canEditSchedule && (
-          <div className="d-flex gap-2">
+          <div className="admin-row-gap-sm">
             <button
               type="button"
-              className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+              className="btn btn-sm btn-outline-primary"
               onClick={() => setShowAddStop(true)}
             >
               <Plus size={14} /> Thêm điểm phát sinh
             </button>
             <button
               type="button"
-              className={`btn btn-sm d-inline-flex align-items-center gap-1 ${
-                reorderMode ? 'btn-dark' : 'btn-outline-dark'
-              }`}
+              className={`btn btn-sm ${reorderMode ? 'btn-primary' : 'btn-secondary'}`}
               onClick={() => setReorderMode(!reorderMode)}
             >
               <ArrowUpDown size={14} /> {reorderMode ? 'Đóng sắp xếp' : 'Đổi thứ tự'}
@@ -300,7 +314,7 @@ function JourneyManage() {
                 onCancel={() => setReorderMode(false)}
                 onSuccess={() => {
                   setReorderMode(false);
-                  loadDetail();
+                  handleReload();
                 }}
               />
             ) : (
@@ -314,7 +328,7 @@ function JourneyManage() {
                   hasActiveOtherStop={
                     hasActiveOtherStop && !['TRAVELLING', 'VISITING'].includes(stop.status)
                   }
-                  onUpdated={loadDetail}
+                  onUpdated={handleReload}
                   onOpenSkip={(s) => setSkipTargetStop(s)}
                   onOpenAdjustTime={(s) => setAdjustTargetStop(s)}
                   onError={(msg) => setActionError(msg)}
@@ -351,23 +365,45 @@ function JourneyManage() {
         journeyId={journeyId}
         stops={stops}
         onClose={() => setShowAddStop(false)}
-        onSuccess={loadDetail}
+        onSuccess={handleReload}
       />
 
       <SkipStopModal
-        show={!!skipTargetStop}
+        show={Boolean(skipTargetStop)}
         journeyId={journeyId}
         stop={skipTargetStop}
         onClose={() => setSkipTargetStop(null)}
-        onSuccess={loadDetail}
+        onSuccess={handleReload}
       />
 
       <AdjustTimeModal
-        show={!!adjustTargetStop}
+        show={Boolean(adjustTargetStop)}
         journeyId={journeyId}
         stop={adjustTargetStop}
         onClose={() => setAdjustTargetStop(null)}
-        onSuccess={loadDetail}
+        onSuccess={handleReload}
+      />
+
+      <ConfirmDialog
+        show={confirmMode === 'START'}
+        title="Bắt đầu hành trình"
+        message='Xác nhận BẮT ĐẦU hành trình? Điểm đầu tiên sẽ chuyển sang "Đang di chuyển".'
+        confirmText="Bắt đầu ngay"
+        variant="primary"
+        loading={actionBusy}
+        onConfirm={handleConfirmStartJourney}
+        onCancel={() => !actionBusy && setConfirmMode(null)}
+      />
+
+      <ConfirmDialog
+        show={confirmMode === 'COMPLETE'}
+        title="Kết thúc hành trình"
+        message="Xác nhận KẾT THÚC toàn bộ hành trình? Thao tác này sẽ đóng tiến độ và thông báo hoàn thành cho tất cả khách hàng."
+        confirmText="Kết thúc hành trình"
+        variant="primary"
+        loading={actionBusy}
+        onConfirm={handleConfirmCompleteJourney}
+        onCancel={() => !actionBusy && setConfirmMode(null)}
       />
     </div>
   );

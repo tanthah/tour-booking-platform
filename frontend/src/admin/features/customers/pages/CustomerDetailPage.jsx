@@ -12,8 +12,19 @@ import {
 } from 'lucide-react';
 import customersApi from '../api/customers.api';
 import BookingHistory from '../components/BookingHistory';
-import { AdminPageHeader } from '../../../shared/components';
-import Can from '../../../shared/components/Can';
+import { parseAdminError, getErrorMessage } from '../../../shared/lib/error-handler';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import {
+  AdminPageHeader,
+  Can,
+  EmptyState,
+  ErrorState,
+  GlobalAlert,
+  LoadingState,
+  ReasonDialog,
+  StatCard,
+  StatusBadge,
+} from '../../../shared/components';
 
 const GENDER_LABELS = {
   MALE: 'Nam',
@@ -22,24 +33,25 @@ const GENDER_LABELS = {
 };
 
 const STATUS_BADGE_MAP = {
-  ACTIVE: { label: 'Hoạt động', bg: '#dcfce7', color: '#166534' },
-  PENDING_VERIFICATION: { label: 'Chờ xác thực', bg: '#fef3c7', color: '#92400e' },
-  LOCKED: { label: 'Bị khóa', bg: '#fee2e2', color: '#991b1b' },
-  INACTIVE: { label: 'Ngừng hoạt động', bg: '#f1f5f9', color: '#475569' },
+  ACTIVE: { label: 'Hoạt động', tone: 'success' },
+  PENDING_VERIFICATION: { label: 'Chờ xác thực', tone: 'warning' },
+  LOCKED: { label: 'Bị khóa', tone: 'danger' },
+  INACTIVE: { label: 'Ngừng hoạt động', tone: 'neutral' },
 };
 
 /**
- * Trang chi tiết Khách hàng (II.4 #5): Thông tin hồ sơ + Thống kê + Lịch sử đặt tour & thanh toán
+ * CustomerDetailPage — Thông tin hồ sơ, thống kê & lịch sử đặt tour/thanh toán của khách hàng.
  */
 export default function CustomerDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { showSuccess, showError } = useAdminFeedback();
 
   const [customer, setCustomer] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null);
+  const [showLockDialog, setShowLockDialog] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
-
   const [refreshTick, setRefreshTick] = useState(0);
 
   const fetchDetail = useCallback(() => {
@@ -48,70 +60,69 @@ export default function CustomerDetailPage() {
 
   useEffect(() => {
     let active = true;
-    customersApi
-      .getCustomerDetail(id)
-      .then((res) => {
+    const load = async () => {
+      setLoading(true);
+      try {
+        const res = await customersApi.getCustomerDetail(id);
         if (!active) return;
         setCustomer(res?.data || null);
-        setError('');
-      })
-      .catch((err) => {
+        setError(null);
+      } catch (err) {
         if (!active) return;
-        setError(err?.message || 'Không thể tải thông tin chi tiết khách hàng');
-      })
-      .finally(() => {
+        setError(parseAdminError(err, 'Không thể tải thông tin chi tiết khách hàng'));
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    };
+    load();
     return () => {
       active = false;
     };
   }, [id, refreshTick]);
 
-  const handleToggleLock = async () => {
+  const handleConfirmToggleLock = async (reason) => {
     if (!customer) return;
     const nextStatus = customer.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE';
-    const reason = window.prompt(
-      nextStatus === 'LOCKED'
-        ? `Nhập lý do khóa tài khoản khách hàng ${customer.full_name}:`
-        : `Nhập lý do mở khóa tài khoản ${customer.full_name}:`,
-      ''
-    );
-    if (reason === null) return;
     try {
       setUpdatingStatus(true);
       await customersApi.changeCustomerStatus(customer._id, { status: nextStatus, reason });
-      await fetchDetail();
+      showSuccess(
+        nextStatus === 'LOCKED'
+          ? `Đã khóa tài khoản khách hàng "${customer.full_name}".`
+          : `Đã mở khóa tài khoản khách hàng "${customer.full_name}".`
+      );
+      setShowLockDialog(false);
+      fetchDetail();
     } catch (err) {
-      window.alert(err?.message || 'Không thể cập nhật trạng thái khách hàng');
+      showError(getErrorMessage(err, 'Không thể cập nhật trạng thái khách hàng'));
     } finally {
       setUpdatingStatus(false);
     }
   };
 
-  const statusMeta = STATUS_BADGE_MAP[customer?.status] || {
-    label: customer?.status || '-',
-    bg: '#f1f5f9',
-    color: '#475569',
-  };
+  const isLocking = customer?.status === 'ACTIVE';
 
   return (
     <div>
       <AdminPageHeader
         title={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-            <UserIcon size={22} color="var(--primary-color)" />
-            Chi tiết Khách hàng
+          <span className="admin-row-gap-sm">
+            <UserIcon size={22} className="admin-text-primary" aria-hidden="true" />
+            <span>Chi tiết Khách hàng</span>
           </span>
         }
-        subtitle={customer ? `${customer.full_name} — ${customer.email}` : 'Hồ sơ và lịch sử giao dịch'}
+        subtitle={
+          customer ? `${customer.full_name} — ${customer.email}` : 'Hồ sơ và lịch sử giao dịch'
+        }
         actions={
-          <div style={{ display: 'inline-flex', gap: '8px' }}>
+          <>
             <button
               type="button"
               className="btn btn-secondary"
               onClick={() => navigate('/admin/customers')}
             >
-              <ArrowLeft size={16} /> Quay lại danh sách
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span>Quay lại danh sách</span>
             </button>
             <button
               type="button"
@@ -119,187 +130,149 @@ export default function CustomerDetailPage() {
               onClick={fetchDetail}
               disabled={loading}
             >
-              <RefreshCw size={16} className={loading ? 'spinning' : ''} /> Làm mới
+              <RefreshCw size={16} className={loading ? 'spinning' : ''} aria-hidden="true" />
+              <span>Làm mới</span>
             </button>
             {customer && (
               <Can perform="user.manage">
                 <button
                   type="button"
-                  onClick={handleToggleLock}
+                  className={`btn ${isLocking ? 'btn-danger' : 'btn-primary'}`}
+                  onClick={() => setShowLockDialog(true)}
                   disabled={updatingStatus}
-                  style={{
-                    padding: '8px 14px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    fontWeight: 600,
-                    fontSize: '13.5px',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    background: customer.status === 'ACTIVE' ? '#fee2e2' : '#dcfce7',
-                    color: customer.status === 'ACTIVE' ? '#dc2626' : '#15803d',
-                  }}
                 >
-                  {customer.status === 'ACTIVE' ? <Lock size={15} /> : <Unlock size={15} />}
-                  {customer.status === 'ACTIVE' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+                  {isLocking ? (
+                    <Lock size={15} aria-hidden="true" />
+                  ) : (
+                    <Unlock size={15} aria-hidden="true" />
+                  )}
+                  <span>{isLocking ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}</span>
                 </button>
               </Can>
             )}
-          </div>
+          </>
         }
       />
 
-      {error && (
-        <div
-          style={{
-            background: '#fef2f2',
-            color: '#b91c1c',
-            padding: '12px 16px',
-            borderRadius: '8px',
-            marginBottom: '16px',
-          }}
-        >
-          {error}
-        </div>
+      {error && customer && (
+        <GlobalAlert
+          variant="danger"
+          title={error.title}
+          message={error.message}
+          onRetry={fetchDetail}
+        />
       )}
 
-      {loading ? (
-        <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>
-          Đang tải thông tin khách hàng...
+      {loading && !customer ? (
+        <div className="card">
+          <LoadingState message="Đang tải thông tin khách hàng..." />
+        </div>
+      ) : error && !customer ? (
+        <div className="card">
+          <ErrorState error={error} onRetry={fetchDetail} />
         </div>
       ) : !customer ? (
-        <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>
-          Không tìm thấy khách hàng.
+        <div className="card">
+          <EmptyState title="Không tìm thấy khách hàng." />
         </div>
       ) : (
-        <div style={{ display: 'grid', gap: '20px' }}>
-          {/* Thẻ thống kê tóm tắt */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-              gap: '16px',
-            }}
-          >
-            <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#64748b', fontSize: '13px' }}>
-                <Package size={16} color="#2563eb" /> Tổng đơn đặt tour
-              </div>
-              <div style={{ fontSize: '24px', fontWeight: 700, color: '#0f172a', marginTop: '6px' }}>
-                {customer.stats?.total_orders ?? customer.orders?.length ?? 0}
-              </div>
-            </div>
-
-            <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#64748b', fontSize: '13px' }}>
-                <CreditCard size={16} color="#0891b2" /> Giao dịch thanh toán
-              </div>
-              <div style={{ fontSize: '24px', fontWeight: 700, color: '#0f172a', marginTop: '6px' }}>
-                {customer.stats?.total_payments ?? customer.payments?.length ?? 0}
-              </div>
-            </div>
-
-            <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#64748b', fontSize: '13px' }}>
-                <Wallet size={16} color="#ea580c" /> Tổng chi tiêu
-              </div>
-              <div style={{ fontSize: '24px', fontWeight: 700, color: '#ea580c', marginTop: '6px' }}>
-                {(customer.stats?.total_spent || 0).toLocaleString('vi-VN')}đ
-              </div>
-            </div>
+        <div className="admin-stack-md">
+          <div className="admin-estimate-grid">
+            <StatCard
+              label="Tổng đơn đặt tour"
+              value={customer.stats?.total_orders ?? customer.orders?.length ?? 0}
+              icon={Package}
+              tone="primary"
+            />
+            <StatCard
+              label="Giao dịch thanh toán"
+              value={customer.stats?.total_payments ?? customer.payments?.length ?? 0}
+              icon={CreditCard}
+              tone="info"
+            />
+            <StatCard
+              label="Tổng chi tiêu"
+              value={`${(customer.stats?.total_spent || 0).toLocaleString('vi-VN')} đ`}
+              icon={Wallet}
+              tone="accent"
+            />
           </div>
 
-          {/* Thông tin hồ sơ chi tiết */}
-          <div
-            style={{
-              background: '#fff',
-              border: '1px solid #e2e8f0',
-              borderRadius: '12px',
-              padding: '20px',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '18px' }}>
+          <div className="card">
+            <div className="d-flex align-items-center gap-3 mb-3 flex-wrap">
               {customer.avatar_url ? (
                 <img
                   src={customer.avatar_url}
                   alt={customer.full_name}
-                  style={{ width: '64px', height: '64px', borderRadius: '50%', objectFit: 'cover' }}
+                  className="rounded-circle object-fit-cover"
+                  style={{ width: 64, height: 64 }}
                 />
               ) : (
-                <div
-                  style={{
-                    width: '64px',
-                    height: '64px',
-                    borderRadius: '50%',
-                    background: '#eff6ff',
-                    color: '#2563eb',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <UserIcon size={28} />
+                <div className="admin-stat-card-icon admin-stat-card-icon--primary rounded-circle" style={{ width: 64, height: 64 }}>
+                  <UserIcon size={28} aria-hidden="true" />
                 </div>
               )}
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <h3 style={{ margin: 0, fontSize: '18px', color: '#0f172a' }}>{customer.full_name}</h3>
-                  <span
-                    style={{
-                      padding: '3px 10px',
-                      borderRadius: '999px',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      background: statusMeta.bg,
-                      color: statusMeta.color,
-                    }}
-                  >
-                    {statusMeta.label}
-                  </span>
+                <div className="admin-row-gap-sm flex-wrap">
+                  <h3 className="admin-panel-title">{customer.full_name}</h3>
+                  <StatusBadge status={customer.status} statusMap={STATUS_BADGE_MAP} />
                 </div>
-                <div style={{ fontSize: '13.5px', color: '#64748b', marginTop: '4px' }}>{customer.email}</div>
+                <div className="admin-cell-sub mt-1">{customer.email}</div>
               </div>
             </div>
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                gap: '12px',
-                fontSize: '13.5px',
-                background: '#f8fafc',
-                padding: '14px',
-                borderRadius: '8px',
-              }}
-            >
-              <div>
-                <strong>Số điện thoại:</strong> {customer.phone || '-'}
-              </div>
-              <div>
-                <strong>Giới tính:</strong> {GENDER_LABELS[customer.gender] || '-'}
-              </div>
-              <div>
-                <strong>Ngày sinh:</strong>{' '}
-                {customer.date_of_birth ? new Date(customer.date_of_birth).toLocaleDateString('vi-VN') : '-'}
-              </div>
-              <div>
-                <strong>CCCD / Hộ chiếu:</strong> {customer.id_number || '-'}
-              </div>
-              <div>
-                <strong>Ngày đăng ký:</strong>{' '}
-                {customer.created_at ? new Date(customer.created_at).toLocaleString('vi-VN') : '-'}
-              </div>
-              <div>
-                <strong>Địa chỉ:</strong> {customer.address || '-'}
+            <div className="admin-estimate-box mb-0">
+              <div className="admin-estimate-grid mt-0">
+                <div>
+                  <strong>Số điện thoại:</strong> {customer.phone || '-'}
+                </div>
+                <div>
+                  <strong>Giới tính:</strong> {GENDER_LABELS[customer.gender] || '-'}
+                </div>
+                <div>
+                  <strong>Ngày sinh:</strong>{' '}
+                  {customer.date_of_birth
+                    ? new Date(customer.date_of_birth).toLocaleDateString('vi-VN')
+                    : '-'}
+                </div>
+                <div>
+                  <strong>CCCD / Hộ chiếu:</strong> {customer.id_number || '-'}
+                </div>
+                <div>
+                  <strong>Ngày đăng ký:</strong>{' '}
+                  {customer.created_at
+                    ? new Date(customer.created_at).toLocaleString('vi-VN')
+                    : '-'}
+                </div>
+                <div>
+                  <strong>Địa chỉ:</strong> {customer.address || '-'}
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Lịch sử đặt tour & Lịch sử thanh toán */}
           <BookingHistory orders={customer.orders || []} payments={customer.payments || []} />
         </div>
       )}
+
+      <ReasonDialog
+        show={showLockDialog}
+        title={isLocking ? 'Khóa tài khoản khách hàng' : 'Mở khóa tài khoản khách hàng'}
+        description={
+          customer
+            ? `${isLocking ? 'Tạm khóa' : 'Mở khóa'} tài khoản khách hàng ${customer.full_name} (${customer.email}).`
+            : ''
+        }
+        label="Lý do (tùy chọn)"
+        placeholder="Nhập lý do (không bắt buộc)..."
+        required={false}
+        minLength={0}
+        confirmText={isLocking ? 'Khóa tài khoản' : 'Mở khóa'}
+        variant={isLocking ? 'danger' : 'primary'}
+        loading={updatingStatus}
+        onClose={() => setShowLockDialog(false)}
+        onConfirm={handleConfirmToggleLock}
+      />
     </div>
   );
 }

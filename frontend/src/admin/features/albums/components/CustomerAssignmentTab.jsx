@@ -1,5 +1,5 @@
-import { Heart } from 'lucide-react';
-import { AdminDataTable } from '../../../shared/components';
+import { Heart, Info, Phone, Mail } from 'lucide-react';
+import { AdminDataTable, StatusBadge } from '../../../shared/components';
 import Can from '../../../shared/components/Can';
 import { PERMISSIONS } from '../../../shared/constants/permission-keys';
 import { CARD_STATUS_META } from '../constants/albumsConstants';
@@ -8,17 +8,15 @@ function CustomerAssignmentTab({ customers = [], loading = false, onOpenAssign }
   return (
     <div>
       <div
-        style={{
-          backgroundColor: '#f8fafc',
-          border: '1px solid #e2e8f0',
-          borderRadius: '12px',
-          padding: '14px 18px',
-          marginBottom: '16px',
-          fontSize: '0.875rem',
-          color: '#475569',
-        }}
+        className="admin-info-box admin-row-gap-sm"
+        style={{ marginBottom: '16px', alignItems: 'flex-start' }}
       >
-        💡 <strong>Hướng dẫn:</strong> Bấm vào nút <strong>&ldquo;Gắn ảnh riêng&rdquo;</strong> ở từng khách để mở kho ảnh và gắn những bức ảnh chụp riêng cho khách đó. Theo quy định riêng tư, khách chỉ xem và tải được đúng các ảnh được gắn cho riêng mình.
+        <Info size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
+        <span>
+          <strong>Hướng dẫn:</strong> Bấm vào nút <strong>&ldquo;Gắn ảnh riêng&rdquo;</strong> ở
+          từng khách để mở kho ảnh và gắn những bức ảnh chụp riêng cho khách đó. Theo quy định riêng
+          tư, khách chỉ xem và tải được đúng các ảnh được gắn cho riêng mình.
+        </span>
       </div>
 
       <AdminDataTable
@@ -28,9 +26,9 @@ function CustomerAssignmentTab({ customers = [], loading = false, onOpenAssign }
             title: 'Họ và tên hành khách',
             render: (row) => (
               <div>
-                <div style={{ fontWeight: 600, color: '#1e293b' }}>{row.full_name}</div>
-                <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                  Đơn: <strong>{row.order_code}</strong> · {row.gender || ''}
+                <div className="admin-cell-strong">{row.full_name}</div>
+                <div className="admin-cell-sub">
+                  Đơn: <strong>{row.order_code}</strong> {row.gender ? `· ${row.gender}` : ''}
                 </div>
               </div>
             ),
@@ -39,9 +37,13 @@ function CustomerAssignmentTab({ customers = [], loading = false, onOpenAssign }
             key: 'contact',
             title: 'Liên hệ',
             render: (row) => (
-              <div style={{ fontSize: '0.813rem' }}>
-                <div>📞 {row.phone}</div>
-                <div style={{ color: '#64748b' }}>✉️ {row.email || 'Không có email'}</div>
+              <div className="admin-cell-sub">
+                <div className="admin-row-gap-sm" style={{ gap: '5px' }}>
+                  <Phone size={12} /> <span>{row.phone || '---'}</span>
+                </div>
+                <div className="admin-row-gap-sm" style={{ gap: '5px' }}>
+                  <Mail size={12} /> <span>{row.email || 'Không có email'}</span>
+                </div>
               </div>
             ),
           },
@@ -53,22 +55,14 @@ function CustomerAssignmentTab({ customers = [], loading = false, onOpenAssign }
             render: (row) => {
               const count = row.personal_photos_count || 0;
               return (
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '4px 10px',
-                    borderRadius: '12px',
-                    backgroundColor: count > 0 ? '#f5f3ff' : '#f1f5f9',
-                    color: count > 0 ? '#7c3aed' : '#94a3b8',
-                    fontWeight: 600,
-                    fontSize: '0.813rem',
-                  }}
-                >
-                  <Heart size={14} fill={count > 0 ? '#7c3aed' : 'none'} />
-                  {count} ảnh
-                </span>
+                <StatusBadge
+                  tone={count > 0 ? 'purple' : 'neutral'}
+                  label={
+                    <span className="admin-row-gap-sm" style={{ gap: '4px' }}>
+                      <Heart size={12} /> {count} ảnh
+                    </span>
+                  }
+                />
               );
             },
           },
@@ -78,26 +72,9 @@ function CustomerAssignmentTab({ customers = [], loading = false, onOpenAssign }
             width: '160px',
             render: (row) => {
               if (!row.card) {
-                return <span style={{ color: '#94a3b8', fontSize: '0.813rem' }}>Chưa tạo</span>;
+                return <span className="admin-cell-sub">Chưa tạo</span>;
               }
-              const meta = CARD_STATUS_META[row.card.status] || {
-                label: row.card.status,
-                color: '#64748b',
-              };
-              return (
-                <span
-                  style={{
-                    padding: '3px 8px',
-                    borderRadius: '6px',
-                    backgroundColor: `${meta.color}15`,
-                    color: meta.color,
-                    fontWeight: 600,
-                    fontSize: '0.75rem',
-                  }}
-                >
-                  {meta.label}
-                </span>
-              );
+              return <StatusBadge status={row.card.status} statusMap={CARD_STATUS_META} />;
             },
           },
           {
@@ -108,13 +85,8 @@ function CustomerAssignmentTab({ customers = [], loading = false, onOpenAssign }
             render: (row) => (
               <Can perform={PERMISSIONS.SOUVENIR_PHOTO_ASSIGN}>
                 <button
+                  type="button"
                   className="btn btn-outline-primary btn-sm"
-                  style={{
-                    fontSize: '0.813rem',
-                    padding: '5px 12px',
-                    borderRadius: '6px',
-                    cursor: 'pointer',
-                  }}
                   onClick={() => onOpenAssign(row)}
                 >
                   Gắn ảnh riêng

@@ -1,7 +1,14 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Camera, ArrowLeft, Users, CreditCard, RefreshCw } from 'lucide-react';
-import { AdminPageHeader } from '../../../shared/components';
+import {
+  AdminPageHeader,
+  StatCard,
+  LoadingState,
+  ErrorState,
+  ConfirmDialog,
+  ReasonDialog,
+} from '../../../shared/components';
 import {
   getAlbumDetail,
   getAlbumPhotos,
@@ -23,15 +30,23 @@ import CardListManager from '../components/CardListManager';
 import CardPreviewModal from '../components/CardPreviewModal';
 import CardEditModal from '../components/CardEditModal';
 import AssignPhotoModal from '../components/AssignPhotoModal';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
 
 function AlbumManage() {
   const { albumId } = useParams();
   const navigate = useNavigate();
+  const { showSuccess, showError } = useAdminFeedback();
 
   const [activeTab, setActiveTab] = useState('photos');
   const [loading, setLoading] = useState(true);
   const [albumData, setAlbumData] = useState(null);
   const [error, setError] = useState(null);
+
+  const [albumReloadKey, setAlbumReloadKey] = useState(0);
+  const [photosReloadKey, setPhotosReloadKey] = useState(0);
+  const [customersReloadKey, setCustomersReloadKey] = useState(0);
+  const [cardsReloadKey, setCardsReloadKey] = useState(0);
 
   const [photos, setPhotos] = useState([]);
   const [photosLoading, setPhotosLoading] = useState(false);
@@ -47,196 +62,312 @@ function AlbumManage() {
   const [editingCard, setEditingCard] = useState(null);
   const [batchActionLoading, setBatchActionLoading] = useState(false);
 
-  const fetchAlbumDetail = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await getAlbumDetail(albumId);
-      if (res?.success) setAlbumData(res.data);
-    } catch (err) {
-      setError(err?.response?.data?.message || err?.message || 'Không thể tải thông tin Album');
-    } finally {
-      setLoading(false);
-    }
-  }, [albumId]);
-
-  const fetchPhotos = useCallback(async () => {
-    try {
-      setPhotosLoading(true);
-      const params = { limit: 100 };
-      if (categoryFilter !== 'ALL') params.category = categoryFilter;
-      const res = await getAlbumPhotos(albumId, params);
-      if (res?.success) setPhotos(res.data.photos || []);
-    } catch (err) {
-      console.error('Lỗi tải ảnh:', err);
-    } finally {
-      setPhotosLoading(false);
-    }
-  }, [albumId, categoryFilter]);
-
-  const fetchCustomers = useCallback(async () => {
-    try {
-      setCustomersLoading(true);
-      const res = await getDepartureCustomers(albumId);
-      if (res?.success) setCustomers(res.data || []);
-    } catch (err) {
-      console.error('Lỗi tải danh sách khách:', err);
-    } finally {
-      setCustomersLoading(false);
-    }
-  }, [albumId]);
-
-  const fetchCards = useCallback(async () => {
-    try {
-      setCardsLoading(true);
-      const res = await getAlbumCards(albumId, { limit: 100 });
-      if (res?.success) setCards(res.data.cards || []);
-    } catch (err) {
-      console.error('Lỗi tải danh sách thiệp:', err);
-    } finally {
-      setCardsLoading(false);
-    }
-  }, [albumId]);
+  // Dialog states
+  const [confirmState, setConfirmState] = useState(null);
+  const [revokeCardId, setRevokeCardId] = useState(null);
 
   useEffect(() => {
-    fetchAlbumDetail();
-  }, [fetchAlbumDetail]);
+    let active = true;
+    async function loadAlbumDetail() {
+      try {
+        setLoading(true);
+        setError(null);
+        const res = await getAlbumDetail(albumId);
+        if (active && res?.success) setAlbumData(res.data);
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Không thể tải thông tin Album').message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadAlbumDetail();
+    return () => {
+      active = false;
+    };
+  }, [albumId, albumReloadKey]);
 
   useEffect(() => {
-    if (activeTab === 'photos') fetchPhotos();
-    if (activeTab === 'customers') fetchCustomers();
-    if (activeTab === 'cards') fetchCards();
-  }, [activeTab, fetchPhotos, fetchCustomers, fetchCards]);
+    if (activeTab !== 'photos') return;
+    let active = true;
+    async function loadPhotos() {
+      try {
+        setPhotosLoading(true);
+        const params = { limit: 100 };
+        if (categoryFilter !== 'ALL') params.category = categoryFilter;
+        const res = await getAlbumPhotos(albumId, params);
+        if (active && res?.success) setPhotos(res.data.photos || []);
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        showError(parseAdminError(err, 'Không thể tải danh sách ảnh').message);
+      } finally {
+        if (active) setPhotosLoading(false);
+      }
+    }
+    loadPhotos();
+    return () => {
+      active = false;
+    };
+  }, [albumId, activeTab, categoryFilter, photosReloadKey, showError]);
 
-  const handleDeletePhoto = async (photo) => {
-    if (!window.confirm('Bạn có chắc muốn xóa ảnh này khỏi Album?')) return;
-    try {
-      const res = await deletePhoto(photo._id, false);
-      if (res?.data?.warning) {
-        if (window.confirm(res.data.message)) {
-          await deletePhoto(photo._id, true);
-          fetchPhotos();
-          fetchAlbumDetail();
+  useEffect(() => {
+    if (activeTab !== 'customers') return;
+    let active = true;
+    async function loadCustomers() {
+      try {
+        setCustomersLoading(true);
+        const res = await getDepartureCustomers(albumId);
+        if (active && res?.success) setCustomers(res.data || []);
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        showError(parseAdminError(err, 'Không thể tải danh sách hành khách').message);
+      } finally {
+        if (active) setCustomersLoading(false);
+      }
+    }
+    loadCustomers();
+    return () => {
+      active = false;
+    };
+  }, [albumId, activeTab, customersReloadKey, showError]);
+
+  useEffect(() => {
+    if (activeTab !== 'cards') return;
+    let active = true;
+    async function loadCards() {
+      try {
+        setCardsLoading(true);
+        const res = await getAlbumCards(albumId, { limit: 100 });
+        if (active && res?.success) setCards(res.data.cards || []);
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        showError(parseAdminError(err, 'Không thể tải danh sách thiệp').message);
+      } finally {
+        if (active) setCardsLoading(false);
+      }
+    }
+    loadCards();
+    return () => {
+      active = false;
+    };
+  }, [albumId, activeTab, cardsReloadKey, showError]);
+
+  const handleDeletePhoto = (photo) => {
+    setConfirmState({
+      title: 'Xóa ảnh khỏi Album',
+      message: 'Bạn có chắc muốn xóa ảnh này khỏi Album?',
+      confirmText: 'Xóa ảnh',
+      variant: 'danger',
+      onConfirm: async () => {
+        try {
+          setBatchActionLoading(true);
+          const res = await deletePhoto(photo._id, false);
+          if (res?.data?.warning) {
+            setConfirmState({
+              title: 'Xác nhận xóa ảnh đang sử dụng',
+              message: res.data.message,
+              confirmText: 'Vẫn xóa ảnh',
+              variant: 'danger',
+              onConfirm: async () => {
+                try {
+                  setBatchActionLoading(true);
+                  await deletePhoto(photo._id, true);
+                  showSuccess('Đã xóa ảnh khỏi Album');
+                  setConfirmState(null);
+                  setPhotosReloadKey((k) => k + 1);
+                  setAlbumReloadKey((k) => k + 1);
+                } catch (err) {
+                  showError(parseAdminError(err, 'Lỗi khi xóa ảnh').message);
+                } finally {
+                  setBatchActionLoading(false);
+                }
+              },
+            });
+            return;
+          }
+          showSuccess('Đã xóa ảnh khỏi Album');
+          setConfirmState(null);
+          setPhotosReloadKey((k) => k + 1);
+          setAlbumReloadKey((k) => k + 1);
+        } catch (err) {
+          showError(parseAdminError(err, 'Lỗi khi xóa ảnh').message);
+        } finally {
+          setBatchActionLoading(false);
         }
-      } else {
-        fetchPhotos();
-        fetchAlbumDetail();
-      }
-    } catch (err) {
-      window.alert(err?.response?.data?.message || err?.message || 'Lỗi khi xóa ảnh');
-    }
+      },
+    });
   };
 
-  const handleBatchCreateCards = async () => {
-    if (!window.confirm('Tạo thiệp bản nháp cho toàn bộ khách hàng chưa có thiệp trong đoàn?')) return;
-    try {
-      setBatchActionLoading(true);
-      const res = await batchCreateCards(albumId);
-      if (res?.success) {
-        window.alert(`Đã tạo thành công ${res.data.created_count} thiệp!`);
-        fetchCards();
-      }
-    } catch (err) {
-      window.alert(err?.response?.data?.message || err?.message || 'Lỗi khi tạo thiệp hàng loạt');
-    } finally {
-      setBatchActionLoading(false);
-    }
+  const handleBatchCreateCards = () => {
+    setConfirmState({
+      title: 'Tạo thiệp hàng loạt',
+      message: 'Tạo thiệp bản nháp cho toàn bộ khách hàng chưa có thiệp trong đoàn?',
+      confirmText: 'Tạo thiệp',
+      variant: 'primary',
+      onConfirm: async () => {
+        try {
+          setBatchActionLoading(true);
+          const res = await batchCreateCards(albumId);
+          if (res?.success) {
+            showSuccess(`Đã tạo thành công ${res.data.created_count} thiệp!`);
+            setConfirmState(null);
+            setCardsReloadKey((k) => k + 1);
+          }
+        } catch (err) {
+          showError(parseAdminError(err, 'Lỗi khi tạo thiệp hàng loạt').message);
+        } finally {
+          setBatchActionLoading(false);
+        }
+      },
+    });
   };
 
-  const handleBatchSubmitCards = async () => {
-    if (!window.confirm('Gửi toàn bộ thiệp nháp sang Admin chờ duyệt?')) return;
-    try {
-      setBatchActionLoading(true);
-      const res = await batchSubmitCardReview(albumId);
-      if (res?.success) {
-        window.alert(`Đã gửi duyệt ${res.data.submitted} thiệp thành công!`);
-        fetchCards();
-      }
-    } catch (err) {
-      window.alert(err?.response?.data?.message || err?.message || 'Lỗi gửi duyệt');
-    } finally {
-      setBatchActionLoading(false);
-    }
+  const handleBatchSubmitCards = () => {
+    setConfirmState({
+      title: 'Gửi duyệt toàn bộ bản nháp',
+      message: 'Gửi toàn bộ thiệp nháp sang Admin chờ duyệt?',
+      confirmText: 'Gửi duyệt',
+      variant: 'primary',
+      onConfirm: async () => {
+        try {
+          setBatchActionLoading(true);
+          const res = await batchSubmitCardReview(albumId);
+          if (res?.success) {
+            showSuccess(`Đã gửi duyệt ${res.data.submitted} thiệp thành công!`);
+            setConfirmState(null);
+            setCardsReloadKey((k) => k + 1);
+          }
+        } catch (err) {
+          showError(parseAdminError(err, 'Lỗi gửi duyệt').message);
+        } finally {
+          setBatchActionLoading(false);
+        }
+      },
+    });
   };
 
-  const handleBatchPublishCards = async () => {
-    if (!window.confirm('Phát hành toàn bộ thiệp đã duyệt trong album này và gửi email thông báo?')) return;
-    try {
-      setBatchActionLoading(true);
-      const res = await batchPublish(albumId);
-      if (res?.success) {
-        window.alert(`Đã phát hành ${res.data.published_count} thiệp thành công!`);
-        fetchCards();
-      }
-    } catch (err) {
-      window.alert(err?.response?.data?.message || err?.message || 'Lỗi phát hành hàng loạt');
-    } finally {
-      setBatchActionLoading(false);
-    }
+  const handleBatchPublishCards = () => {
+    setConfirmState({
+      title: 'Phát hành toàn bộ thiệp đã duyệt',
+      message: 'Phát hành toàn bộ thiệp đã duyệt trong album này và gửi email thông báo?',
+      confirmText: 'Phát hành ngay',
+      variant: 'primary',
+      onConfirm: async () => {
+        try {
+          setBatchActionLoading(true);
+          const res = await batchPublish(albumId);
+          if (res?.success) {
+            showSuccess(`Đã phát hành ${res.data.published_count} thiệp thành công!`);
+            setConfirmState(null);
+            setCardsReloadKey((k) => k + 1);
+          }
+        } catch (err) {
+          showError(parseAdminError(err, 'Lỗi phát hành hàng loạt').message);
+        } finally {
+          setBatchActionLoading(false);
+        }
+      },
+    });
   };
 
   const handleSubmitSingleCard = async (cardId) => {
     try {
       const res = await submitCardReview(cardId);
-      if (res?.success) fetchCards();
-    } catch (err) {
-      window.alert(err?.response?.data?.message || err?.message || 'Lỗi khi gửi duyệt thiệp');
-    }
-  };
-
-  const handlePublishSingleCard = async (cardId) => {
-    if (!window.confirm('Phát hành thiệp này ngay cho khách hàng và kích hoạt gửi email?')) return;
-    try {
-      const res = await publishCard(cardId);
       if (res?.success) {
-        window.alert('Đã phát hành thiệp thành công!');
-        fetchCards();
+        showSuccess('Đã gửi duyệt thiệp');
+        setCardsReloadKey((k) => k + 1);
       }
     } catch (err) {
-      window.alert(err?.response?.data?.message || err?.message || 'Lỗi khi phát hành thiệp');
+      showError(parseAdminError(err, 'Lỗi khi gửi duyệt thiệp').message);
     }
   };
 
-  const handleRevokeCard = async (cardId) => {
-    const reason = window.prompt('Nhập lý do thu hồi thiệp này (bắt buộc):');
-    if (!reason || !reason.trim()) return;
+  const handlePublishSingleCard = (cardId) => {
+    setConfirmState({
+      title: 'Phát hành thiệp',
+      message: 'Phát hành thiệp này ngay cho khách hàng và kích hoạt gửi email?',
+      confirmText: 'Phát hành',
+      variant: 'primary',
+      onConfirm: async () => {
+        try {
+          setBatchActionLoading(true);
+          const res = await publishCard(cardId);
+          if (res?.success) {
+            showSuccess('Đã phát hành thiệp thành công!');
+            setConfirmState(null);
+            setCardsReloadKey((k) => k + 1);
+          }
+        } catch (err) {
+          showError(parseAdminError(err, 'Lỗi khi phát hành thiệp').message);
+        } finally {
+          setBatchActionLoading(false);
+        }
+      },
+    });
+  };
+
+  const handleConfirmRevokeCard = async (reason) => {
+    if (!revokeCardId) return;
     try {
-      const res = await revokeCard(cardId, reason.trim());
+      setBatchActionLoading(true);
+      const res = await revokeCard(revokeCardId, reason.trim());
       if (res?.success) {
-        window.alert('Đã thu hồi thiệp thành công!');
-        fetchCards();
+        showSuccess('Đã thu hồi thiệp thành công!');
+        setRevokeCardId(null);
+        setCardsReloadKey((k) => k + 1);
       }
     } catch (err) {
-      window.alert(err?.response?.data?.message || err?.message || 'Lỗi khi thu hồi thiệp');
+      showError(parseAdminError(err, 'Lỗi khi thu hồi thiệp').message);
+    } finally {
+      setBatchActionLoading(false);
     }
   };
 
-  const handleResendEmail = async (cardId) => {
-    if (!window.confirm('Gửi lại email thông báo thiệp cho khách này?')) return;
-    try {
-      const res = await resendCardEmail(cardId);
-      if (res?.success) {
-        window.alert('Đã kích hoạt gửi lại email thành công!');
-        fetchCards();
-      }
-    } catch (err) {
-      window.alert(err?.response?.data?.message || err?.message || 'Lỗi gửi lại email');
-    }
+  const handleResendEmail = (cardId) => {
+    setConfirmState({
+      title: 'Gửi lại email thông báo',
+      message: 'Gửi lại email thông báo thiệp cho khách này?',
+      confirmText: 'Gửi lại email',
+      variant: 'primary',
+      onConfirm: async () => {
+        try {
+          setBatchActionLoading(true);
+          const res = await resendCardEmail(cardId);
+          if (res?.success) {
+            showSuccess('Đã kích hoạt gửi lại email thành công!');
+            setConfirmState(null);
+            setCardsReloadKey((k) => k + 1);
+          }
+        } catch (err) {
+          showError(parseAdminError(err, 'Lỗi gửi lại email').message);
+        } finally {
+          setBatchActionLoading(false);
+        }
+      },
+    });
   };
 
-  if (loading) {
-    return <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>Đang tải Album...</div>;
+  if (loading && !albumData) {
+    return <LoadingState message="Đang tải Album..." />;
   }
 
   if (error || !albumData) {
     return (
-      <div style={{ padding: '40px', textAlign: 'center', color: '#ef4444' }}>
-        {error || 'Không tìm thấy Album'}
-        <div style={{ marginTop: '16px' }}>
-          <button className="btn btn-outline" onClick={() => navigate('/admin/souvenirs')}>
-            Quay lại danh sách
+      <div>
+        <div style={{ marginBottom: '14px' }}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => navigate('/admin/souvenirs')}
+          >
+            <ArrowLeft size={16} /> Quay lại danh sách
           </button>
         </div>
+        <ErrorState
+          title="Không thể tải thông tin Album"
+          message={error || 'Không tìm thấy Album'}
+          onRetry={() => setAlbumReloadKey((k) => k + 1)}
+        />
       </div>
     );
   }
@@ -246,107 +377,66 @@ function AlbumManage() {
   const departure = album.departure_id || {};
 
   return (
-    <div className="admin-page-container">
-      <div style={{ marginBottom: '16px' }}>
-        <button
-          onClick={() => navigate('/admin/souvenirs')}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            background: 'none',
-            border: 'none',
-            color: '#2563eb',
-            cursor: 'pointer',
-            fontSize: '0.875rem',
-            padding: 0,
-            marginBottom: '10px',
-          }}
-        >
-          <ArrowLeft size={16} /> Quay lại danh sách đợt khởi hành
-        </button>
-
-        <AdminPageHeader
-          title={album.title}
-          subtitle={`Tour: ${tour.title || tour.name} (${tour.code}) · Khởi hành: ${
-            departure.start_datetime ? new Date(departure.start_datetime).toLocaleDateString('vi-VN') : ''
-          } · ${customer_count} khách`}
-          actions={
+    <div>
+      <AdminPageHeader
+        title={album.title}
+        subtitle={`Tour: ${tour.title || tour.name} (${tour.code}) · Khởi hành: ${
+          departure.start_datetime ? new Date(departure.start_datetime).toLocaleDateString('vi-VN') : ''
+        } · ${customer_count} khách`}
+        actions={
+          <>
             <button
-              className="btn btn-outline btn-sm"
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => navigate('/admin/souvenirs')}
+            >
+              <ArrowLeft size={15} /> Danh sách đợt
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
               onClick={() => {
-                fetchAlbumDetail();
-                if (activeTab === 'photos') fetchPhotos();
-                if (activeTab === 'customers') fetchCustomers();
-                if (activeTab === 'cards') fetchCards();
+                setAlbumReloadKey((k) => k + 1);
+                if (activeTab === 'photos') setPhotosReloadKey((k) => k + 1);
+                if (activeTab === 'customers') setCustomersReloadKey((k) => k + 1);
+                if (activeTab === 'cards') setCardsReloadKey((k) => k + 1);
               }}
             >
               <RefreshCw size={14} /> Làm mới
             </button>
-          }
-        />
-      </div>
+          </>
+        }
+      />
 
       {/* Stats Cards */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-          gap: '12px',
-          marginBottom: '20px',
-        }}
-      >
-        {[
-          { label: 'Tổng số ảnh', value: photo_stats.TOTAL, color: '#1e293b' },
-          { label: 'Ảnh tập thể đoàn', value: photo_stats.GROUP, color: '#2563eb' },
-          { label: 'Địa điểm & Hoạt động', value: photo_stats.LOCATION + photo_stats.ACTIVITY, color: '#059669' },
-          { label: 'Ảnh riêng khách hàng', value: photo_stats.PERSONAL, color: '#7c3aed' },
-        ].map((stat) => (
-          <div
-            key={stat.label}
-            style={{ padding: '14px 18px', backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}
-          >
-            <div style={{ fontSize: '0.813rem', color: stat.color === '#1e293b' ? '#64748b' : stat.color }}>
-              {stat.label}
-            </div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: stat.color, marginTop: '4px' }}>
-              {stat.value}
-            </div>
-          </div>
-        ))}
+      <div className="admin-grid-4" style={{ marginBottom: '20px' }}>
+        <StatCard label="Tổng số ảnh" value={photo_stats.TOTAL} tone="neutral" />
+        <StatCard label="Ảnh tập thể đoàn" value={photo_stats.GROUP} tone="primary" />
+        <StatCard
+          label="Địa điểm & Hoạt động"
+          value={photo_stats.LOCATION + photo_stats.ACTIVITY}
+          tone="success"
+        />
+        <StatCard label="Ảnh riêng khách hàng" value={photo_stats.PERSONAL} tone="info" />
       </div>
 
       {/* Tabs Menu */}
-      <div style={{ display: 'flex', gap: '8px', borderBottom: '2px solid #e2e8f0', marginBottom: '20px' }}>
+      <div className="admin-tabs" style={{ marginBottom: '20px' }}>
         {[
-          { key: 'photos', label: 'Kho Ảnh Album', icon: <Camera size={16} /> },
-          { key: 'customers', label: 'Gắn Ảnh Hành Khách', icon: <Users size={16} /> },
-          { key: 'cards', label: 'Quản Lý Thiệp Điện Tử', icon: <CreditCard size={16} /> },
-        ].map((tab) => {
-          const isActive = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '10px 18px',
-                background: 'none',
-                border: 'none',
-                borderBottom: isActive ? '3px solid #2563eb' : '3px solid transparent',
-                marginBottom: '-2px',
-                color: isActive ? '#2563eb' : '#64748b',
-                fontWeight: isActive ? 600 : 500,
-                fontSize: '0.938rem',
-                cursor: 'pointer',
-              }}
-            >
-              {tab.icon} {tab.label}
-            </button>
-          );
-        })}
+          { key: 'photos', label: 'Kho Ảnh Album', Icon: Camera },
+          { key: 'customers', label: 'Gắn Ảnh Hành Khách', Icon: Users },
+          { key: 'cards', label: 'Quản Lý Thiệp Điện Tử', Icon: CreditCard },
+        ].map(({ key, label, Icon }) => (
+          <button
+            key={key}
+            type="button"
+            className={`admin-tab-btn admin-row-gap-sm ${activeTab === key ? 'is-active' : ''}`}
+            onClick={() => setActiveTab(key)}
+          >
+            <Icon size={16} />
+            <span>{label}</span>
+          </button>
+        ))}
       </div>
 
       {activeTab === 'photos' && (
@@ -354,8 +444,8 @@ function AlbumManage() {
           <PhotoUploader
             albumId={albumId}
             onUploaded={() => {
-              fetchAlbumDetail();
-              fetchPhotos();
+              setAlbumReloadKey((k) => k + 1);
+              setPhotosReloadKey((k) => k + 1);
             }}
           />
           <PhotoGridManager
@@ -389,38 +479,65 @@ function AlbumManage() {
           onEditCard={setEditingCard}
           onSubmitSingleCard={handleSubmitSingleCard}
           onPublishSingleCard={handlePublishSingleCard}
-          onRevokeCard={handleRevokeCard}
+          onRevokeCard={(id) => setRevokeCardId(id)}
           onResendEmail={handleResendEmail}
         />
       )}
 
       {previewCardId && (
-        <CardPreviewModal cardId={previewCardId} onClose={() => setPreviewCardId(null)} />
+        <CardPreviewModal show cardId={previewCardId} onClose={() => setPreviewCardId(null)} />
       )}
 
       {editingCard && (
         <CardEditModal
+          show
           card={editingCard}
           albumId={albumId}
           onClose={() => setEditingCard(null)}
           onSuccess={() => {
             setEditingCard(null);
-            fetchCards();
+            setCardsReloadKey((k) => k + 1);
           }}
         />
       )}
 
       {assigningCustomer && (
         <AssignPhotoModal
+          show
           customer={assigningCustomer}
           albumId={albumId}
           onClose={() => setAssigningCustomer(null)}
           onUpdated={() => {
-            fetchCustomers();
-            fetchAlbumDetail();
+            setCustomersReloadKey((k) => k + 1);
+            setAlbumReloadKey((k) => k + 1);
           }}
         />
       )}
+
+      <ConfirmDialog
+        show={Boolean(confirmState)}
+        title={confirmState?.title || 'Xác nhận'}
+        message={confirmState?.message || ''}
+        confirmText={confirmState?.confirmText || 'Xác nhận'}
+        variant={confirmState?.variant || 'primary'}
+        loading={batchActionLoading}
+        onConfirm={() => confirmState?.onConfirm?.()}
+        onCancel={() => !batchActionLoading && setConfirmState(null)}
+      />
+
+      <ReasonDialog
+        show={Boolean(revokeCardId)}
+        title="Thu hồi thiệp điện tử"
+        description="Nhập lý do thu hồi thiệp này (bắt buộc). Thiệp đã thu hồi sẽ ngừng hiển thị với khách hàng."
+        label="Lý do thu hồi"
+        minLength={1}
+        required
+        confirmText="Thu hồi thiệp"
+        variant="danger"
+        loading={batchActionLoading}
+        onConfirm={handleConfirmRevokeCard}
+        onClose={() => !batchActionLoading && setRevokeCardId(null)}
+      />
     </div>
   );
 }

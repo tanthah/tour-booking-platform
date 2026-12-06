@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
-import { Modal, Button, Form, Alert, Spinner } from 'react-bootstrap';
-import { CheckCircle, AlertTriangle, Send } from 'lucide-react';
+import { useState } from 'react';
+import { CheckCircle, AlertTriangle, Send, Loader2 } from 'lucide-react';
 import articleService from '../api/news.api';
+import { AdminModal, GlobalAlert } from '../../../shared/components';
+import { parseAdminError } from '../../../shared/lib/error-handler';
 
-function ArticleReviewActionModal({ show, onHide, article, actionType, onSuccess }) {
+function ReviewActionForm({ article, actionType, onHide, onSuccess, onLoadingChange }) {
   const [comment, setComment] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -11,13 +12,6 @@ function ArticleReviewActionModal({ show, onHide, article, actionType, onSuccess
   const isRequestChanges = actionType === 'REQUEST_CHANGES';
   const isApprove = actionType === 'APPROVE';
   const isPublish = actionType === 'PUBLISH';
-
-  useEffect(() => {
-    if (show) {
-      setComment('');
-      setError('');
-    }
-  }, [show]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -28,6 +22,7 @@ function ArticleReviewActionModal({ show, onHide, article, actionType, onSuccess
 
     try {
       setLoading(true);
+      onLoadingChange(true);
       setError('');
 
       if (isRequestChanges) {
@@ -38,95 +33,151 @@ function ArticleReviewActionModal({ show, onHide, article, actionType, onSuccess
         await articleService.publishArticle(article._id);
       }
 
-      onSuccess && onSuccess(isRequestChanges ? 'Đã yêu cầu chỉnh sửa bài viết' : isApprove ? 'Phê duyệt bài viết thành công' : 'Xuất bản bài viết thành công');
+      onSuccess?.(
+        isRequestChanges
+          ? 'Đã yêu cầu chỉnh sửa bài viết'
+          : isApprove
+            ? 'Phê duyệt bài viết thành công'
+            : 'Xuất bản bài viết thành công',
+      );
       onHide();
     } catch (err) {
-      setError(err.response?.data?.message || 'Thao tác xét duyệt thất bại');
+      setError(parseAdminError(err, 'Thao tác xét duyệt thất bại').message);
     } finally {
       setLoading(false);
+      onLoadingChange(false);
     }
   };
 
   return (
-    <Modal show={show} onHide={onHide} centered>
-      <Form onSubmit={handleSubmit}>
-        <Modal.Header closeButton>
-          <Modal.Title className="h5 fw-bold d-flex align-items-center gap-2">
-            {isRequestChanges && <><AlertTriangle size={20} className="text-danger" /> Yêu cầu chỉnh sửa bài viết</>}
-            {isApprove && <><CheckCircle size={20} className="text-success" /> Phê duyệt bài viết</>}
-            {isPublish && <><Send size={20} className="text-primary" /> Xuất bản bài viết</>}
-          </Modal.Title>
-        </Modal.Header>
-        <Modal.Body className="p-3">
-          {error && <Alert variant="danger">{error}</Alert>}
-          
-          <div className="mb-3">
-            <span className="text-muted small d-block mb-1">Bài viết:</span>
-            <div className="fw-bold text-dark">{article?.title}</div>
-            <div className="text-muted small text-truncate">{article?.summary}</div>
+    <form onSubmit={handleSubmit} className="admin-stack-sm">
+      {error && <GlobalAlert variant="error" message={error} onDismiss={() => setError('')} />}
+
+      <div className="admin-subcard admin-subcard--muted">
+        <span className="admin-cell-sub" style={{ display: 'block', marginBottom: '2px' }}>
+          Bài viết:
+        </span>
+        <div className="admin-cell-strong">{article?.title}</div>
+        {article?.summary && (
+          <div className="admin-cell-sub admin-truncate-cell" style={{ maxWidth: '100%' }}>
+            {article.summary}
           </div>
+        )}
+      </div>
 
-          {isRequestChanges && (
-            <Form.Group className="mb-2">
-              <Form.Label className="fw-semibold">
-                Nội dung yêu cầu chỉnh sửa <span className="text-danger">*</span>
-              </Form.Label>
-              <Form.Control
-                as="textarea"
-                rows={4}
-                placeholder="Nêu rõ các điểm cần sửa chữa hoặc bổ sung cho tác giả..."
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-                autoFocus
-              />
-              <Form.Text className="text-muted">
-                Tác giả bài viết sẽ nhận được nhận xét này để hoàn thiện bản viết.
-              </Form.Text>
-            </Form.Group>
-          )}
+      {isRequestChanges && (
+        <div>
+          <label className="form-label">
+            Nội dung yêu cầu chỉnh sửa <span className="admin-text-danger">*</span>
+          </label>
+          <textarea
+            rows={4}
+            className="form-control"
+            placeholder="Nêu rõ các điểm cần sửa chữa hoặc bổ sung cho tác giả..."
+            value={comment}
+            onChange={(e) => {
+              setComment(e.target.value);
+              if (error) setError('');
+            }}
+            autoFocus
+          />
+          <small className="admin-field-help">
+            Tác giả bài viết sẽ nhận được nhận xét này để hoàn thiện bản viết.
+          </small>
+        </div>
+      )}
 
-          {isApprove && (
-            <Form.Group className="mb-2">
-              <Form.Label className="fw-semibold">Ghi chú duyệt bài (tùy chọn)</Form.Label>
-              <Form.Control
-                as="textarea"
-                rows={2}
-                placeholder="Ghi chú thêm cho tác giả nếu có..."
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-              />
-            </Form.Group>
-          )}
+      {isApprove && (
+        <div>
+          <label className="form-label">Ghi chú duyệt bài (tùy chọn)</label>
+          <textarea
+            rows={2}
+            className="form-control"
+            placeholder="Ghi chú thêm cho tác giả nếu có..."
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+          />
+        </div>
+      )}
 
-          {isPublish && (
-            <p className="text-secondary small mb-0">
-              Bài viết sẽ được công khai ngay lập tức trên trang tin tức cho tất cả khách hàng.
-            </p>
+      {isPublish && (
+        <p className="admin-cell-sub" style={{ margin: 0 }}>
+          Bài viết sẽ được công khai ngay lập tức trên trang tin tức cho tất cả khách hàng.
+        </p>
+      )}
+
+      <div className="admin-row-gap-sm" style={{ justifyContent: 'flex-end', marginTop: '8px' }}>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={onHide}
+          disabled={loading}
+        >
+          Hủy
+        </button>
+        <button
+          type="submit"
+          className={`btn btn-sm ${
+            isRequestChanges ? 'btn-danger' : isApprove ? 'btn-success' : 'btn-primary'
+          }`}
+          disabled={loading}
+        >
+          {loading && <Loader2 size={14} className="spinning" />}
+          <span>
+            {isRequestChanges
+              ? 'Gửi yêu cầu sửa'
+              : isApprove
+                ? 'Xác nhận phê duyệt'
+                : 'Xuất bản ngay'}
+          </span>
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function ArticleReviewActionModal({ show, onHide, article, actionType, onSuccess }) {
+  const [submitting, setSubmitting] = useState(false);
+
+  const isRequestChanges = actionType === 'REQUEST_CHANGES';
+  const isApprove = actionType === 'APPROVE';
+
+  return (
+    <AdminModal
+      show={show}
+      onClose={onHide}
+      loading={submitting}
+      title={
+        <span className="admin-row-gap-sm">
+          {isRequestChanges ? (
+            <>
+              <AlertTriangle size={18} className="admin-text-danger" />
+              <span>Yêu cầu chỉnh sửa bài viết</span>
+            </>
+          ) : isApprove ? (
+            <>
+              <CheckCircle size={18} className="admin-text-success" />
+              <span>Phê duyệt bài viết</span>
+            </>
+          ) : (
+            <>
+              <Send size={18} className="admin-text-primary" />
+              <span>Xuất bản bài viết</span>
+            </>
           )}
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="secondary" size="sm" onClick={onHide} disabled={loading}>
-            Hủy
-          </Button>
-          <Button
-            type="submit"
-            size="sm"
-            variant={isRequestChanges ? 'danger' : isApprove ? 'success' : 'primary'}
-            disabled={loading}
-          >
-            {loading ? (
-              <Spinner size="sm" animation="border" />
-            ) : isRequestChanges ? (
-              'Gửi yêu cầu sửa'
-            ) : isApprove ? (
-              'Xác nhận phê duyệt'
-            ) : (
-              'Xuất bản ngay'
-            )}
-          </Button>
-        </Modal.Footer>
-      </Form>
-    </Modal>
+        </span>
+      }
+    >
+      {show && (
+        <ReviewActionForm
+          article={article}
+          actionType={actionType}
+          onHide={onHide}
+          onSuccess={onSuccess}
+          onLoadingChange={setSubmitting}
+        />
+      )}
+    </AdminModal>
   );
 }
 

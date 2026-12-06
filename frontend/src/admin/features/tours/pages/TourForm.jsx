@@ -3,12 +3,18 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Save } from 'lucide-react';
 import axiosAdmin from '../../../shared/lib/api-client';
 import useTourForm from '../hooks/useTourForm';
-import { ImageUploader } from '../../../shared/components';
+import {
+  AdminPageHeader,
+  ErrorState,
+  GlobalAlert,
+  ImageUploader,
+  LoadingState,
+} from '../../../shared/components';
 import ItineraryEditor from '../components/ItineraryEditor';
 import TourDeparturesPanel from '../../departures/components/TourDeparturesPanel';
 
 /**
- * TourForm Component - Form tạo mới / cập nhật Tour
+ * TourForm — Form tạo mới / cập nhật Tour (gồm tab Đợt khởi hành khi chỉnh sửa).
  */
 function TourForm() {
   const { id } = useParams();
@@ -17,27 +23,42 @@ function TourForm() {
   const autoAdd = searchParams.get('autoAdd') === 'true';
 
   const {
-    formData, loading, submitting, isEdit,
-    handleChange, setField, setFields, handleSubmit, navigate, tourId
+    formData,
+    loading,
+    loadError,
+    retryLoad,
+    formError,
+    clearFormError,
+    fieldErrors,
+    submitting,
+    isEdit,
+    handleChange,
+    setField,
+    setFields,
+    handleSubmit,
+    navigate,
+    tourId,
   } = useTourForm(id);
 
-  // Tải danh mục từ cơ sở dữ liệu
   const [categories, setCategories] = useState([]);
   useEffect(() => {
     const fetchCategories = async () => {
       try {
         const res = await axiosAdmin.get('/categories/active');
         setCategories(res?.data || []);
-      } catch (err) {
-        console.error('Lỗi khi tải danh mục tour:', err);
+      } catch {
+        // Bỏ qua lỗi tải bộ lọc danh mục phụ
       }
     };
     fetchCategories();
   }, []);
 
-  // Phân nhóm danh mục theo Tour trong nước và Tour nước ngoài
-  const domesticRoot = categories.find((c) => !c.parent_id && (c.code === 'DOMESTIC' || c.slug === 'tour-trong-nuoc'));
-  const intlRoot = categories.find((c) => !c.parent_id && (c.code === 'INTERNATIONAL' || c.slug === 'tour-nuoc-ngoai'));
+  const domesticRoot = categories.find(
+    (c) => !c.parent_id && (c.code === 'DOMESTIC' || c.slug === 'tour-trong-nuoc')
+  );
+  const intlRoot = categories.find(
+    (c) => !c.parent_id && (c.code === 'INTERNATIONAL' || c.slug === 'tour-nuoc-ngoai')
+  );
 
   const domesticSubs = categories.filter((c) => {
     const parentId = c.parent_id?._id || c.parent_id;
@@ -61,39 +82,82 @@ function TourForm() {
   const activeTab = userTab || (tabFromQuery === 'departures' && isEdit ? 'departures' : 'info');
 
   if (loading) {
-    return <div className="card" style={{ textAlign: 'center', padding: '40px' }}>Đang tải dữ liệu...</div>;
+    return (
+      <div className="card">
+        <LoadingState message="Đang tải thông tin Tour..." />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="card">
+        <ErrorState error={loadError} onRetry={retryLoad} />
+        <div className="admin-form-back-row">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => navigate('/admin/tours')}
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            <span>Quay lại danh sách</span>
+          </button>
+        </div>
+      </div>
+    );
   }
 
   const origPrice = Number(formData.original_price) || 0;
   const discPercent = Number(formData.discount_percent) || 0;
-  const estimatedAdultPrice = Math.round(origPrice * (100 - discPercent) / 100);
-  const hasCustomChildPrice = formData.price_child !== '' && formData.price_child !== null && formData.price_child !== undefined;
-  const hasCustomBabyPrice = formData.price_baby !== '' && formData.price_baby !== null && formData.price_baby !== undefined;
-  const estimatedChildPrice = hasCustomChildPrice ? Number(formData.price_child) : Math.round(estimatedAdultPrice * 0.6);
-  const estimatedBabyPrice = hasCustomBabyPrice ? Number(formData.price_baby) : Math.round(estimatedAdultPrice * 0.2);
+  const estimatedAdultPrice = Math.round((origPrice * (100 - discPercent)) / 100);
+  const hasCustomChildPrice =
+    formData.price_child !== '' &&
+    formData.price_child !== null &&
+    formData.price_child !== undefined;
+  const hasCustomBabyPrice =
+    formData.price_baby !== '' &&
+    formData.price_baby !== null &&
+    formData.price_baby !== undefined;
+  const estimatedChildPrice = hasCustomChildPrice
+    ? Number(formData.price_child)
+    : Math.round(estimatedAdultPrice * 0.6);
+  const estimatedBabyPrice = hasCustomBabyPrice
+    ? Number(formData.price_baby)
+    : Math.round(estimatedAdultPrice * 0.2);
 
   return (
     <div>
-      <div className="page-header">
-        <h1 className="page-title">{isEdit ? 'Cập nhật Tour' : 'Tạo Tour'}</h1>
-        <button type="button" className="btn btn-secondary" onClick={() => navigate('/admin/tours')}>
-          <ArrowLeft size={16} /> <span>Quay lại danh sách</span>
-        </button>
-      </div>
+      <AdminPageHeader
+        title={isEdit ? 'Cập nhật Tour' : 'Tạo Tour mới'}
+        actions={
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => navigate('/admin/tours')}
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            <span>Quay lại danh sách</span>
+          </button>
+        }
+      />
 
       {isEdit && (
-        <div className="tabs-container" style={{ display: 'flex', gap: '16px', marginBottom: '24px', borderBottom: '1px solid #e2e8f0' }}>
+        <div className="admin-tabs" role="tablist">
           <button
-            className={`tab-btn ${activeTab === 'info' ? 'active' : ''}`}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'info'}
+            className={`admin-tab-btn ${activeTab === 'info' ? 'is-active' : ''}`.trim()}
             onClick={() => setUserTab('info')}
-            style={{ padding: '12px 16px', background: 'none', border: 'none', borderBottom: activeTab === 'info' ? '2px solid var(--primary-color)' : '2px solid transparent', cursor: 'pointer', fontWeight: activeTab === 'info' ? '600' : '400', color: activeTab === 'info' ? 'var(--primary-color)' : 'inherit' }}
           >
             Thông tin chung
           </button>
           <button
-            className={`tab-btn ${activeTab === 'departures' ? 'active' : ''}`}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'departures'}
+            className={`admin-tab-btn ${activeTab === 'departures' ? 'is-active' : ''}`.trim()}
             onClick={() => setUserTab('departures')}
-            style={{ padding: '12px 16px', background: 'none', border: 'none', borderBottom: activeTab === 'departures' ? '2px solid var(--primary-color)' : '2px solid transparent', cursor: 'pointer', fontWeight: activeTab === 'departures' ? '600' : '400', color: activeTab === 'departures' ? 'var(--primary-color)' : 'inherit' }}
           >
             Đợt khởi hành
           </button>
@@ -102,18 +166,39 @@ function TourForm() {
 
       {activeTab === 'info' && (
         <div className="card">
-          <form onSubmit={handleSubmit}>
-            {/* Tên tour và Danh mục (chọn từ CSDL) */}
+          {formError && (
+            <GlobalAlert variant="danger" message={formError} onClose={clearFormError} />
+          )}
+
+          <form onSubmit={handleSubmit} noValidate>
             <div className="form-row">
               <div className="form-group form-col">
-                <label className="form-label">Tên tour <span style={{ color: '#ef4444' }}>*</span></label>
-                <input type="text" name="title" className="form-control" placeholder="Nhập tên tour..." value={formData.title} onChange={handleChange} required />
+                <label className="form-label" htmlFor="tour-title">
+                  Tên tour <span className="admin-required-mark">*</span>
+                </label>
+                <input
+                  id="tour-title"
+                  type="text"
+                  name="title"
+                  className={`form-control ${fieldErrors.title ? 'is-invalid' : ''}`.trim()}
+                  placeholder="Nhập tên tour..."
+                  value={formData.title}
+                  onChange={handleChange}
+                  required
+                />
+                {fieldErrors.title && (
+                  <div className="admin-field-error">{fieldErrors.title}</div>
+                )}
               </div>
+
               <div className="form-group form-col">
-                <label className="form-label">Danh mục <span style={{ color: '#ef4444' }}>*</span></label>
+                <label className="form-label" htmlFor="tour-category">
+                  Danh mục <span className="admin-required-mark">*</span>
+                </label>
                 <select
+                  id="tour-category"
                   name="category_id"
-                  className="form-control"
+                  className={`form-control ${fieldErrors.category_id ? 'is-invalid' : ''}`.trim()}
                   value={formData.category_id || ''}
                   onChange={handleChange}
                   required
@@ -122,25 +207,30 @@ function TourForm() {
                   {domesticSubs.length > 0 && (
                     <optgroup label="Tour trong nước">
                       {domesticSubs.map((cat) => (
-                        <option key={cat._id} value={cat._id}>{cat.name}</option>
+                        <option key={cat._id} value={cat._id}>
+                          {cat.name}
+                        </option>
                       ))}
                     </optgroup>
                   )}
                   {intlSubs.length > 0 && (
                     <optgroup label="Tour nước ngoài">
                       {intlSubs.map((cat) => (
-                        <option key={cat._id} value={cat._id}>{cat.name}</option>
+                        <option key={cat._id} value={cat._id}>
+                          {cat.name}
+                        </option>
                       ))}
                     </optgroup>
                   )}
                   {otherCats.length > 0 && (
                     <optgroup label="Danh mục khác">
                       {otherCats.map((cat) => (
-                        <option key={cat._id} value={cat._id}>{cat.name}</option>
+                        <option key={cat._id} value={cat._id}>
+                          {cat.name}
+                        </option>
                       ))}
                     </optgroup>
                   )}
-                  {/* Fallback nếu danh mục cha chưa có con */}
                   {domesticSubs.length === 0 && domesticRoot && (
                     <option value={domesticRoot._id}>{domesticRoot.name}</option>
                   )}
@@ -148,18 +238,43 @@ function TourForm() {
                     <option value={intlRoot._id}>{intlRoot.name}</option>
                   )}
                 </select>
+                {fieldErrors.category_id && (
+                  <div className="admin-field-error">{fieldErrors.category_id}</div>
+                )}
               </div>
             </div>
 
-            {/* Mã tour và Trạng thái (đã bỏ ô Khu vực) */}
             <div className="form-row">
               <div className="form-group form-col">
-                <label className="form-label">Mã tour <span style={{ color: '#ef4444' }}>*</span></label>
-                <input type="text" name="code" className="form-control" placeholder="VD: DN01" value={formData.code} onChange={handleChange} required disabled={isEdit} />
+                <label className="form-label" htmlFor="tour-code">
+                  Mã tour <span className="admin-required-mark">*</span>
+                </label>
+                <input
+                  id="tour-code"
+                  type="text"
+                  name="code"
+                  className={`form-control ${fieldErrors.code ? 'is-invalid' : ''}`.trim()}
+                  placeholder="VD: DN01"
+                  value={formData.code}
+                  onChange={handleChange}
+                  required
+                  disabled={isEdit}
+                />
+                {fieldErrors.code && (
+                  <div className="admin-field-error">{fieldErrors.code}</div>
+                )}
               </div>
               <div className="form-group form-col">
-                <label className="form-label">Trạng thái</label>
-                <select name="status" className="form-control" value={formData.status} onChange={handleChange}>
+                <label className="form-label" htmlFor="tour-status">
+                  Trạng thái
+                </label>
+                <select
+                  id="tour-status"
+                  name="status"
+                  className="form-control"
+                  value={formData.status}
+                  onChange={handleChange}
+                >
                   <option value="ACTIVE">Hoạt động (ACTIVE)</option>
                   <option value="INACTIVE">Ngừng hoạt động (INACTIVE)</option>
                   <option value="DRAFT">Bản nháp (DRAFT)</option>
@@ -167,94 +282,148 @@ function TourForm() {
               </div>
             </div>
 
-            {/* Điểm đến và Thời lượng */}
             <div className="form-row">
               <div className="form-group form-col">
-                <label className="form-label">Điểm đến</label>
-                <input type="text" name="destination_location" className="form-control" placeholder="Nhập điểm đến chính..." value={formData.destination_location} onChange={handleChange} required />
-              </div>
-              <div className="form-group form-col">
-                <label className="form-label">Thời lượng</label>
-                <input type="text" name="duration" className="form-control" placeholder="VD: 3 Ngày 2 Đêm" value={formData.duration} onChange={handleChange} required />
-              </div>
-            </div>
-
-            {/* Giá gốc và Giảm giá */}
-            <div className="form-row">
-              <div className="form-group form-col">
-                <label className="form-label">Giá gốc (VNĐ)</label>
-                <input type="number" name="original_price" className="form-control" value={formData.original_price} onChange={handleChange} min="0" required />
-              </div>
-              <div className="form-group form-col">
-                <label className="form-label">Phần trăm giảm (%)</label>
-                <input type="number" name="discount_percent" className="form-control" value={formData.discount_percent} onChange={handleChange} min="0" max="100" />
-              </div>
-            </div>
-
-            {/* Giá trẻ em và Giá em bé */}
-            <div className="form-row">
-              <div className="form-group form-col">
-                <label className="form-label">Giá trẻ em (VNĐ)</label>
+                <label className="form-label" htmlFor="tour-destination">
+                  Điểm đến <span className="admin-required-mark">*</span>
+                </label>
                 <input
+                  id="tour-destination"
+                  type="text"
+                  name="destination_location"
+                  className={`form-control ${fieldErrors.destination_location ? 'is-invalid' : ''}`.trim()}
+                  placeholder="Nhập điểm đến chính..."
+                  value={formData.destination_location}
+                  onChange={handleChange}
+                  required
+                />
+                {fieldErrors.destination_location && (
+                  <div className="admin-field-error">{fieldErrors.destination_location}</div>
+                )}
+              </div>
+              <div className="form-group form-col">
+                <label className="form-label" htmlFor="tour-duration">
+                  Thời lượng <span className="admin-required-mark">*</span>
+                </label>
+                <input
+                  id="tour-duration"
+                  type="text"
+                  name="duration"
+                  className={`form-control ${fieldErrors.duration ? 'is-invalid' : ''}`.trim()}
+                  placeholder="VD: 3 Ngày 2 Đêm"
+                  value={formData.duration}
+                  onChange={handleChange}
+                  required
+                />
+                {fieldErrors.duration && (
+                  <div className="admin-field-error">{fieldErrors.duration}</div>
+                )}
+              </div>
+            </div>
+
+            <div className="form-row">
+              <div className="form-group form-col">
+                <label className="form-label" htmlFor="tour-original-price">
+                  Giá gốc (VNĐ)
+                </label>
+                <input
+                  id="tour-original-price"
+                  type="number"
+                  name="original_price"
+                  className="form-control"
+                  value={formData.original_price}
+                  onChange={handleChange}
+                  min="0"
+                  required
+                />
+              </div>
+              <div className="form-group form-col">
+                <label className="form-label" htmlFor="tour-discount">
+                  Phần trăm giảm (%)
+                </label>
+                <input
+                  id="tour-discount"
+                  type="number"
+                  name="discount_percent"
+                  className="form-control"
+                  value={formData.discount_percent}
+                  onChange={handleChange}
+                  min="0"
+                  max="100"
+                />
+              </div>
+            </div>
+
+            <div className="form-row">
+              <div className="form-group form-col">
+                <label className="form-label" htmlFor="tour-price-child">
+                  Giá trẻ em (VNĐ)
+                </label>
+                <input
+                  id="tour-price-child"
                   type="number"
                   name="price_child"
-                  className="form-control"
+                  className={`form-control ${fieldErrors.price_child ? 'is-invalid' : ''}`.trim()}
                   placeholder="Để trống = 60% giá bán"
                   value={formData.price_child}
                   onChange={handleChange}
                   min="0"
                 />
-                <small style={{ color: '#64748b', fontSize: '0.82rem', display: 'block', marginTop: '4px' }}>
+                {fieldErrors.price_child && (
+                  <div className="admin-field-error">{fieldErrors.price_child}</div>
+                )}
+                <small className="admin-field-help">
                   Để trống hệ thống tự tính bằng 60% giá bán người lớn (nhập 0 nếu miễn phí).
                 </small>
               </div>
               <div className="form-group form-col">
-                <label className="form-label">Giá em bé (VNĐ)</label>
+                <label className="form-label" htmlFor="tour-price-baby">
+                  Giá em bé (VNĐ)
+                </label>
                 <input
+                  id="tour-price-baby"
                   type="number"
                   name="price_baby"
-                  className="form-control"
+                  className={`form-control ${fieldErrors.price_baby ? 'is-invalid' : ''}`.trim()}
                   placeholder="Để trống = 20% giá bán"
                   value={formData.price_baby}
                   onChange={handleChange}
                   min="0"
                 />
-                <small style={{ color: '#64748b', fontSize: '0.82rem', display: 'block', marginTop: '4px' }}>
+                {fieldErrors.price_baby && (
+                  <div className="admin-field-error">{fieldErrors.price_baby}</div>
+                )}
+                <small className="admin-field-help">
                   Để trống hệ thống tự tính bằng 20% giá bán người lớn (nhập 0 nếu miễn phí).
                 </small>
               </div>
             </div>
 
             {(origPrice > 0 || hasCustomChildPrice || hasCustomBabyPrice) && (
-              <div
-                style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '8px',
-                  padding: '12px 16px',
-                  marginBottom: '20px',
-                  fontSize: '0.9rem',
-                }}
-              >
-                <div style={{ fontWeight: 600, color: '#0f172a', marginBottom: '8px' }}>
-                  Bảng giá bán ước tính
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
+              <div className="admin-estimate-box">
+                <div className="admin-cell-strong">Bảng giá bán ước tính</div>
+                <div className="admin-estimate-grid">
                   <div>
-                    <span style={{ color: '#64748b' }}>Người lớn: </span>
-                    <strong style={{ color: 'var(--success-color)' }}>{estimatedAdultPrice.toLocaleString('vi-VN')} VNĐ</strong>
+                    <span className="admin-text-muted">Người lớn: </span>
+                    <strong className="text-success">
+                      {estimatedAdultPrice.toLocaleString('vi-VN')} VNĐ
+                    </strong>
                   </div>
                   <div>
-                    <span style={{ color: '#64748b' }}>Trẻ em: </span>
-                    <strong style={{ color: '#0f172a' }}>{estimatedChildPrice.toLocaleString('vi-VN')} VNĐ</strong>
-                    <span style={{ color: '#64748b', fontSize: '0.8rem', marginLeft: '4px' }}>
+                    <span className="admin-text-muted">Trẻ em: </span>
+                    <strong className="admin-cell-strong">
+                      {estimatedChildPrice.toLocaleString('vi-VN')} VNĐ
+                    </strong>{' '}
+                    <span className="admin-cell-sub">
                       ({hasCustomChildPrice ? 'tự nhập' : '60% giá bán'})
                     </span>
                   </div>
                   <div>
-                    <span style={{ color: '#64748b' }}>Em bé: </span>
-                    <strong style={{ color: '#0f172a' }}>{estimatedBabyPrice.toLocaleString('vi-VN')} VNĐ</strong>
-                    <span style={{ color: '#64748b', fontSize: '0.8rem', marginLeft: '4px' }}>
+                    <span className="admin-text-muted">Em bé: </span>
+                    <strong className="admin-cell-strong">
+                      {estimatedBabyPrice.toLocaleString('vi-VN')} VNĐ
+                    </strong>{' '}
+                    <span className="admin-cell-sub">
                       ({hasCustomBabyPrice ? 'tự nhập' : '20% giá bán'})
                     </span>
                   </div>
@@ -262,9 +431,10 @@ function TourForm() {
               </div>
             )}
 
-            {/* Ảnh đại diện */}
             <div className="form-group">
-              <label className="form-label">Ảnh đại diện</label>
+              <label className="form-label">
+                Ảnh đại diện <span className="admin-required-mark">*</span>
+              </label>
               <ImageUploader
                 folder="tours"
                 value={formData.main_image}
@@ -272,11 +442,15 @@ function TourForm() {
                   setFields({ main_image: url, main_image_public_id: publicId || '' })
                 }
               />
+              {fieldErrors.main_image && (
+                <div className="admin-field-error">{fieldErrors.main_image}</div>
+              )}
             </div>
 
-            {/* Thư viện ảnh gallery */}
             <div className="form-group">
-              <label className="form-label">Thư viện ảnh (Gallery - chọn cùng lúc tối đa 5 ảnh)</label>
+              <label className="form-label">
+                Thư viện ảnh (Gallery - chọn cùng lúc tối đa 5 ảnh)
+              </label>
               <ImageUploader
                 folder="tours"
                 multiple={true}
@@ -289,57 +463,89 @@ function TourForm() {
               />
             </div>
 
-            {/* Điểm nổi bật của tour */}
             <div className="form-group">
-              <label className="form-label">Điểm nổi bật của tour (mỗi dòng 1 điểm nhấn)</label>
+              <label className="form-label" htmlFor="tour-highlights">
+                Điểm nổi bật của tour (mỗi dòng 1 điểm nhấn)
+              </label>
               <textarea
+                id="tour-highlights"
                 name="highlights"
                 className="form-control"
                 rows="4"
                 placeholder="Khám phá các danh thắng nổi tiếng tại điểm đến&#10;Thưởng thức đặc sản vùng miền phong phú&#10;Khách sạn tiêu chuẩn tiện nghi trung tâm"
-                value={Array.isArray(formData.highlights) ? formData.highlights.join('\n') : (formData.highlights || '')}
+                value={
+                  Array.isArray(formData.highlights)
+                    ? formData.highlights.join('\n')
+                    : formData.highlights || ''
+                }
                 onChange={(e) => setField('highlights', e.target.value)}
               />
-              <small style={{ color: '#64748b', fontSize: '0.85rem', display: 'block', marginTop: '4px' }}>
-                Mỗi dòng sẽ hiển thị thành một gạch đầu dòng trong mục Điểm nổi bật ở trang chi tiết tour.
+              <small className="admin-field-help">
+                Mỗi dòng sẽ hiển thị thành một gạch đầu dòng trong mục Điểm nổi bật ở trang chi tiết
+                tour.
               </small>
             </div>
 
-            {/* Thông tin tour chi tiết (HTML) */}
             <div className="form-group">
-              <label className="form-label">Nội dung chi tiết (Mô tả)</label>
-              <textarea name="content_html" className="form-control" rows="6" placeholder="Nhập nội dung chi tiết..." value={formData.content_html} onChange={handleChange} />
+              <label className="form-label" htmlFor="tour-content">
+                Nội dung chi tiết (Mô tả)
+              </label>
+              <textarea
+                id="tour-content"
+                name="content_html"
+                className="form-control"
+                rows="6"
+                placeholder="Nhập nội dung chi tiết..."
+                value={formData.content_html}
+                onChange={handleChange}
+              />
             </div>
 
-            {/* Dịch vụ bao gồm & không bao gồm */}
             <div className="form-row">
               <div className="form-group form-col">
-                <label className="form-label">Dịch vụ bao gồm (mỗi dòng 1 dịch vụ)</label>
+                <label className="form-label" htmlFor="tour-services-inc">
+                  Dịch vụ bao gồm (mỗi dòng 1 dịch vụ)
+                </label>
                 <textarea
+                  id="tour-services-inc"
                   name="services_included"
                   className="form-control"
                   rows="4"
                   placeholder="Vé máy bay khứ hồi&#10;Khách sạn 4 sao&#10;Các bữa ăn theo lịch trình"
-                  value={Array.isArray(formData.services_included) ? formData.services_included.join('\n') : (formData.services_included || '')}
+                  value={
+                    Array.isArray(formData.services_included)
+                      ? formData.services_included.join('\n')
+                      : formData.services_included || ''
+                  }
                   onChange={(e) => setField('services_included', e.target.value)}
                 />
               </div>
               <div className="form-group form-col">
-                <label className="form-label">Dịch vụ không bao gồm (mỗi dòng 1 dịch vụ)</label>
+                <label className="form-label" htmlFor="tour-services-exc">
+                  Dịch vụ không bao gồm (mỗi dòng 1 dịch vụ)
+                </label>
                 <textarea
+                  id="tour-services-exc"
                   name="services_excluded"
                   className="form-control"
                   rows="4"
                   placeholder="Chi phí cá nhân&#10;Tiền tip hướng dẫn viên&#10;VAT"
-                  value={Array.isArray(formData.services_excluded) ? formData.services_excluded.join('\n') : (formData.services_excluded || '')}
+                  value={
+                    Array.isArray(formData.services_excluded)
+                      ? formData.services_excluded.join('\n')
+                      : formData.services_excluded || ''
+                  }
                   onChange={(e) => setField('services_excluded', e.target.value)}
                 />
               </div>
             </div>
 
             <div className="form-group">
-              <label className="form-label">Điều kiện đặc biệt (hộ chiếu, visa, lưu ý khác)</label>
+              <label className="form-label" htmlFor="tour-conditions">
+                Điều kiện đặc biệt (hộ chiếu, visa, lưu ý khác)
+              </label>
               <textarea
+                id="tour-conditions"
                 name="special_conditions"
                 className="form-control"
                 rows="3"
@@ -350,8 +556,11 @@ function TourForm() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Lưu ý cho khách hàng</label>
+              <label className="form-label" htmlFor="tour-notes">
+                Lưu ý cho khách hàng
+              </label>
               <textarea
+                id="tour-notes"
                 name="notes"
                 className="form-control"
                 rows="3"
@@ -361,16 +570,17 @@ function TourForm() {
               />
             </div>
 
-            {/* Lịch trình tour */}
             <div className="form-group">
               <label className="form-label">Lịch trình tour</label>
-              <ItineraryEditor items={formData.itinerary} onChange={(items) => setField('itinerary', items)} />
+              <ItineraryEditor
+                items={formData.itinerary}
+                onChange={(items) => setField('itinerary', items)}
+              />
             </div>
 
-            {/* Nút hành động */}
-            <div className="form-actions" style={{ marginTop: '32px' }}>
-              <button type="submit" className="btn btn-primary btn-lg" disabled={submitting} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Save size={18} style={{ marginRight: '6px' }} />
+            <div className="form-actions">
+              <button type="submit" className="btn btn-primary btn-lg" disabled={submitting}>
+                <Save size={18} aria-hidden="true" />
                 <span>{submitting ? 'Đang xử lý...' : isEdit ? 'Cập nhật Tour' : 'Tạo Tour'}</span>
               </button>
             </div>

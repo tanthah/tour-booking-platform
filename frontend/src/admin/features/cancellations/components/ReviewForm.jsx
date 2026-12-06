@@ -3,14 +3,18 @@ import { ClipboardCheck } from 'lucide-react';
 import adminCancellationsApi from '../api/cancellations.api';
 import Can from '../../../shared/components/Can';
 import { PERMISSIONS } from '../../../shared/constants/permission-keys';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError } from '../../../shared/lib/error-handler';
 
 /**
  * Form Bước 1: Nhân viên có quyền `booking.cancel_review` tiếp nhận & kiểm tra yêu cầu hủy (II.5 #3–4)
  */
 export default function ReviewForm({ cancellation, onReviewed }) {
+  const { showSuccess, showError } = useAdminFeedback();
+
   const [reviewNote, setReviewNote] = useState(cancellation?.review_note || '');
   const [recommendedFee, setRecommendedFee] = useState(
-    cancellation?.cancel_fee_percent !== undefined ? String(cancellation.cancel_fee_percent) : ''
+    cancellation?.cancel_fee_percent !== undefined ? String(cancellation.cancel_fee_percent) : '',
   );
   const [submitting, setSubmitting] = useState(false);
 
@@ -18,8 +22,11 @@ export default function ReviewForm({ cancellation, onReviewed }) {
 
   const totalAmount = Number(cancellation.order_total_amount || 0);
   const paidAmount = Number(cancellation.paid_amount || 0);
-  const numericFee = recommendedFee === '' ? cancellation.cancel_fee_percent : Number(recommendedFee);
-  const previewFeeAmt = Math.round((totalAmount * (Number.isNaN(numericFee) ? 0 : numericFee)) / 100);
+  const numericFee =
+    recommendedFee === '' ? cancellation.cancel_fee_percent : Number(recommendedFee);
+  const previewFeeAmt = Math.round(
+    (totalAmount * (Number.isNaN(numericFee) ? 0 : numericFee)) / 100,
+  );
   const previewRefund = Math.max(0, paidAmount - previewFeeAmt);
 
   const handleSubmit = async (e) => {
@@ -30,10 +37,10 @@ export default function ReviewForm({ cancellation, onReviewed }) {
         review_note: reviewNote.trim(),
         recommended_fee_percent: recommendedFee === '' ? null : Number(recommendedFee),
       });
-      window.alert('Đã hoàn tất kiểm tra và chuyển yêu cầu lên Quản trị viên phê duyệt.');
+      showSuccess('Đã hoàn tất kiểm tra và chuyển yêu cầu lên Quản trị viên phê duyệt.');
       if (onReviewed) await onReviewed();
     } catch (err) {
-      window.alert(err?.message || 'Không thể cập nhật kết quả kiểm tra');
+      showError(parseAdminError(err, 'Không thể cập nhật kết quả kiểm tra').message);
     } finally {
       setSubmitting(false);
     }
@@ -41,37 +48,18 @@ export default function ReviewForm({ cancellation, onReviewed }) {
 
   return (
     <Can perform={PERMISSIONS.BOOKING_CANCEL_REVIEW}>
-      <form
-        onSubmit={handleSubmit}
-        style={{
-          background: '#fffbeb',
-          borderRadius: '12px',
-          border: '1px solid #fde68a',
-          padding: '20px',
-        }}
-      >
-        <h3
-          style={{
-            margin: '0 0 8px 0',
-            fontSize: '15.5px',
-            fontWeight: 700,
-            color: '#92400e',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-          }}
-        >
+      <form onSubmit={handleSubmit} className="admin-step-card admin-step-card--warning">
+        <h3 className="admin-step-title">
           <ClipboardCheck size={17} /> Bước 1: Nhân viên tiếp nhận &amp; kiểm tra
         </h3>
-        <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: '#78350f' }}>
-          Kiểm tra điều kiện hủy đơn, xác nhận mức phí đề xuất và chuyển hồ sơ sang Bước 2 để Admin / Trưởng phòng phê duyệt.
+        <p className="admin-step-desc">
+          Kiểm tra điều kiện hủy đơn, xác nhận mức phí đề xuất và chuyển hồ sơ sang Bước 2 để Admin
+          / Trưởng phòng phê duyệt.
         </p>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
+        <div className="admin-grid-2" style={{ marginBottom: '12px' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '4px' }}>
-              Mức phí hủy đề xuất (%)
-            </label>
+            <label className="form-label">Mức phí hủy đề xuất (%)</label>
             <input
               type="number"
               min="0"
@@ -83,19 +71,17 @@ export default function ReviewForm({ cancellation, onReviewed }) {
             />
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-            <div style={{ fontSize: '12.5px', color: '#475569' }}>
+            <div className="admin-cell-sub">
               Hoàn dự kiến theo đề xuất:{' '}
-              <strong style={{ color: '#15803d', fontSize: '14.5px' }}>
+              <strong className="admin-text-success" style={{ fontSize: '0.92rem' }}>
                 {previewRefund.toLocaleString('vi-VN')} đ
               </strong>
             </div>
           </div>
         </div>
 
-        <div style={{ marginBottom: '14px' }}>
-          <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '4px' }}>
-            Ghi chú kiểm tra của nhân viên
-          </label>
+        <div className="form-group">
+          <label className="form-label">Ghi chú kiểm tra của nhân viên</label>
           <textarea
             rows={3}
             className="form-control"
@@ -106,20 +92,7 @@ export default function ReviewForm({ cancellation, onReviewed }) {
           />
         </div>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          style={{
-            padding: '8px 16px',
-            borderRadius: '8px',
-            border: 'none',
-            background: '#d97706',
-            color: '#ffffff',
-            fontWeight: 700,
-            fontSize: '13.5px',
-            cursor: submitting ? 'not-allowed' : 'pointer',
-          }}
-        >
+        <button type="submit" className="btn btn-warning" disabled={submitting}>
           {submitting ? 'Đang lưu...' : 'Xác nhận kiểm tra & Chuyển duyệt (Bước 1)'}
         </button>
       </form>

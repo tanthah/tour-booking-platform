@@ -1,20 +1,12 @@
-import React from 'react';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { normalizePagination } from '../lib/pagination';
 
 /**
- * AdminPagination - Component phân trang chuẩn cho Admin
- * 
- * @param {Object} props
- * @param {number} props.currentPage - Trang hiện tại (1-indexed)
- * @param {number} props.totalPages - Tổng số trang
- * @param {number} props.totalItems - Tổng số bản ghi
- * @param {number} [props.pageSize] - Số dòng trên mỗi trang
- * @param {Array<number>} [props.pageSizeOptions] - Các tuỳ chọn số dòng/trang
- * @param {Function} props.onPageChange - Callback khi chuyển trang (page: number)
- * @param {Function} [props.onPageSizeChange] - Callback khi đổi pageSize (size: number)
- * @param {string} [props.className] - Class tuỳ biến
+ * AdminPagination — Component phân trang chuẩn cho Admin.
+ * Hỗ trợ đồng thời prop rời và object `pagination` (`totalPages` hoặc `total_pages`).
  */
 function AdminPagination({
+  pagination = null,
   currentPage = 1,
   totalPages = 1,
   totalItems = 0,
@@ -24,61 +16,47 @@ function AdminPagination({
   onPageSizeChange,
   className = '',
 }) {
-  if (totalItems === 0 && totalPages <= 1) return null;
+  const normalized = normalizePagination(
+    pagination || {
+      page: currentPage,
+      limit: pageSize,
+      total: totalItems,
+      totalPages,
+    },
+    { page: currentPage, limit: pageSize }
+  );
 
-  const startRecord = Math.min((currentPage - 1) * pageSize + 1, totalItems);
-  const endRecord = Math.min(currentPage * pageSize, totalItems);
+  const page = normalized.page;
+  const pagesTotal = normalized.totalPages;
+  const itemsTotal = normalized.total;
+  const limit = normalized.limit;
 
-  // Tính danh sách các trang cần hiển thị (tối đa 5 nút trang quanh currentPage)
-  const getPageNumbers = () => {
-    const delta = 2;
-    const range = [];
-    for (
-      let i = Math.max(1, currentPage - delta);
-      i <= Math.min(totalPages, currentPage + delta);
-      i++
-    ) {
-      range.push(i);
-    }
-    return range;
-  };
+  if (itemsTotal === 0 && pagesTotal <= 1) return null;
 
-  const pages = getPageNumbers();
+  const startRecord = itemsTotal === 0 ? 0 : Math.min((page - 1) * limit + 1, itemsTotal);
+  const endRecord = Math.min(page * limit, itemsTotal);
+
+  const delta = 2;
+  const pages = [];
+  for (let i = Math.max(1, page - delta); i <= Math.min(pagesTotal, page + delta); i += 1) {
+    pages.push(i);
+  }
 
   return (
-    <div
-      className={`admin-pagination ${className}`}
-      style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        padding: '16px 20px',
-        borderTop: '1px solid #e2e8f0',
-        flexWrap: 'wrap',
-        gap: '12px',
-      }}
-    >
-      {/* Thông tin số bản ghi */}
-      <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-        Hiển thị <strong>{startRecord} - {endRecord}</strong> trên tổng <strong>{totalItems}</strong> bản ghi
+    <div className={`admin-pagination ${className}`.trim()}>
+      <div className="admin-pagination-info">
+        Hiển thị <strong>{startRecord} - {endRecord}</strong> trên tổng <strong>{itemsTotal}</strong> bản ghi
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-        {/* Tuỳ chọn số dòng/trang nếu hỗ trợ */}
+      <div className="admin-pagination-controls">
         {onPageSizeChange && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
+          <div className="admin-pagination-size">
             <span>Số dòng:</span>
             <select
-              value={pageSize}
+              className="admin-pagination-select"
+              value={limit}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              style={{
-                padding: '4px 8px',
-                border: '1px solid #cbd5e1',
-                borderRadius: '6px',
-                fontSize: '0.875rem',
-                backgroundColor: '#ffffff',
-                cursor: 'pointer',
-              }}
+              aria-label="Số dòng mỗi trang"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>
@@ -89,112 +67,97 @@ function AdminPagination({
           </div>
         )}
 
-        {/* Các nút chuyển trang */}
-        <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-          {/* Nút Về đầu */}
+        <nav className="admin-pagination-buttons" aria-label="Phân trang">
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
+            className="btn btn-secondary btn-sm admin-pagination-btn"
             onClick={() => onPageChange(1)}
-            disabled={currentPage <= 1}
+            disabled={page <= 1}
             title="Trang đầu"
-            style={{ minWidth: '32px', padding: '6px 8px' }}
+            aria-label="Trang đầu"
           >
-            <ChevronsLeft size={14} />
+            <ChevronsLeft size={14} aria-hidden="true" />
           </button>
 
-          {/* Nút Trước */}
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => onPageChange(currentPage - 1)}
-            disabled={currentPage <= 1}
+            className="btn btn-secondary btn-sm admin-pagination-btn"
+            onClick={() => onPageChange(page - 1)}
+            disabled={page <= 1}
             title="Trang trước"
-            style={{ minWidth: '32px', padding: '6px 8px' }}
+            aria-label="Trang trước"
           >
-            <ChevronLeft size={14} />
+            <ChevronLeft size={14} aria-hidden="true" />
           </button>
 
-          {/* Dấu ... đầu nếu trang quá xa */}
           {pages[0] > 1 && (
             <>
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
+                className="btn btn-secondary btn-sm admin-pagination-btn"
                 onClick={() => onPageChange(1)}
-                style={{ minWidth: '32px', padding: '6px 10px' }}
               >
                 1
               </button>
-              {pages[0] > 2 && <span style={{ padding: '0 4px', color: '#94a3b8' }}>...</span>}
+              {pages[0] > 2 && <span className="admin-pagination-ellipsis">...</span>}
             </>
           )}
 
-          {/* Các nút số trang */}
           {pages.map((p) => {
-            const isActive = p === currentPage;
+            const isActive = p === page;
             return (
               <button
                 key={p}
                 type="button"
-                className={isActive ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
+                className={`${isActive ? 'btn btn-primary' : 'btn btn-secondary'} btn-sm admin-pagination-btn ${isActive ? 'is-active' : ''}`.trim()}
                 onClick={() => onPageChange(p)}
-                style={{
-                  minWidth: '32px',
-                  padding: '6px 10px',
-                  fontWeight: isActive ? 700 : 500,
-                }}
+                aria-current={isActive ? 'page' : undefined}
               >
                 {p}
               </button>
             );
           })}
 
-          {/* Dấu ... cuối nếu còn trang xa */}
-          {pages[pages.length - 1] < totalPages && (
+          {pages[pages.length - 1] < pagesTotal && (
             <>
-              {pages[pages.length - 1] < totalPages - 1 && (
-                <span style={{ padding: '0 4px', color: '#94a3b8' }}>...</span>
+              {pages[pages.length - 1] < pagesTotal - 1 && (
+                <span className="admin-pagination-ellipsis">...</span>
               )}
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => onPageChange(totalPages)}
-                style={{ minWidth: '32px', padding: '6px 10px' }}
+                className="btn btn-secondary btn-sm admin-pagination-btn"
+                onClick={() => onPageChange(pagesTotal)}
               >
-                {totalPages}
+                {pagesTotal}
               </button>
             </>
           )}
 
-          {/* Nút Sau */}
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => onPageChange(currentPage + 1)}
-            disabled={currentPage >= totalPages}
+            className="btn btn-secondary btn-sm admin-pagination-btn"
+            onClick={() => onPageChange(page + 1)}
+            disabled={page >= pagesTotal}
             title="Trang sau"
-            style={{ minWidth: '32px', padding: '6px 8px' }}
+            aria-label="Trang sau"
           >
-            <ChevronRight size={14} />
+            <ChevronRight size={14} aria-hidden="true" />
           </button>
 
-          {/* Nút Về cuối */}
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => onPageChange(totalPages)}
-            disabled={currentPage >= totalPages}
+            className="btn btn-secondary btn-sm admin-pagination-btn"
+            onClick={() => onPageChange(pagesTotal)}
+            disabled={page >= pagesTotal}
             title="Trang cuối"
-            style={{ minWidth: '32px', padding: '6px 8px' }}
+            aria-label="Trang cuối"
           >
-            <ChevronsRight size={14} />
+            <ChevronsRight size={14} aria-hidden="true" />
           </button>
-        </div>
+        </nav>
       </div>
     </div>
   );
 }
 
 export default AdminPagination;
-

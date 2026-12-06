@@ -2,8 +2,11 @@ import { useState } from 'react';
 import { Card, Form, Button } from 'react-bootstrap';
 import { Image as ImageIcon } from 'lucide-react';
 import articleService from '../api/news.api';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError } from '../../../shared/lib/error-handler';
 
 function ArticleSidebar({ formData, setFormData, categories }) {
+  const { showError } = useAdminFeedback();
   const [uploadingCover, setUploadingCover] = useState(false);
 
   const handleCoverUpload = async (file) => {
@@ -23,7 +26,7 @@ function ArticleSidebar({ formData, setFormData, categories }) {
         },
       }));
     } catch (err) {
-      alert(err.response?.data?.message || 'Upload ảnh bìa thất bại');
+      showError(parseAdminError(err, 'Upload ảnh bìa thất bại').message);
     } finally {
       setUploadingCover(false);
     }
@@ -37,7 +40,7 @@ function ArticleSidebar({ formData, setFormData, categories }) {
         <Card.Body>
           <Form.Group className="mb-3">
             <Form.Label className="fw-semibold">
-              Danh mục <span className="text-danger">*</span>
+              Danh mục <span className="admin-text-danger">*</span>
             </Form.Label>
             <Form.Select
               value={formData.category_id}
@@ -45,7 +48,9 @@ function ArticleSidebar({ formData, setFormData, categories }) {
             >
               <option value="">-- Chọn danh mục --</option>
               {categories.map((c) => (
-                <option key={c._id} value={c._id}>{c.name}</option>
+                <option key={c._id} value={c._id}>
+                  {c.name}
+                </option>
               ))}
             </Form.Select>
           </Form.Group>
@@ -96,7 +101,9 @@ function ArticleSidebar({ formData, setFormData, categories }) {
             onChange={(e) => handleCoverUpload(e.target.files[0])}
             className="mb-2"
           />
-          {uploadingCover && <small className="text-primary d-block mb-2">Đang tải ảnh bìa...</small>}
+          {uploadingCover && (
+            <small className="text-primary d-block mb-2">Đang tải ảnh bìa...</small>
+          )}
           <Form.Control
             size="sm"
             type="text"
@@ -123,7 +130,9 @@ function ArticleSidebar({ formData, setFormData, categories }) {
               name="source_type"
               label="Tự biên tập"
               checked={formData.content_source_type === 'original'}
-              onChange={() => setFormData((prev) => ({ ...prev, content_source_type: 'original' }))}
+              onChange={() =>
+                setFormData((prev) => ({ ...prev, content_source_type: 'original' }))
+              }
             />
             <Form.Check
               type="radio"
@@ -147,7 +156,7 @@ function ArticleSidebar({ formData, setFormData, categories }) {
                     value={src.title}
                     onChange={(e) => {
                       const next = [...formData.sources];
-                      next[i].title = e.target.value;
+                      next[i] = { ...next[i], title: e.target.value };
                       setFormData((prev) => ({ ...prev, sources: next }));
                     }}
                   />
@@ -157,7 +166,7 @@ function ArticleSidebar({ formData, setFormData, categories }) {
                     value={src.url}
                     onChange={(e) => {
                       const next = [...formData.sources];
-                      next[i].url = e.target.value;
+                      next[i] = { ...next[i], url: e.target.value };
                       setFormData((prev) => ({ ...prev, sources: next }));
                     }}
                   />

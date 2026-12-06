@@ -3,21 +3,28 @@ import { ShieldCheck, XCircle } from 'lucide-react';
 import adminCancellationsApi from '../api/cancellations.api';
 import Can from '../../../shared/components/Can';
 import { PERMISSIONS } from '../../../shared/constants/permission-keys';
+import { ConfirmDialog } from '../../../shared/components';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError } from '../../../shared/lib/error-handler';
 
 /**
  * Form Bước 2: Admin / Trưởng phòng có quyền `refund.approve` phê duyệt hoặc từ chối yêu cầu hủy (II.5 #5)
  */
 export default function ApproveForm({ cancellation, onResolved }) {
+  const { showSuccess, showError } = useAdminFeedback();
+
   const defaultFee =
     cancellation?.recommended_fee_percent !== null &&
     cancellation?.recommended_fee_percent !== undefined
       ? cancellation.recommended_fee_percent
-      : cancellation?.cancel_fee_percent ?? 0;
+      : (cancellation?.cancel_fee_percent ?? 0);
 
   const [feePercent, setFeePercent] = useState(String(defaultFee));
   const [approvalNote, setApprovalNote] = useState('');
   const [rejectReason, setRejectReason] = useState('');
+  const [rejectError, setRejectError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [confirmMode, setConfirmMode] = useState(null); // 'APPROVE' | 'REJECT' | null
 
   if (!cancellation || !['PENDING_REVIEW', 'REVIEWED'].includes(cancellation.status)) {
     return null;
@@ -26,48 +33,48 @@ export default function ApproveForm({ cancellation, onResolved }) {
   const totalAmount = Number(cancellation.order_total_amount || 0);
   const paidAmount = Number(cancellation.paid_amount || 0);
   const numericFee = feePercent === '' ? defaultFee : Number(feePercent);
-  const previewFeeAmt = Math.round((totalAmount * (Number.isNaN(numericFee) ? 0 : numericFee)) / 100);
+  const previewFeeAmt = Math.round(
+    (totalAmount * (Number.isNaN(numericFee) ? 0 : numericFee)) / 100,
+  );
   const previewRefund = Math.max(0, paidAmount - previewFeeAmt);
 
-  const handleApprove = async () => {
-    if (
-      !window.confirm(
-        `Phê duyệt hủy đơn hàng này với phí ${numericFee}% (hoàn ${previewRefund.toLocaleString('vi-VN')} đ)? Chỗ ngồi sẽ được giải phóng ngay.`
-      )
-    ) {
+  const handleRequestReject = () => {
+    if (!rejectReason.trim()) {
+      setRejectError('Vui lòng nhập lý do từ chối trước khi bấm Từ chối.');
       return;
     }
+    setRejectError('');
+    setConfirmMode('REJECT');
+  };
+
+  const handleConfirmApprove = async () => {
     try {
       setSubmitting(true);
       await adminCancellationsApi.approveCancellation(cancellation._id, {
         cancel_fee_percent: feePercent === '' ? null : Number(feePercent),
         approval_note: approvalNote.trim(),
       });
-      window.alert('Đã phê duyệt hủy đơn hàng thành công!');
+      showSuccess('Đã phê duyệt hủy đơn hàng thành công!');
+      setConfirmMode(null);
       if (onResolved) await onResolved();
     } catch (err) {
-      window.alert(err?.message || 'Không thể phê duyệt yêu cầu hủy');
+      showError(parseAdminError(err, 'Không thể phê duyệt yêu cầu hủy').message);
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleReject = async () => {
-    const reason = rejectReason.trim();
-    if (!reason) {
-      window.alert('Vui lòng nhập lý do từ chối trước khi bấm Từ chối.');
-      return;
-    }
-    if (!window.confirm('Xác nhận từ chối yêu cầu hủy tour này? Đơn hàng vẫn giữ nguyên hiệu lực.')) {
-      return;
-    }
+  const handleConfirmReject = async () => {
     try {
       setSubmitting(true);
-      await adminCancellationsApi.rejectCancellation(cancellation._id, { reason });
-      window.alert('Đã từ chối yêu cầu hủy tour.');
+      await adminCancellationsApi.rejectCancellation(cancellation._id, {
+        reason: rejectReason.trim(),
+      });
+      showSuccess('Đã từ chối yêu cầu hủy tour.');
+      setConfirmMode(null);
       if (onResolved) await onResolved();
     } catch (err) {
-      window.alert(err?.message || 'Không thể từ chối yêu cầu hủy');
+      showError(parseAdminError(err, 'Không thể từ chối yêu cầu hủy').message);
     } finally {
       setSubmitting(false);
     }
@@ -75,36 +82,18 @@ export default function ApproveForm({ cancellation, onResolved }) {
 
   return (
     <Can perform={PERMISSIONS.REFUND_APPROVE}>
-      <div
-        style={{
-          background: '#f0fdf4',
-          borderRadius: '12px',
-          border: '1px solid #bbf7d0',
-          padding: '20px',
-        }}
-      >
-        <h3
-          style={{
-            margin: '0 0 8px 0',
-            fontSize: '15.5px',
-            fontWeight: 700,
-            color: '#166534',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-          }}
-        >
+      <div className="admin-step-card admin-step-card--success">
+        <h3 className="admin-step-title">
           <ShieldCheck size={17} /> Bước 2: Phê duyệt hoặc Từ chối hủy tour
         </h3>
-        <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: '#14532d' }}>
-          Khi phê duyệt, hệ thống sẽ chuyển đơn sang <strong>CANCELLED</strong>, tự động giải phóng chỗ ngồi, hoàn lượt coupon và khởi tạo bản ghi hoàn tiền (nếu có).
+        <p className="admin-step-desc">
+          Khi phê duyệt, hệ thống sẽ chuyển đơn sang <strong>CANCELLED</strong>, tự động giải phóng
+          chỗ ngồi, hoàn lượt coupon và khởi tạo bản ghi hoàn tiền (nếu có).
         </p>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
+        <div className="admin-grid-2" style={{ marginBottom: '12px' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '4px' }}>
-              Mức phí hủy chốt (%)
-            </label>
+            <label className="form-label">Mức phí hủy chốt (%)</label>
             <input
               type="number"
               min="0"
@@ -116,19 +105,17 @@ export default function ApproveForm({ cancellation, onResolved }) {
             />
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-            <div style={{ fontSize: '13px', color: '#334155' }}>
+            <div className="admin-cell-sub">
               Số tiền hoàn chốt:{' '}
-              <strong style={{ color: '#15803d', fontSize: '15px' }}>
+              <strong className="admin-text-success" style={{ fontSize: '0.95rem' }}>
                 {previewRefund.toLocaleString('vi-VN')} đ
               </strong>
             </div>
           </div>
         </div>
 
-        <div style={{ marginBottom: '14px' }}>
-          <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '4px' }}>
-            Ghi chú phê duyệt (nếu duyệt)
-          </label>
+        <div className="form-group">
+          <label className="form-label">Ghi chú phê duyệt (nếu duyệt)</label>
           <input
             type="text"
             className="form-control"
@@ -139,65 +126,72 @@ export default function ApproveForm({ cancellation, onResolved }) {
           />
         </div>
 
-        <div style={{ marginBottom: '14px' }}>
-          <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '4px', color: '#991b1b' }}>
+        <div className="form-group">
+          <label className="form-label admin-text-danger">
             Lý do từ chối (bắt buộc nếu bấm Từ chối)
           </label>
           <input
             type="text"
-            className="form-control"
+            className={`form-control ${rejectError ? 'is-invalid' : ''}`.trim()}
             placeholder="Nhập lý do từ chối gửi tới khách hàng..."
             value={rejectReason}
-            onChange={(e) => setRejectReason(e.target.value)}
+            onChange={(e) => {
+              setRejectReason(e.target.value);
+              if (rejectError) setRejectError('');
+            }}
             maxLength={1000}
           />
+          {rejectError && (
+            <span className="admin-field-error" role="alert">
+              {rejectError}
+            </span>
+          )}
         </div>
 
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+        <div className="admin-row-gap-sm" style={{ flexWrap: 'wrap' }}>
           <button
             type="button"
+            className="btn btn-success"
             disabled={submitting}
-            onClick={handleApprove}
-            style={{
-              padding: '8px 16px',
-              borderRadius: '8px',
-              border: 'none',
-              background: '#16a34a',
-              color: '#ffffff',
-              fontWeight: 700,
-              fontSize: '13.5px',
-              cursor: submitting ? 'not-allowed' : 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
+            onClick={() => setConfirmMode('APPROVE')}
           >
             <ShieldCheck size={15} />
-            {submitting ? 'Đang xử lý...' : 'Phê duyệt hủy tour'}
+            <span>{submitting ? 'Đang xử lý...' : 'Phê duyệt hủy tour'}</span>
           </button>
 
           <button
             type="button"
+            className="btn btn-outline-danger"
             disabled={submitting}
-            onClick={handleReject}
-            style={{
-              padding: '8px 16px',
-              borderRadius: '8px',
-              border: '1px solid #fecaca',
-              background: '#fef2f2',
-              color: '#dc2626',
-              fontWeight: 700,
-              fontSize: '13.5px',
-              cursor: submitting ? 'not-allowed' : 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
+            onClick={handleRequestReject}
           >
-            <XCircle size={15} /> Từ chối yêu cầu
+            <XCircle size={15} />
+            <span>Từ chối yêu cầu</span>
           </button>
         </div>
       </div>
+
+      <ConfirmDialog
+        show={confirmMode === 'APPROVE'}
+        title="Phê duyệt hủy tour"
+        message={`Phê duyệt hủy đơn hàng này với phí ${numericFee}% (hoàn ${previewRefund.toLocaleString('vi-VN')} đ)? Chỗ ngồi sẽ được giải phóng ngay.`}
+        confirmText="Phê duyệt hủy"
+        variant="primary"
+        loading={submitting}
+        onConfirm={handleConfirmApprove}
+        onCancel={() => !submitting && setConfirmMode(null)}
+      />
+
+      <ConfirmDialog
+        show={confirmMode === 'REJECT'}
+        title="Từ chối yêu cầu hủy tour"
+        message="Xác nhận từ chối yêu cầu hủy tour này? Đơn hàng vẫn giữ nguyên hiệu lực."
+        confirmText="Từ chối yêu cầu"
+        variant="danger"
+        loading={submitting}
+        onConfirm={handleConfirmReject}
+        onCancel={() => !submitting && setConfirmMode(null)}
+      />
     </Can>
   );
 }

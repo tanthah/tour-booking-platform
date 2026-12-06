@@ -1,13 +1,30 @@
 import { useState, useEffect, useMemo } from 'react';
-import { X, ShieldCheck, Lock, AlertTriangle, Save } from 'lucide-react';
+import { ShieldCheck, Lock, AlertTriangle, Save } from 'lucide-react';
 import rbacApi from '../api/rbac.api';
 import { PERMISSION_LEVELS } from '../../../shared/constants/permission-keys';
+import {
+  AdminModal,
+  StatCard,
+  StatusBadge,
+  LoadingState,
+  GlobalAlert,
+} from '../../../shared/components';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
 
 /**
  * Modal Quyền hiệu lực & Permission Overrides dành cho Admin (FR-AD-05, FR-UI-09)
  * Đọc đúng group.module / group.name, hiển thị quyền nền, trần phòng, vượt trần, lý do, hạn và cờ khóa.
  */
-export default function EffectivePermissionsModal({ staff, catalog, onClose, onSaved }) {
+export default function EffectivePermissionsModal({
+  show = true,
+  staff,
+  catalog,
+  onClose,
+  onSaved,
+}) {
+  const { showSuccess } = useAdminFeedback();
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -18,11 +35,17 @@ export default function EffectivePermissionsModal({ staff, catalog, onClose, onS
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const staffId = staff?._id;
+
   useEffect(() => {
-    const load = async () => {
+    if (!show || !staffId) return;
+    let active = true;
+    async function load() {
       try {
         setLoading(true);
-        const res = await rbacApi.getStaffPermissions(staff._id);
+        setError('');
+        const res = await rbacApi.getStaffPermissions(staffId);
+        if (!active) return;
         const d = res?.data;
         setData(d);
         const map = {};
@@ -39,13 +62,17 @@ export default function EffectivePermissionsModal({ staff, catalog, onClose, onS
         });
         setOverrideMap(map);
       } catch (err) {
-        setError(err?.message || 'Không thể tải quyền hiệu lực');
+        if (!active || isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Không thể tải quyền hiệu lực').message);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
-    };
+    }
     load();
-  }, [staff._id]);
+    return () => {
+      active = false;
+    };
+  }, [show, staffId]);
 
   const ceilingSet = useMemo(() => new Set(data?.ceiling_permissions || []), [data]);
   const baseSet = useMemo(() => new Set(data?.base_permissions || []), [data]);
@@ -109,12 +136,12 @@ export default function EffectivePermissionsModal({ staff, catalog, onClose, onS
         reason: reason.trim(),
         version: data?.user?.version,
       });
-      window.alert('Cập nhật quyền riêng (overrides) thành công!');
+      showSuccess('Cập nhật quyền riêng (overrides) thành công!');
       if (onSaved) onSaved();
       onClose();
     } catch (err) {
       const extra = err?.missing ? ` (Thiếu: ${err.missing.join(', ')})` : '';
-      setError(`${err?.message || 'Lỗi khi lưu quyền'}${extra}`);
+      setError(`${parseAdminError(err, 'Lỗi khi lưu quyền').message}${extra}`);
     } finally {
       setSaving(false);
     }
@@ -138,185 +165,215 @@ export default function EffectivePermissionsModal({ staff, catalog, onClose, onS
       .filter((g) => g.permissions.length > 0);
   }, [catalog, search]);
 
+  if (!staff) return null;
+
+  const canEditOverrides = !loading && data && !data.is_admin && data.department;
+
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
-      <div style={{ width: '100%', maxWidth: '900px', maxHeight: '90vh', background: '#fff', borderRadius: '14px', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <ShieldCheck size={22} color="#2563eb" />
-            <div>
-              <div style={{ fontWeight: 700, fontSize: '16px' }}>Quyền hiệu lực & Ngoại lệ — {staff.full_name}</div>
-              <div style={{ fontSize: '12px', color: '#64748b' }}>
-                {staff.email} • {data?.department ? `Phòng ${data.department.name} (${data.position || 'MEMBER'})` : data?.is_admin ? 'Quản trị viên (Toàn quyền)' : 'Chưa thuộc phòng ban'}
-              </div>
-            </div>
-          </div>
-          <button type="button" onClick={onClose} style={{ color: '#64748b' }}><X size={20} /></button>
-        </div>
-
-        <div style={{ padding: '18px 20px', overflowY: 'auto', flex: 1 }}>
-          {loading ? (
-            <div style={{ textAlign: 'center', padding: '32px', color: '#64748b' }}>Đang tải dữ liệu phân quyền...</div>
-          ) : data?.is_admin ? (
-            <div style={{ background: '#eff6ff', padding: '18px', borderRadius: '10px', color: '#1e40af' }}>
-              Tài khoản Quản trị viên (Admin) luôn sở hữu toàn bộ <strong>{data.effective_permissions.length}</strong> quyền hệ thống và không áp dụng ngoại lệ.
-            </div>
-          ) : !data?.department ? (
-            <div style={{ background: '#fef3c7', padding: '18px', borderRadius: '10px', color: '#92400e' }}>
-              Nhân viên chưa được gán vào phòng ban nào nên chưa thể cấu hình quyền (BR-02). Hãy gán phòng ban trước.
-            </div>
-          ) : (
-            <>
-              {/* Tóm tắt */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', marginBottom: '14px' }}>
-                <div style={{ background: '#f8fafc', padding: '10px 12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                  <div style={{ fontSize: '11px', color: '#64748b' }}>Trần phòng ban</div>
-                  <div style={{ fontSize: '18px', fontWeight: 700 }}>{data.ceiling_permissions.length}</div>
-                </div>
-                <div style={{ background: '#f0fdf4', padding: '10px 12px', borderRadius: '8px', border: '1px solid #bbf7d0' }}>
-                  <div style={{ fontSize: '11px', color: '#15803d' }}>Quyền nền (TP)</div>
-                  <div style={{ fontSize: '18px', fontWeight: 700, color: '#166534' }}>{data.base_permissions.length}</div>
-                </div>
-                <div style={{ background: '#eff6ff', padding: '10px 12px', borderRadius: '8px', border: '1px solid #bfdbfe' }}>
-                  <div style={{ fontSize: '11px', color: '#1d4ed8' }}>Hiệu lực hiện tại</div>
-                  <div style={{ fontSize: '18px', fontWeight: 700, color: '#1e40af' }}>{data.effective_permissions.length}</div>
-                </div>
-                <div style={{ background: '#fef2f2', padding: '10px 12px', borderRadius: '8px', border: '1px solid #fecaca' }}>
-                  <div style={{ fontSize: '11px', color: '#b91c1c' }}>Vượt trần (vô hiệu)</div>
-                  <div style={{ fontSize: '18px', fontWeight: 700, color: '#991b1b' }}>{data.out_of_ceiling_permissions.length}</div>
-                </div>
-              </div>
-
-              {data.out_of_ceiling_permissions.length > 0 && (
-                <div style={{ background: '#fffbeb', border: '1px solid #fcd34d', color: '#92400e', padding: '10px 12px', borderRadius: '8px', fontSize: '12px', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <AlertTriangle size={16} />
-                  <span>Các mã vượt trần (đang bị vô hiệu do trần phòng thu hẹp): {data.out_of_ceiling_permissions.join(', ')}</span>
-                </div>
-              )}
-
-              {error && (
-                <div style={{ background: '#fee2e2', color: '#b91c1c', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', marginBottom: '12px' }}>
-                  {error}
-                </div>
-              )}
-
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Tìm mã quyền..."
-                style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', marginBottom: '12px' }}
-              />
-
-              <div style={{ display: 'grid', gap: '12px' }}>
-                {filteredGroups.map((group) => (
-                  <div key={group.module} style={{ border: '1px solid #e2e8f0', borderRadius: '10px', overflow: 'hidden' }}>
-                    <div style={{ background: '#f8fafc', padding: '8px 14px', fontWeight: 700, fontSize: '13px', borderBottom: '1px solid #e2e8f0' }}>
-                      {group.name}
-                    </div>
-                    <div style={{ padding: '8px 14px', display: 'grid', gap: '6px' }}>
-                      {group.permissions.map((perm) => {
-                        const inCeiling = ceilingSet.has(perm.code);
-                        const inBase = baseSet.has(perm.code);
-                        const isEff = effectiveSet.has(perm.code);
-                        const ov = overrideMap[perm.code];
-
-                        return (
-                          <div
-                            key={perm.code}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              gap: '10px',
-                              padding: '6px 8px',
-                              borderRadius: '6px',
-                              background: !inCeiling ? '#f8fafc' : ov?.effect === 'DENY' ? '#fef2f2' : ov?.effect === 'ALLOW' ? '#eff6ff' : '#fff',
-                              opacity: !inCeiling ? 0.65 : 1,
-                              fontSize: '13px',
-                              flexWrap: 'wrap',
-                            }}
-                          >
-                            <div style={{ flex: 1, minWidth: '220px' }}>
-                              <div style={{ fontWeight: 500, display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                                <span>{perm.label || perm.name}</span>
-                                {inBase && <span style={{ background: '#dcfce7', color: '#166534', fontSize: '10px', padding: '1px 6px', borderRadius: '999px' }}>Quyền nền</span>}
-                                {isEff && <span style={{ background: '#dbeafe', color: '#1e40af', fontSize: '10px', padding: '1px 6px', borderRadius: '999px' }}>Hiệu lực</span>}
-                                {!inCeiling && <span style={{ background: '#fee2e2', color: '#991b1b', fontSize: '10px', padding: '1px 6px', borderRadius: '999px' }}>Ngoài trần</span>}
-                              </div>
-                              <div style={{ fontSize: '11px', color: '#64748b', fontFamily: 'monospace' }}>
-                                {perm.code}
-                                {ov?.granted_by?.full_name ? ` • Cấp bởi: ${ov.granted_by.full_name}` : ''}
-                              </div>
-                            </div>
-
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <select
-                                disabled={!inCeiling}
-                                value={ov?.effect || ''}
-                                onChange={(e) => setItemEffect(perm.code, e.target.value)}
-                                style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }}
-                              >
-                                <option value="">Mặc định</option>
-                                <option value="ALLOW">ALLOW (Cấp)</option>
-                                <option value="DENY">DENY (Chặn)</option>
-                              </select>
-
-                              {ov && (
-                                <>
-                                  <input
-                                    type="date"
-                                    value={ov.expires_at || ''}
-                                    onChange={(e) => setExpiry(perm.code, e.target.value)}
-                                    title="Hạn hiệu lực (tùy chọn)"
-                                    style={{ padding: '3px 6px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '11px' }}
-                                  />
-                                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '11px', color: '#b91c1c', cursor: 'pointer' }} title="Khóa không cho Trưởng phòng gỡ">
-                                    <input
-                                      type="checkbox"
-                                      checked={Boolean(ov.locked_by_admin)}
-                                      onChange={() => toggleLock(perm.code)}
-                                    />
-                                    <Lock size={12} /> Khóa
-                                  </label>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-
-        {!loading && data && !data.is_admin && data.department && (
-          <div style={{ padding: '14px 20px', borderTop: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+    <AdminModal
+      show={show}
+      onClose={onClose}
+      size="xl"
+      loading={saving}
+      title={
+        <span className="admin-row-gap-sm">
+          <ShieldCheck size={20} className="admin-text-primary" />
+          <span>Quyền hiệu lực &amp; Ngoại lệ — {staff.full_name}</span>
+        </span>
+      }
+      subtitle={`${staff.email} • ${
+        data?.department
+          ? `Phòng ${data.department.name} (${data.position || 'MEMBER'})`
+          : data?.is_admin
+            ? 'Quản trị viên (Toàn quyền)'
+            : 'Chưa thuộc phòng ban'
+      }`}
+      footer={
+        canEditOverrides ? (
+          <div
+            className="admin-row-gap-sm"
+            style={{ width: '100%', flexWrap: 'wrap', justifyContent: 'space-between' }}
+          >
             <input
               type="text"
+              className="form-control"
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => {
+                setReason(e.target.value);
+                if (error) setError('');
+              }}
               placeholder="Lý do thay đổi quyền (bắt buộc tối thiểu 10 ký tự)..."
-              style={{ flex: 1, minWidth: '240px', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+              style={{ flex: 1, minWidth: '240px' }}
             />
-            <button type="button" onClick={onClose} style={{ padding: '9px 14px', borderRadius: '8px', background: '#e2e8f0', fontWeight: 600, fontSize: '13px' }}>
-              Hủy
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleSave}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 18px', borderRadius: '8px', background: '#2563eb', color: '#fff', fontWeight: 600, fontSize: '13px' }}
-            >
-              <Save size={15} />
-              {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
-            </button>
+            <div className="admin-row-gap-sm">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={onClose}
+                disabled={saving}
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={saving}
+                onClick={handleSave}
+              >
+                <Save size={15} />
+                <span>{saving ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
+              </button>
+            </div>
           </div>
-        )}
-      </div>
-    </div>
+        ) : (
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            Đóng
+          </button>
+        )
+      }
+    >
+      {loading ? (
+        <LoadingState compact message="Đang tải dữ liệu phân quyền..." />
+      ) : data?.is_admin ? (
+        <div className="admin-info-box" style={{ padding: '16px' }}>
+          Tài khoản Quản trị viên (Admin) luôn sở hữu toàn bộ{' '}
+          <strong>{data.effective_permissions.length}</strong> quyền hệ thống và không áp dụng ngoại
+          lệ.
+        </div>
+      ) : !data?.department ? (
+        <div className="admin-warning-box" style={{ padding: '16px' }}>
+          Nhân viên chưa được gán vào phòng ban nào nên chưa thể cấu hình quyền (BR-02). Hãy gán
+          phòng ban trước.
+        </div>
+      ) : (
+        <div className="admin-stack-sm">
+          <div className="admin-grid-4">
+            <StatCard
+              label="Trần phòng ban"
+              value={data.ceiling_permissions.length}
+              tone="neutral"
+            />
+            <StatCard label="Quyền nền (TP)" value={data.base_permissions.length} tone="success" />
+            <StatCard
+              label="Hiệu lực hiện tại"
+              value={data.effective_permissions.length}
+              tone="primary"
+            />
+            <StatCard
+              label="Vượt trần (vô hiệu)"
+              value={data.out_of_ceiling_permissions.length}
+              tone="danger"
+            />
+          </div>
+
+          {data.out_of_ceiling_permissions.length > 0 && (
+            <div className="admin-warning-box">
+              <AlertTriangle size={16} />
+              <span>
+                Các mã vượt trần (đang bị vô hiệu do trần phòng thu hẹp):{' '}
+                {data.out_of_ceiling_permissions.join(', ')}
+              </span>
+            </div>
+          )}
+
+          {error && (
+            <GlobalAlert variant="error" message={error} onDismiss={() => setError('')} />
+          )}
+
+          <input
+            type="text"
+            className="form-control"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Tìm mã quyền..."
+          />
+
+          <div className="admin-stack-sm">
+            {filteredGroups.map((group) => (
+              <div key={group.module} className="admin-perm-group">
+                <div className="admin-perm-group-header">{group.name}</div>
+                <div style={{ padding: '8px 14px' }} className="admin-stack-sm">
+                  {group.permissions.map((perm) => {
+                    const inCeiling = ceilingSet.has(perm.code);
+                    const inBase = baseSet.has(perm.code);
+                    const isEff = effectiveSet.has(perm.code);
+                    const ov = overrideMap[perm.code];
+
+                    const rowClass = !inCeiling
+                      ? 'is-out'
+                      : ov?.effect === 'DENY'
+                        ? 'is-deny'
+                        : ov?.effect === 'ALLOW'
+                          ? 'is-allow'
+                          : '';
+
+                    return (
+                      <div key={perm.code} className={`admin-override-row ${rowClass}`.trim()}>
+                        <div style={{ flex: 1, minWidth: '220px' }}>
+                          <div
+                            className="admin-row-gap-sm"
+                            style={{ flexWrap: 'wrap', gap: '6px', fontWeight: 500 }}
+                          >
+                            <span>{perm.label || perm.name}</span>
+                            {inBase && <StatusBadge tone="success" label="Quyền nền" />}
+                            {isEff && <StatusBadge tone="primary" label="Hiệu lực" />}
+                            {!inCeiling && <StatusBadge tone="danger" label="Ngoài trần" />}
+                          </div>
+                          <div className="admin-cell-sub admin-mono">
+                            {perm.code}
+                            {ov?.granted_by?.full_name
+                              ? ` • Cấp bởi: ${ov.granted_by.full_name}`
+                              : ''}
+                          </div>
+                        </div>
+
+                        <div className="admin-row-gap-sm" style={{ flexWrap: 'wrap', gap: '6px' }}>
+                          <select
+                            disabled={!inCeiling}
+                            value={ov?.effect || ''}
+                            onChange={(e) => setItemEffect(perm.code, e.target.value)}
+                            className="form-control"
+                            style={{ width: 'auto', padding: '4px 8px', fontSize: '0.78rem' }}
+                          >
+                            <option value="">Mặc định</option>
+                            <option value="ALLOW">ALLOW (Cấp)</option>
+                            <option value="DENY">DENY (Chặn)</option>
+                          </select>
+
+                          {ov && (
+                            <>
+                              <input
+                                type="date"
+                                value={ov.expires_at || ''}
+                                onChange={(e) => setExpiry(perm.code, e.target.value)}
+                                title="Hạn hiệu lực (tùy chọn)"
+                                className="form-control"
+                                style={{ width: 'auto', padding: '3px 6px', fontSize: '0.75rem' }}
+                              />
+                              <label
+                                className="admin-row-gap-sm admin-text-danger"
+                                style={{ gap: '3px', fontSize: '0.75rem', cursor: 'pointer' }}
+                                title="Khóa không cho Trưởng phòng gỡ"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(ov.locked_by_admin)}
+                                  onChange={() => toggleLock(perm.code)}
+                                />
+                                <Lock size={12} /> Khóa
+                              </label>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </AdminModal>
   );
 }

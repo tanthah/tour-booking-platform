@@ -1,109 +1,128 @@
 import { useState, useEffect } from 'react';
-import { Modal, Button, Spinner, Alert, Badge } from 'react-bootstrap';
 import { Clock, MessageSquare, CheckCircle, AlertTriangle, Send, Archive } from 'lucide-react';
 import articleService from '../api/news.api';
+import {
+  AdminModal,
+  StatusBadge,
+  LoadingState,
+  ErrorState,
+  EmptyState,
+} from '../../../shared/components';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
 
-function getActionMeta(action) {
-  switch (action) {
-    case 'SUBMITTED':
-      return { label: 'Gửi duyệt bài', icon: <Send size={15} className="text-warning" />, bg: 'warning', textDark: true };
-    case 'APPROVED':
-      return { label: 'Phê duyệt', icon: <CheckCircle size={15} className="text-success" />, bg: 'success', textDark: false };
-    case 'CHANGES_REQUESTED':
-      return { label: 'Yêu cầu chỉnh sửa', icon: <AlertTriangle size={15} className="text-danger" />, bg: 'danger', textDark: false };
-    case 'PUBLISHED':
-      return { label: 'Xuất bản', icon: <CheckCircle size={15} className="text-primary" />, bg: 'primary', textDark: false };
-    case 'ARCHIVED':
-      return { label: 'Lưu trữ', icon: <Archive size={15} className="text-secondary" />, bg: 'secondary', textDark: false };
-    case 'ASSIGNED':
-      return { label: 'Phân công', icon: <Clock size={15} className="text-info" />, bg: 'info', textDark: true };
-    case 'UNASSIGNED':
-      return { label: 'Hủy phân công', icon: <Clock size={15} className="text-muted" />, bg: 'light', textDark: true };
-    default:
-      return { label: action, icon: <Clock size={15} className="text-muted" />, bg: 'secondary', textDark: false };
-  }
-}
+const ACTION_META = {
+  SUBMITTED: { label: 'Gửi duyệt bài', Icon: Send, tone: 'warning', iconClass: 'admin-text-accent' },
+  APPROVED: { label: 'Phê duyệt', Icon: CheckCircle, tone: 'success', iconClass: 'admin-text-success' },
+  CHANGES_REQUESTED: {
+    label: 'Yêu cầu chỉnh sửa',
+    Icon: AlertTriangle,
+    tone: 'danger',
+    iconClass: 'admin-text-danger',
+  },
+  PUBLISHED: { label: 'Xuất bản', Icon: CheckCircle, tone: 'primary', iconClass: 'admin-text-primary' },
+  ARCHIVED: { label: 'Lưu trữ', Icon: Archive, tone: 'neutral', iconClass: 'admin-text-muted' },
+  ASSIGNED: { label: 'Phân công', Icon: Clock, tone: 'info', iconClass: 'admin-text-primary' },
+  UNASSIGNED: { label: 'Hủy phân công', Icon: Clock, tone: 'neutral', iconClass: 'admin-text-muted' },
+};
 
 function ArticleHistoryModal({ show, onHide, article }) {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const articleId = article?._id;
 
   useEffect(() => {
-    if (show && article?._id) {
-      const fetchHistory = async () => {
-        try {
-          setLoading(true);
-          setError('');
-          const res = await articleService.getReviewHistory(article._id);
-          setHistory(res.data || []);
-        } catch (err) {
-          setError(err.response?.data?.message || 'Không thể tải lịch sử duyệt bài');
-        } finally {
-          setLoading(false);
-        }
-      };
-      fetchHistory();
+    if (!show || !articleId) return;
+    let active = true;
+    async function fetchHistory() {
+      try {
+        setLoading(true);
+        setError('');
+        const res = await articleService.getReviewHistory(articleId);
+        if (!active) return;
+        setHistory(res.data || []);
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Không thể tải lịch sử duyệt bài').message);
+      } finally {
+        if (active) setLoading(false);
+      }
     }
-  }, [show, article]);
+    fetchHistory();
+    return () => {
+      active = false;
+    };
+  }, [show, articleId, reloadKey]);
 
   return (
-    <Modal show={show} onHide={onHide} size="lg" centered>
-      <Modal.Header closeButton>
-        <Modal.Title className="h5 fw-bold d-flex align-items-center gap-2">
-          <Clock size={20} className="text-primary" />
-          Lịch sử duyệt bài: {article?.title}
-        </Modal.Title>
-      </Modal.Header>
-      <Modal.Body className="p-3">
-        {error && <Alert variant="danger">{error}</Alert>}
-        {loading ? (
-          <div className="text-center py-4">
-            <Spinner animation="border" variant="primary" />
-            <p className="mt-2 text-muted small">Đang tải lịch sử...</p>
-          </div>
-        ) : history.length === 0 ? (
-          <div className="text-center py-4 text-muted">
-            Chưa có ghi nhận xét duyệt nào cho bài viết này.
-          </div>
-        ) : (
-          <div className="timeline-list d-flex flex-column gap-3">
-            {history.map((item) => {
-              const meta = getActionMeta(item.action);
-              return (
-                <div key={item._id} className="border rounded p-3 bg-light shadow-sm">
-                  <div className="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-                    <div className="d-flex align-items-center gap-2">
-                      {meta.icon}
-                      <Badge bg={meta.bg} text={meta.textDark ? 'dark' : 'white'} className="fw-semibold">
-                        {meta.label}
-                      </Badge>
-                      <span className="fw-bold text-dark small">
-                        {item.reviewer_id?.full_name || item.reviewer_id?.email || 'Hệ thống'}
-                      </span>
-                    </div>
-                    <small className="text-muted">
-                      {new Date(item.created_at).toLocaleString('vi-VN')}
-                    </small>
-                  </div>
-                  {item.comment && (
-                    <div className="p-2 rounded bg-white border small text-secondary mt-1">
-                      <MessageSquare size={13} className="me-1 text-muted" />
-                      {item.comment}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Modal.Body>
-      <Modal.Footer>
-        <Button variant="secondary" size="sm" onClick={onHide}>
+    <AdminModal
+      show={show}
+      onClose={onHide}
+      size="lg"
+      title={
+        <span className="admin-row-gap-sm">
+          <Clock size={18} className="admin-text-primary" />
+          <span>Lịch sử duyệt bài: {article?.title}</span>
+        </span>
+      }
+      footer={
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onHide}>
           Đóng
-        </Button>
-      </Modal.Footer>
-    </Modal>
+        </button>
+      }
+    >
+      {loading ? (
+        <LoadingState compact message="Đang tải lịch sử..." />
+      ) : error ? (
+        <ErrorState
+          compact
+          title="Không thể tải lịch sử duyệt bài"
+          message={error}
+          onRetry={() => setReloadKey((k) => k + 1)}
+        />
+      ) : history.length === 0 ? (
+        <EmptyState compact title="Chưa có ghi nhận xét duyệt nào cho bài viết này." />
+      ) : (
+        <div className="admin-stack-sm">
+          {history.map((item) => {
+            const meta = ACTION_META[item.action] || {
+              label: item.action,
+              Icon: Clock,
+              tone: 'neutral',
+              iconClass: 'admin-text-muted',
+            };
+            const IconComp = meta.Icon;
+            return (
+              <div key={item._id} className="admin-subcard admin-subcard--muted">
+                <div className="admin-kv-row" style={{ flexWrap: 'wrap', marginBottom: '6px' }}>
+                  <div className="admin-row-gap-sm" style={{ flexWrap: 'wrap' }}>
+                    <IconComp size={15} className={meta.iconClass} />
+                    <StatusBadge tone={meta.tone} label={meta.label} />
+                    <span className="admin-cell-strong" style={{ fontSize: '0.85rem' }}>
+                      {item.reviewer_id?.full_name || item.reviewer_id?.email || 'Hệ thống'}
+                    </span>
+                  </div>
+                  <span className="admin-cell-sub">
+                    {new Date(item.created_at).toLocaleString('vi-VN')}
+                  </span>
+                </div>
+                {item.comment && (
+                  <div
+                    className="admin-subcard admin-row-gap-sm"
+                    style={{ fontSize: '0.8125rem', alignItems: 'flex-start', marginTop: '4px' }}
+                  >
+                    <MessageSquare size={14} className="admin-text-muted" style={{ flexShrink: 0, marginTop: '2px' }} />
+                    <span>{item.comment}</span>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </AdminModal>
   );
 }
 

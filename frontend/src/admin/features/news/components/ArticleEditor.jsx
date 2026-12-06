@@ -12,14 +12,17 @@ import {
   Trash2,
 } from 'lucide-react';
 import articleService from '../api/news.api';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError } from '../../../shared/lib/error-handler';
 
-const generateId = () => `b_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+const generateId = () => `b_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
 function ArticleEditor({ blocks = [], onChange }) {
+  const { showError } = useAdminFeedback();
   const [uploadingBlockId, setUploadingBlockId] = useState(null);
 
   const addBlock = (type) => {
-    let newBlock = { id: generateId(), type, data: {} };
+    const newBlock = { id: generateId(), type, data: {} };
     if (type === 'header') newBlock.data = { text: '', level: 2 };
     else if (type === 'paragraph') newBlock.data = { text: '' };
     else if (type === 'image') newBlock.data = { file: { url: '' }, caption: '', alt: '' };
@@ -65,7 +68,7 @@ function ArticleEditor({ blocks = [], onChange }) {
         alt: file.name.replace(/\.[^/.]+$/, ''),
       });
     } catch (error) {
-      alert(error.response?.data?.message || 'Upload ảnh thất bại');
+      showError(parseAdminError(error, 'Upload ảnh thất bại').message);
     } finally {
       setUploadingBlockId(null);
     }
@@ -244,7 +247,9 @@ function ArticleEditor({ blocks = [], onChange }) {
                           variant="outline-danger"
                           className="p-1"
                           onClick={() => {
-                            const newItems = (block.data.items || []).filter((_, i) => i !== itemIdx);
+                            const newItems = (block.data.items || []).filter(
+                              (_, i) => i !== itemIdx,
+                            );
                             updateBlock(index, { items: newItems });
                           }}
                         >

@@ -1,157 +1,253 @@
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Badge, Alert, Spinner } from 'react-bootstrap';
 import { Eye } from 'lucide-react';
 import supportAdminService from '../api/support.api';
+import {
+  AdminFilterBar,
+  AdminDataTable,
+  StatusBadge,
+  AdminModal,
+  GlobalAlert,
+} from '../../../shared/components';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
 
 const STATUS_MAP = {
-  new: { label: 'Mới', bg: 'danger' },
-  processing: { label: 'Đang xử lý', bg: 'warning' },
-  resolved: { label: 'Đã xử lý', bg: 'success' },
+  new: { label: 'Mới', tone: 'danger' },
+  processing: { label: 'Đang xử lý', tone: 'warning' },
+  resolved: { label: 'Đã xử lý', tone: 'success' },
 };
 
 const ContactManagementTab = () => {
+  const { showSuccess, showError } = useAdminFeedback();
+
   const [contacts, setContacts] = useState([]);
   const [statusFilter, setStatusFilter] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+
   const [selected, setSelected] = useState(null);
   const [editStatus, setEditStatus] = useState('new');
   const [adminNote, setAdminNote] = useState('');
+  const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [feedback, setFeedback] = useState({ type: '', text: '' });
-
-  const loadContacts = async (status = statusFilter) => {
-    setLoading(true);
-    try {
-      const res = await supportAdminService.getContacts(status);
-      setContacts(res.data || []);
-    } catch (err) {
-      setFeedback({ type: 'danger', text: err.message || 'Không thể tải danh sách liên hệ.' });
-    } finally {
-      setLoading(false);
-    }
-  };
 
   useEffect(() => {
-    loadContacts(statusFilter);
-  }, [statusFilter]);
+    let active = true;
+    async function loadContacts() {
+      setLoading(true);
+      setError('');
+      try {
+        const res = await supportAdminService.getContacts(statusFilter);
+        if (!active) return;
+        setContacts(res.data || []);
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Không thể tải danh sách liên hệ.').message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadContacts();
+    return () => {
+      active = false;
+    };
+  }, [statusFilter, reloadKey]);
 
   const openDetail = (item) => {
     setSelected(item);
     setEditStatus(item.status || 'new');
     setAdminNote(item.admin_note || '');
+    setSaveError('');
   };
 
   const handleUpdate = async (e) => {
     e.preventDefault();
     if (!selected) return;
     setSaving(true);
+    setSaveError('');
     try {
-      await supportAdminService.updateContact(selected._id, { status: editStatus, admin_note: adminNote });
-      setFeedback({ type: 'success', text: 'Cập nhật trạng thái liên hệ thành công!' });
+      await supportAdminService.updateContact(selected._id, {
+        status: editStatus,
+        admin_note: adminNote,
+      });
+      showSuccess('Cập nhật trạng thái liên hệ thành công!');
       setSelected(null);
-      await loadContacts(statusFilter);
+      setReloadKey((k) => k + 1);
     } catch (err) {
-      setFeedback({ type: 'danger', text: err.message || 'Cập nhật thất bại.' });
+      const msg = parseAdminError(err, 'Cập nhật thất bại.').message;
+      setSaveError(msg);
+      showError(msg);
     } finally {
       setSaving(false);
     }
   };
 
+  const columns = [
+    {
+      key: 'customer',
+      title: 'Khách hàng',
+      render: (item) => (
+        <div>
+          <div className="admin-cell-strong">{item.full_name}</div>
+          <div className="admin-cell-sub">
+            {item.email} {item.phone ? `• ${item.phone}` : ''}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'subject',
+      title: 'Chủ đề',
+      render: (item) => item.subject,
+    },
+    {
+      key: 'created_at',
+      title: 'Thời gian',
+      width: '160px',
+      render: (item) => (
+        <span className="admin-cell-sub">
+          {new Date(item.created_at).toLocaleString('vi-VN')}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      title: 'Trạng thái',
+      width: '130px',
+      align: 'center',
+      render: (item) => <StatusBadge status={item.status || 'new'} statusMap={STATUS_MAP} />,
+    },
+    {
+      key: 'actions',
+      title: 'Chi tiết',
+      width: '110px',
+      align: 'right',
+      render: (item) => (
+        <button
+          type="button"
+          className="btn btn-outline-primary btn-sm"
+          onClick={() => openDetail(item)}
+        >
+          <Eye size={14} /> Xem
+        </button>
+      ),
+    },
+  ];
+
   return (
     <div>
-      {feedback.text && (
-        <Alert variant={feedback.type} dismissible onClose={() => setFeedback({ type: '', text: '' })}>
-          {feedback.text}
-        </Alert>
-      )}
-      <div className="d-flex justify-content-end mb-3">
-        <Form.Select style={{ width: '220px' }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-          <option value="all">Tất cả trạng thái</option>
-          <option value="new">Mới</option>
-          <option value="processing">Đang xử lý</option>
-          <option value="resolved">Đã xử lý</option>
-        </Form.Select>
-      </div>
+      <AdminFilterBar
+        filters={[
+          {
+            key: 'status',
+            label: 'Trạng thái',
+            value: statusFilter,
+            onChange: setStatusFilter,
+            options: [
+              { value: 'all', label: 'Tất cả trạng thái' },
+              { value: 'new', label: 'Mới' },
+              { value: 'processing', label: 'Đang xử lý' },
+              { value: 'resolved', label: 'Đã xử lý' },
+            ],
+            width: '220px',
+          },
+        ]}
+        onClearFilters={() => setStatusFilter('all')}
+      />
 
-      {loading ? (
-        <div className="text-center py-5">
-          <Spinner animation="border" variant="primary" />
-        </div>
-      ) : (
-        <Table responsive hover className="bg-white shadow-sm rounded align-middle">
-          <thead className="table-light">
-            <tr>
-              <th>Khách hàng</th>
-              <th>Chủ đề</th>
-              <th>Thời gian</th>
-              <th>Trạng thái</th>
-              <th className="text-end">Chi tiết</th>
-            </tr>
-          </thead>
-          <tbody>
-            {contacts.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="text-center text-muted py-4">Chưa có yêu cầu liên hệ nào.</td>
-              </tr>
-            ) : (
-              contacts.map((item) => {
-                const st = STATUS_MAP[item.status] || STATUS_MAP.new;
-                return (
-                  <tr key={item._id}>
-                    <td>
-                      <div className="fw-semibold">{item.full_name}</div>
-                      <div className="small text-muted">{item.email} {item.phone ? `• ${item.phone}` : ''}</div>
-                    </td>
-                    <td>{item.subject}</td>
-                    <td className="small text-muted">{new Date(item.created_at).toLocaleString('vi-VN')}</td>
-                    <td><Badge bg={st.bg}>{st.label}</Badge></td>
-                    <td className="text-end">
-                      <Button variant="outline-primary" size="sm" onClick={() => openDetail(item)}>
-                        <Eye size={14} className="me-1" /> Xem
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })
+      <AdminDataTable
+        columns={columns}
+        data={contacts}
+        loading={loading}
+        error={error}
+        onRetry={() => setReloadKey((k) => k + 1)}
+        emptyText="Chưa có yêu cầu liên hệ nào."
+        hideStt
+      />
+
+      <AdminModal
+        show={Boolean(selected)}
+        onClose={() => !saving && setSelected(null)}
+        loading={saving}
+        title="Chi tiết liên hệ"
+      >
+        {selected && (
+          <form onSubmit={handleUpdate} className="admin-stack-sm">
+            {saveError && (
+              <GlobalAlert
+                variant="error"
+                message={saveError}
+                onDismiss={() => setSaveError('')}
+              />
             )}
-          </tbody>
-        </Table>
-      )}
 
-      <Modal show={Boolean(selected)} onHide={() => setSelected(null)} centered>
-        <Form onSubmit={handleUpdate}>
-          <Modal.Header closeButton>
-            <Modal.Title>Chi tiết liên hệ</Modal.Title>
-          </Modal.Header>
-          {selected && (
-            <Modal.Body>
-              <p className="mb-1"><strong>Họ tên:</strong> {selected.full_name}</p>
-              <p className="mb-1"><strong>Email:</strong> {selected.email}</p>
-              {selected.phone && <p className="mb-1"><strong>SĐT:</strong> {selected.phone}</p>}
-              <p className="mb-2"><strong>Chủ đề:</strong> {selected.subject}</p>
-              <div className="p-3 bg-light rounded mb-3" style={{ whiteSpace: 'pre-wrap' }}>{selected.message}</div>
+            <div className="admin-subcard admin-subcard--muted" style={{ fontSize: '0.85rem' }}>
+              <div>
+                <strong>Họ tên:</strong> {selected.full_name}
+              </div>
+              <div>
+                <strong>Email:</strong> {selected.email}
+              </div>
+              {selected.phone && (
+                <div>
+                  <strong>SĐT:</strong> {selected.phone}
+                </div>
+              )}
+              <div>
+                <strong>Chủ đề:</strong> {selected.subject}
+              </div>
+            </div>
 
-              <Form.Group className="mb-3">
-                <Form.Label>Trạng thái xử lý</Form.Label>
-                <Form.Select value={editStatus} onChange={(e) => setEditStatus(e.target.value)}>
-                  <option value="new">Mới</option>
-                  <option value="processing">Đang xử lý</option>
-                  <option value="resolved">Đã xử lý</option>
-                </Form.Select>
-              </Form.Group>
+            <div
+              className="admin-subcard"
+              style={{ whiteSpace: 'pre-wrap', fontSize: '0.85rem' }}
+            >
+              {selected.message}
+            </div>
 
-              <Form.Group>
-                <Form.Label>Ghi chú nội bộ</Form.Label>
-                <Form.Control as="textarea" rows={3} value={adminNote} onChange={(e) => setAdminNote(e.target.value)} />
-              </Form.Group>
-            </Modal.Body>
-          )}
-          <Modal.Footer>
-            <Button variant="secondary" onClick={() => setSelected(null)}>Đóng</Button>
-            <Button type="submit" variant="primary" disabled={saving}>{saving ? 'Đang lưu...' : 'Cập nhật'}</Button>
-          </Modal.Footer>
-        </Form>
-      </Modal>
+            <div>
+              <label className="form-label">Trạng thái xử lý</label>
+              <select
+                className="form-control"
+                value={editStatus}
+                onChange={(e) => setEditStatus(e.target.value)}
+              >
+                <option value="new">Mới</option>
+                <option value="processing">Đang xử lý</option>
+                <option value="resolved">Đã xử lý</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="form-label">Ghi chú nội bộ</label>
+              <textarea
+                rows={3}
+                className="form-control"
+                value={adminNote}
+                onChange={(e) => setAdminNote(e.target.value)}
+              />
+            </div>
+
+            <div
+              className="admin-row-gap-sm"
+              style={{ justifyContent: 'flex-end', marginTop: '8px' }}
+            >
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setSelected(null)}
+                disabled={saving}
+              >
+                Đóng
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                {saving ? 'Đang lưu...' : 'Cập nhật'}
+              </button>
+            </div>
+          </form>
+        )}
+      </AdminModal>
     </div>
   );
 };

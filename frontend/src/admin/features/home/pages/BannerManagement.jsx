@@ -1,12 +1,18 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Modal, Form, Button, Row, Col } from 'react-bootstrap';
+import { Form, Row, Col } from 'react-bootstrap';
 import { Plus, Edit2, Trash2, RefreshCw, Eye, EyeOff } from 'lucide-react';
 import homeApi from '../api/home.api';
+import { parseAdminError, getErrorMessage } from '../../../shared/lib/error-handler';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
 import {
   AdminPageHeader,
   AdminDataTable,
   ActionButtons,
+  AdminModal,
+  ConfirmDialog,
+  GlobalAlert,
   ImageUploader,
+  StatusBadge,
 } from '../../../shared/components';
 
 const MAX_BANNERS = 8;
@@ -19,9 +25,11 @@ const INITIAL_FORM = {
 };
 
 /**
- * BannerManagement - Quản lý danh sách ảnh Banner trình chiếu trên Trang Chủ
+ * BannerManagement — Quản lý danh sách ảnh Banner trình chiếu trên Trang Chủ.
  */
 function BannerManagement() {
+  const { showSuccess, showWarning, showError } = useAdminFeedback();
+
   const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -29,7 +37,11 @@ function BannerManagement() {
   const [showModal, setShowModal] = useState(false);
   const [editingBanner, setEditingBanner] = useState(null);
   const [formData, setFormData] = useState(INITIAL_FORM);
+  const [modalError, setModalError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchBanners = useCallback(async () => {
     try {
@@ -38,8 +50,7 @@ function BannerManagement() {
       const res = await homeApi.getBanners();
       setBanners(Array.isArray(res?.data) ? res.data : []);
     } catch (err) {
-      console.error('Lỗi tải danh sách ảnh banner:', err);
-      setError(err.message || 'Không thể tải danh sách ảnh banner');
+      setError(parseAdminError(err, 'Không thể tải danh sách ảnh banner'));
     } finally {
       setLoading(false);
     }
@@ -51,16 +62,18 @@ function BannerManagement() {
 
   const openCreateModal = () => {
     if (banners.length >= MAX_BANNERS) {
-      alert(`Hệ thống chỉ cho phép tối đa ${MAX_BANNERS} ảnh banner trang chủ.`);
+      showWarning(`Hệ thống chỉ cho phép tối đa ${MAX_BANNERS} ảnh banner trang chủ.`);
       return;
     }
     setEditingBanner(null);
+    setModalError('');
     setFormData({ ...INITIAL_FORM, sort_order: banners.length + 1 });
     setShowModal(true);
   };
 
   const openEditModal = (banner) => {
     setEditingBanner(banner);
+    setModalError('');
     setFormData({
       image_url: banner.image_url || '',
       image_public_id: banner.image_public_id || '',
@@ -74,12 +87,14 @@ function BannerManagement() {
     if (submitting) return;
     setShowModal(false);
     setEditingBanner(null);
+    setModalError('');
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setModalError('');
     if (!formData.image_url) {
-      alert('Vui lòng tải lên ảnh banner.');
+      setModalError('Vui lòng tải lên ảnh banner.');
       return;
     }
 
@@ -87,14 +102,18 @@ function BannerManagement() {
       setSubmitting(true);
       if (editingBanner) {
         await homeApi.updateBanner(editingBanner._id, formData);
+        showSuccess('Cập nhật ảnh banner thành công.');
       } else {
         await homeApi.createBanner(formData);
+        showSuccess('Thêm ảnh banner mới thành công.');
       }
       setShowModal(false);
       setEditingBanner(null);
       fetchBanners();
     } catch (err) {
-      alert(err.message || 'Có lỗi xảy ra khi lưu ảnh banner');
+      const msg = getErrorMessage(err, 'Có lỗi xảy ra khi lưu ảnh banner');
+      setModalError(msg);
+      showError(msg);
     } finally {
       setSubmitting(false);
     }
@@ -105,19 +124,25 @@ function BannerManagement() {
       await homeApi.updateBanner(banner._id, {
         is_active: !banner.is_active,
       });
+      showSuccess(banner.is_active ? 'Đã ẩn ảnh banner.' : 'Đã hiển thị ảnh banner.');
       fetchBanners();
     } catch (err) {
-      alert(err.message || 'Không thể cập nhật trạng thái ảnh banner');
+      showError(getErrorMessage(err, 'Không thể cập nhật trạng thái ảnh banner'));
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Bạn có chắc chắn muốn xóa ảnh banner này?')) return;
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      await homeApi.deleteBanner(id);
+      setDeleting(true);
+      await homeApi.deleteBanner(deleteTarget._id);
+      showSuccess('Đã xóa ảnh banner.');
+      setDeleteTarget(null);
       fetchBanners();
     } catch (err) {
-      alert(err.message || 'Lỗi khi xóa ảnh banner');
+      showError(getErrorMessage(err, 'Lỗi khi xóa ảnh banner'));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -128,11 +153,7 @@ function BannerManagement() {
       width: '240px',
       align: 'center',
       render: (item) => (
-        <img
-          src={item.image_url}
-          alt="Banner trang chủ"
-          style={{ width: '200px', height: '80px', objectFit: 'cover', borderRadius: '8px', border: '1px solid #e2e8f0' }}
-        />
+        <img src={item.image_url} alt="Banner trang chủ" className="admin-thumb-banner" />
       ),
     },
     {
@@ -140,7 +161,7 @@ function BannerManagement() {
       title: 'Thứ tự hiển thị',
       width: '140px',
       align: 'center',
-      render: (item) => <span style={{ fontWeight: 600 }}>{item.sort_order ?? 0}</span>,
+      render: (item) => <span className="admin-cell-strong">{item.sort_order ?? 0}</span>,
     },
     {
       key: 'is_active',
@@ -148,9 +169,10 @@ function BannerManagement() {
       width: '140px',
       align: 'center',
       render: (item) => (
-        <span className={`status-badge ${item.is_active ? 'status-active' : 'status-inactive'}`}>
-          {item.is_active ? 'Đang hiển thị' : 'Đang ẩn'}
-        </span>
+        <StatusBadge
+          label={item.is_active ? 'Đang hiển thị' : 'Đang ẩn'}
+          tone={item.is_active ? 'success' : 'danger'}
+        />
       ),
     },
     {
@@ -187,7 +209,7 @@ function BannerManagement() {
               key: 'delete',
               icon: Trash2,
               title: 'Xóa ảnh banner',
-              onClick: () => handleDelete(item._id),
+              onClick: () => setDeleteTarget(item),
               variant: 'delete',
             },
           ]}
@@ -203,17 +225,28 @@ function BannerManagement() {
         subtitle={`Tải lên và sắp xếp danh sách ảnh trình chiếu tự động trên trang chủ (${banners.length}/${MAX_BANNERS} ảnh)`}
         actions={
           <>
-            <button className="btn btn-secondary" onClick={fetchBanners} title="Làm mới danh sách">
-              <RefreshCw size={16} className={loading ? 'spinning' : ''} />
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={fetchBanners}
+              disabled={loading}
+              title="Làm mới danh sách"
+            >
+              <RefreshCw size={16} className={loading ? 'spinning' : ''} aria-hidden="true" />
               <span>Làm mới</span>
             </button>
             <button
+              type="button"
               className="btn btn-primary"
               onClick={openCreateModal}
               disabled={banners.length >= MAX_BANNERS}
-              title={banners.length >= MAX_BANNERS ? `Đã đạt giới hạn tối đa ${MAX_BANNERS} ảnh` : 'Thêm ảnh banner mới'}
+              title={
+                banners.length >= MAX_BANNERS
+                  ? `Đã đạt giới hạn tối đa ${MAX_BANNERS} ảnh`
+                  : 'Thêm ảnh banner mới'
+              }
             >
-              <Plus size={18} />
+              <Plus size={18} aria-hidden="true" />
               <span>Thêm Ảnh ({banners.length}/{MAX_BANNERS})</span>
             </button>
           </>
@@ -225,76 +258,105 @@ function BannerManagement() {
         data={banners}
         loading={loading}
         error={error}
+        onRetry={fetchBanners}
         emptyText="Chưa có ảnh banner nào. Hãy bấm Thêm Ảnh để tải ảnh trình chiếu lên trang chủ."
       />
 
-      <Modal show={showModal} onHide={handleCloseModal} centered>
-        <Form onSubmit={handleSubmit}>
-          <Modal.Header closeButton>
-            <Modal.Title style={{ fontSize: '18px', fontWeight: 700 }}>
-              {editingBanner ? 'Cập nhật Ảnh Banner' : 'Thêm Ảnh Banner mới'}
-            </Modal.Title>
-          </Modal.Header>
+      <AdminModal
+        show={showModal}
+        onClose={handleCloseModal}
+        title={editingBanner ? 'Cập nhật Ảnh Banner' : 'Thêm Ảnh Banner mới'}
+        loading={submitting}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={handleCloseModal}
+              disabled={submitting}
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              form="banner-modal-form"
+              className="btn btn-primary"
+              disabled={submitting}
+            >
+              {submitting ? 'Đang lưu...' : editingBanner ? 'Lưu thay đổi' : 'Thêm Ảnh'}
+            </button>
+          </>
+        }
+      >
+        <Form id="banner-modal-form" onSubmit={handleSubmit}>
+          {modalError && (
+            <GlobalAlert
+              variant="danger"
+              message={modalError}
+              onClose={() => setModalError('')}
+            />
+          )}
 
-          <Modal.Body>
-            <Form.Group className="mb-3">
-              <Form.Label className="fw-semibold">
-                Ảnh Banner <span className="text-danger">*</span>
-              </Form.Label>
-              <ImageUploader
-                folder="banners"
-                value={formData.image_url}
-                onChange={(url, publicId) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    image_url: url,
-                    image_public_id: publicId || '',
-                  }))
-                }
-              />
-              <Form.Text className="text-muted">
-                Khuyến nghị ảnh ngang chất lượng cao (tỷ lệ 16:9 hoặc 1920x600px).
-              </Form.Text>
-            </Form.Group>
+          <Form.Group className="mb-3">
+            <Form.Label className="fw-semibold">
+              Ảnh Banner <span className="admin-required-mark">*</span>
+            </Form.Label>
+            <ImageUploader
+              folder="banners"
+              value={formData.image_url}
+              onChange={(url, publicId) => {
+                setModalError('');
+                setFormData((prev) => ({
+                  ...prev,
+                  image_url: url,
+                  image_public_id: publicId || '',
+                }));
+              }}
+            />
+            <Form.Text className="text-muted">
+              Khuyến nghị ảnh ngang chất lượng cao (tỷ lệ 16:9 hoặc 1920x600px).
+            </Form.Text>
+          </Form.Group>
 
-            <Row className="align-items-center">
-              <Col xs={6}>
-                <Form.Group className="mb-2">
-                  <Form.Label className="fw-semibold">Thứ tự hiển thị</Form.Label>
-                  <Form.Control
-                    type="number"
-                    min={0}
-                    value={formData.sort_order}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, sort_order: Number(e.target.value) || 0 }))
-                    }
-                  />
-                </Form.Group>
-              </Col>
-              <Col xs={6} className="pt-3">
-                <Form.Check
-                  type="switch"
-                  id="banner-active-switch"
-                  label="Hiển thị trên trang chủ"
-                  checked={formData.is_active}
+          <Row className="align-items-center">
+            <Col xs={6}>
+              <Form.Group className="mb-2">
+                <Form.Label className="fw-semibold">Thứ tự hiển thị</Form.Label>
+                <Form.Control
+                  type="number"
+                  min={0}
+                  value={formData.sort_order}
                   onChange={(e) =>
-                    setFormData((prev) => ({ ...prev, is_active: e.target.checked }))
+                    setFormData((prev) => ({ ...prev, sort_order: Number(e.target.value) || 0 }))
                   }
                 />
-              </Col>
-            </Row>
-          </Modal.Body>
-
-          <Modal.Footer>
-            <Button variant="light" onClick={handleCloseModal} disabled={submitting}>
-              Hủy
-            </Button>
-            <Button type="submit" variant="primary" disabled={submitting}>
-              {submitting ? 'Đang lưu...' : editingBanner ? 'Lưu thay đổi' : 'Thêm Ảnh'}
-            </Button>
-          </Modal.Footer>
+              </Form.Group>
+            </Col>
+            <Col xs={6} className="pt-3">
+              <Form.Check
+                type="switch"
+                id="banner-active-switch"
+                label="Hiển thị trên trang chủ"
+                checked={formData.is_active}
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, is_active: e.target.checked }))
+                }
+              />
+            </Col>
+          </Row>
         </Form>
-      </Modal>
+      </AdminModal>
+
+      <ConfirmDialog
+        show={Boolean(deleteTarget)}
+        title="Xóa ảnh banner"
+        description="Bạn có chắc chắn muốn xóa ảnh banner này khỏi trang chủ?"
+        confirmText="Xóa ảnh"
+        variant="danger"
+        loading={deleting}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

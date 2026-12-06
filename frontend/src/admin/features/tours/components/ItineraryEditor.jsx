@@ -74,7 +74,7 @@ const ItineraryEditor = ({ items = [], onChange }) => {
         return (
           <div key={idx} className="itinerary-item">
             <div className="itinerary-header">
-              <GripVertical size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+              <GripVertical size={16} style={{ color: 'var(--admin-muted)', flexShrink: 0 }} />
               <input
                 type="text"
                 className="form-control"

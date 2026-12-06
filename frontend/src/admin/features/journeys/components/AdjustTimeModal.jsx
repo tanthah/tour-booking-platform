@@ -1,6 +1,9 @@
-import { useState, useEffect } from 'react';
-import { X, Clock } from 'lucide-react';
+import { useState } from 'react';
+import { Clock } from 'lucide-react';
 import { adjustStopTime } from '../api/journeys.api';
+import { AdminModal, GlobalAlert } from '../../../shared/components';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError } from '../../../shared/lib/error-handler';
 
 const toLocalInput = (iso) => {
   if (!iso) return '';
@@ -10,25 +13,15 @@ const toLocalInput = (iso) => {
   return new Date(d.getTime() - offset).toISOString().slice(0, 16);
 };
 
-function AdjustTimeModal({ show, journeyId, stop, onClose, onSuccess }) {
-  const [plannedStart, setPlannedStart] = useState('');
-  const [plannedEnd, setPlannedEnd] = useState('');
+function AdjustTimeForm({ journeyId, stop, onClose, onSuccess, onSavingChange }) {
+  const { showSuccess } = useAdminFeedback();
+
+  const [plannedStart, setPlannedStart] = useState(() => toLocalInput(stop?.planned_start));
+  const [plannedEnd, setPlannedEnd] = useState(() => toLocalInput(stop?.planned_end));
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (show && stop) {
-      setPlannedStart(toLocalInput(stop.planned_start));
-      setPlannedEnd(toLocalInput(stop.planned_end));
-      setReason('');
-      setNote('');
-      setError('');
-    }
-  }, [show, stop]);
-
-  if (!show || !stop) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -38,6 +31,7 @@ function AdjustTimeModal({ show, journeyId, stop, onClose, onSuccess }) {
     }
     try {
       setSaving(true);
+      onSavingChange(true);
       setError('');
       await adjustStopTime(journeyId, stop._id, {
         planned_start: plannedStart ? new Date(plannedStart).toISOString() : null,
@@ -46,110 +40,107 @@ function AdjustTimeModal({ show, journeyId, stop, onClose, onSuccess }) {
         note: note.trim(),
         version: stop.version,
       });
+      showSuccess('Đã cập nhật giờ dự kiến');
       onSuccess();
       onClose();
     } catch (err) {
-      setError(err?.message || 'Không thể điều chỉnh thời gian.');
+      setError(parseAdminError(err, 'Không thể điều chỉnh thời gian.').message);
     } finally {
       setSaving(false);
+      onSavingChange(false);
     }
   };
 
   return (
-    <div style={overlayStyle}>
-      <div style={modalStyle}>
-        <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
-          <h5 className="mb-0 fw-bold d-flex align-items-center gap-2">
-            <Clock size={18} color="#2563eb" /> Điều chỉnh giờ dự kiến
-          </h5>
-          <button type="button" onClick={onClose} aria-label="Đóng">
-            <X size={20} />
-          </button>
-        </div>
-
-        <div className="mb-3 p-2 rounded bg-light small">
-          <strong>Địa điểm:</strong> {stop.name}
-        </div>
-
-        {error && <div className="alert alert-danger py-2">{error}</div>}
-
-        <form onSubmit={handleSubmit}>
-          <div className="row g-2 mb-3">
-            <div className="col-6">
-              <label className="form-label fw-semibold small">Giờ bắt đầu dự kiến</label>
-              <input
-                type="datetime-local"
-                className="form-control"
-                value={plannedStart}
-                onChange={(e) => setPlannedStart(e.target.value)}
-              />
-            </div>
-            <div className="col-6">
-              <label className="form-label fw-semibold small">Giờ kết thúc dự kiến</label>
-              <input
-                type="datetime-local"
-                className="form-control"
-                value={plannedEnd}
-                onChange={(e) => setPlannedEnd(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="mb-3">
-            <label className="form-label fw-semibold small text-danger">Lý do điều chỉnh (Bắt buộc) *</label>
-            <input
-              type="text"
-              className="form-control"
-              placeholder="VD: Kẹt xe trên tuyến đường di chuyển..."
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="mb-3">
-            <label className="form-label fw-semibold small">Ghi chú</label>
-            <input
-              type="text"
-              className="form-control"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </div>
-
-          <div className="d-flex justify-content-end gap-2">
-            <button type="button" className="btn btn-light border" onClick={onClose}>
-              Hủy
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={saving}>
-              {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
-            </button>
-          </div>
-        </form>
+    <form onSubmit={handleSubmit} className="admin-stack-sm">
+      <div className="admin-subcard admin-subcard--muted" style={{ fontSize: '0.85rem' }}>
+        <strong>Địa điểm:</strong> {stop.name}
       </div>
-    </div>
+
+      {error && <GlobalAlert variant="error" message={error} onDismiss={() => setError('')} />}
+
+      <div className="admin-grid-2">
+        <div>
+          <label className="form-label">Giờ bắt đầu dự kiến</label>
+          <input
+            type="datetime-local"
+            className="form-control"
+            value={plannedStart}
+            onChange={(e) => setPlannedStart(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="form-label">Giờ kết thúc dự kiến</label>
+          <input
+            type="datetime-local"
+            className="form-control"
+            value={plannedEnd}
+            onChange={(e) => setPlannedEnd(e.target.value)}
+          />
+        </div>
+      </div>
+
+      <div>
+        <label className="form-label admin-text-danger">Lý do điều chỉnh (Bắt buộc) *</label>
+        <input
+          type="text"
+          className="form-control"
+          placeholder="VD: Kẹt xe trên tuyến đường di chuyển..."
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          required
+        />
+      </div>
+
+      <div>
+        <label className="form-label">Ghi chú</label>
+        <input
+          type="text"
+          className="form-control"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </div>
+
+      <div className="admin-row-gap-sm" style={{ justifyContent: 'flex-end', marginTop: '8px' }}>
+        <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
+          Hủy
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={saving}>
+          {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+        </button>
+      </div>
+    </form>
   );
 }
 
-const overlayStyle = {
-  position: 'fixed',
-  inset: 0,
-  backgroundColor: 'rgba(15, 23, 42, 0.5)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  zIndex: 1050,
-  padding: '16px',
-};
+function AdjustTimeModal({ show, journeyId, stop, onClose, onSuccess }) {
+  const [saving, setSaving] = useState(false);
 
-const modalStyle = {
-  backgroundColor: '#ffffff',
-  borderRadius: '14px',
-  padding: '24px',
-  width: '100%',
-  maxWidth: '480px',
-  boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.15)',
-};
+  return (
+    <AdminModal
+      show={show && Boolean(stop)}
+      onClose={onClose}
+      loading={saving}
+      title={
+        <span className="admin-row-gap-sm">
+          <Clock size={18} className="admin-text-primary" />
+          <span>Điều chỉnh giờ dự kiến</span>
+        </span>
+      }
+    >
+      {show && stop && (
+        <AdjustTimeForm
+          key={stop._id}
+          journeyId={journeyId}
+          stop={stop}
+          onClose={onClose}
+          onSuccess={onSuccess}
+          onSavingChange={setSaving}
+        />
+      )}
+    </AdminModal>
+  );
+}
 
 export default AdjustTimeModal;
-

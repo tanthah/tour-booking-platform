@@ -1,15 +1,20 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye, ExternalLink, RefreshCw } from 'lucide-react';
 import adminOrdersApi from '../api/orders.api';
-import OrderDetailModal, { ORDER_STATUS_MAP, PAYMENT_STATUS_MAP } from '../components/OrderDetailModal';
+import OrderDetailModal from '../components/OrderDetailModal';
+import { ORDER_STATUS_MAP, PAYMENT_STATUS_MAP } from '../constants/ordersConstants';
 import {
   AdminPageHeader,
   AdminFilterBar,
   AdminDataTable,
   StatusBadge,
   ActionButtons,
+  ConfirmDialog,
 } from '../../../shared/components';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
+import { normalizePagination } from '../../../shared/lib/pagination';
 
 const STATUS_OPTIONS = [
   { value: 'PENDING_PAYMENT', label: 'Chờ thanh toán' },
@@ -33,47 +38,57 @@ const PAYMENT_OPTIONS = [
  */
 function OrderManagementPage() {
   const navigate = useNavigate();
+  const { showSuccess, showError } = useAdminFeedback();
+
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [filterStatus, setFilterStatus] = useState('');
   const [filterPayment, setFilterPayment] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [pendingStatusUpdate, setPendingStatusUpdate] = useState(null);
   const [updating, setUpdating] = useState(false);
 
-  const fetchOrders = useCallback(async (page = 1, limit = pagination.limit || 10) => {
-    try {
-      setLoading(true);
-      setError(null);
-      const params = { page, limit };
-      if (filterStatus) params.order_status = filterStatus;
-      if (filterPayment) params.payment_status = filterPayment;
-      if (searchTerm.trim()) params.search = searchTerm.trim();
-
-      const res = await adminOrdersApi.listOrders(params);
-      setOrders(res.data?.orders || []);
-      setPagination(res.data?.pagination || { page, limit, total: 0, totalPages: 1 });
-    } catch (err) {
-      setError(err?.message || 'Không thể tải danh sách đơn hàng');
-    } finally {
-      setLoading(false);
-    }
-  }, [filterStatus, filterPayment, searchTerm, pagination.limit]);
-
   useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchOrders(1);
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        setLoading(true);
+        setError(null);
+        const params = { page, limit };
+        if (filterStatus) params.order_status = filterStatus;
+        if (filterPayment) params.payment_status = filterPayment;
+        if (searchTerm.trim()) params.search = searchTerm.trim();
+
+        const res = await adminOrdersApi.listOrders(params);
+        if (!active) return;
+        setOrders(res.data?.orders || []);
+        setPagination(normalizePagination(res.data?.pagination, { page, limit }));
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Không thể tải danh sách đơn hàng').message);
+      } finally {
+        if (active) setLoading(false);
+      }
     }, 250);
-    return () => clearTimeout(timer);
-  }, [fetchOrders]);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [page, limit, filterStatus, filterPayment, searchTerm, reloadKey]);
 
   const handleClearFilters = () => {
     setSearchTerm('');
     setFilterStatus('');
     setFilterPayment('');
-    fetchOrders(1);
+    setPage(1);
   };
 
   const handleViewDetailModal = async (orderId) => {
@@ -81,20 +96,38 @@ function OrderManagementPage() {
       const res = await adminOrdersApi.getOrderDetail(orderId);
       setSelectedOrder(res.data);
     } catch (err) {
-      alert(err.message || 'Không thể tải chi tiết đơn hàng');
+      showError(parseAdminError(err, 'Không thể tải chi tiết đơn hàng').message);
     }
   };
 
-  const handleUpdateStatus = async (orderId, statusData) => {
-    if (!window.confirm('Bạn có chắc chắn muốn cập nhật trạng thái đơn hàng này?')) return;
+  const handleRequestUpdateStatus = (orderId, statusData) => {
+    const label =
+      statusData.payment_status === 'PAID'
+        ? 'xác nhận đơn hàng đã thanh toán đủ 100%'
+        : statusData.order_status === 'COMPLETED'
+          ? 'đánh dấu đơn hàng đã hoàn thành'
+          : 'cập nhật trạng thái đơn hàng này';
+    setPendingStatusUpdate({
+      orderId,
+      statusData,
+      message: `Bạn có chắc chắn muốn ${label}?`,
+    });
+  };
+
+  const handleConfirmUpdateStatus = async () => {
+    if (!pendingStatusUpdate) return;
     try {
       setUpdating(true);
-      await adminOrdersApi.updateOrderStatus(orderId, statusData);
-      alert('Cập nhật trạng thái thành công!');
+      await adminOrdersApi.updateOrderStatus(
+        pendingStatusUpdate.orderId,
+        pendingStatusUpdate.statusData,
+      );
+      showSuccess('Cập nhật trạng thái đơn hàng thành công!');
+      setPendingStatusUpdate(null);
       setSelectedOrder(null);
-      fetchOrders(pagination.page);
+      setReloadKey((k) => k + 1);
     } catch (err) {
-      alert(err.message || 'Không thể cập nhật trạng thái');
+      showError(parseAdminError(err, 'Không thể cập nhật trạng thái').message);
     } finally {
       setUpdating(false);
     }
@@ -108,8 +141,8 @@ function OrderManagementPage() {
       render: (order) => (
         <button
           type="button"
+          className="admin-link-btn"
           onClick={() => navigate(`/admin/orders/${order._id}`)}
-          style={{ background: 'none', border: 'none', padding: 0, fontWeight: 700, color: '#2563eb', cursor: 'pointer' }}
         >
           {order.order_code}
         </button>
@@ -131,7 +164,7 @@ function OrderManagementPage() {
       title: 'Tổng tiền',
       width: '150px',
       render: (order) => (
-        <span style={{ fontWeight: 700, color: 'var(--danger-color)' }}>
+        <span className="admin-price-danger">
           {(order.total_amount || 0).toLocaleString('vi-VN')} đ
         </span>
       ),
@@ -146,14 +179,16 @@ function OrderManagementPage() {
       key: 'payment_status',
       title: 'Thanh toán',
       width: '140px',
-      render: (order) => <StatusBadge status={order.payment_status} statusMap={PAYMENT_STATUS_MAP} />,
+      render: (order) => (
+        <StatusBadge status={order.payment_status} statusMap={PAYMENT_STATUS_MAP} />
+      ),
     },
     {
       key: 'created_at',
       title: 'Ngày tạo',
       width: '120px',
       render: (order) => (
-        <span style={{ fontSize: '13px', color: '#64748b' }}>
+        <span className="admin-cell-sub">
           {new Date(order.created_at).toLocaleDateString('vi-VN')}
         </span>
       ),
@@ -192,7 +227,12 @@ function OrderManagementPage() {
         title="Quản lý Đơn hàng"
         subtitle="Theo dõi, tra cứu trạng thái thanh toán và xử lý đơn đặt tour của khách hàng"
         actions={
-          <button className="btn btn-secondary" onClick={() => fetchOrders(pagination.page)} title="Làm mới danh sách">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setReloadKey((k) => k + 1)}
+            title="Làm mới danh sách"
+          >
             <RefreshCw size={16} className={loading ? 'spinning' : ''} />
             <span>Làm mới</span>
           </button>
@@ -201,14 +241,23 @@ function OrderManagementPage() {
 
       <AdminFilterBar
         searchValue={searchTerm}
-        onSearchChange={setSearchTerm}
+        onSearchChange={(val) => {
+          setSearchTerm(val);
+          setPage(1);
+        }}
         searchPlaceholder="Tìm mã đơn, tên khách, SĐT..."
-        onSearchSubmit={() => fetchOrders(1)}
+        onSearchSubmit={() => {
+          setPage(1);
+          setReloadKey((k) => k + 1);
+        }}
         filters={[
           {
             key: 'order_status',
             value: filterStatus,
-            onChange: (val) => setFilterStatus(val),
+            onChange: (val) => {
+              setFilterStatus(val);
+              setPage(1);
+            },
             placeholder: 'Tất cả trạng thái',
             options: STATUS_OPTIONS,
             width: '180px',
@@ -216,7 +265,10 @@ function OrderManagementPage() {
           {
             key: 'payment_status',
             value: filterPayment,
-            onChange: (val) => setFilterPayment(val),
+            onChange: (val) => {
+              setFilterPayment(val);
+              setPage(1);
+            },
             placeholder: 'Tất cả thanh toán',
             options: PAYMENT_OPTIONS,
             width: '180px',
@@ -230,28 +282,42 @@ function OrderManagementPage() {
         data={orders}
         loading={loading}
         error={error}
+        onRetry={() => setReloadKey((k) => k + 1)}
         emptyText="Không tìm thấy đơn hàng nào."
         currentPage={pagination.page}
         pageSize={pagination.limit}
         totalItems={pagination.total}
         totalPages={pagination.totalPages}
-        onPageChange={(p) => fetchOrders(p, pagination.limit)}
-        onPageSizeChange={(newLimit) => fetchOrders(1, newLimit)}
+        onPageChange={(p) => setPage(p)}
+        onPageSizeChange={(newLimit) => {
+          setLimit(newLimit);
+          setPage(1);
+        }}
       />
 
       {selectedOrder && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <OrderDetailModal
-            order={selectedOrder}
-            updating={updating}
-            onClose={() => {
-              setSelectedOrder(null);
-              fetchOrders(pagination.page);
-            }}
-            onUpdateStatus={handleUpdateStatus}
-          />
-        </div>
+        <OrderDetailModal
+          show
+          order={selectedOrder}
+          updating={updating}
+          onClose={() => {
+            setSelectedOrder(null);
+            setReloadKey((k) => k + 1);
+          }}
+          onUpdateStatus={handleRequestUpdateStatus}
+        />
       )}
+
+      <ConfirmDialog
+        show={Boolean(pendingStatusUpdate)}
+        title="Cập nhật trạng thái đơn hàng"
+        message={pendingStatusUpdate?.message || ''}
+        confirmText="Xác nhận"
+        variant="primary"
+        loading={updating}
+        onConfirm={handleConfirmUpdateStatus}
+        onCancel={() => !updating && setPendingStatusUpdate(null)}
+      />
     </div>
   );
 }

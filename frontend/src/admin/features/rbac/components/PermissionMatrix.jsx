@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { Search, Lock } from 'lucide-react';
 import { PERMISSION_LEVELS } from '../../../shared/constants/permission-keys';
+import { StatusBadge } from '../../../shared/components';
 
 /**
  * Ma trận quyền dùng chung cho:
@@ -42,7 +43,10 @@ export default function PermissionMatrix({
 
   const selectedSet = useMemo(() => new Set(selected), [selected]);
   const lockedSet = useMemo(() => new Set(lockedCodes), [lockedCodes]);
-  const scopeSet = useMemo(() => (Array.isArray(allowedScope) ? new Set(allowedScope) : null), [allowedScope]);
+  const scopeSet = useMemo(
+    () => (Array.isArray(allowedScope) ? new Set(allowedScope) : null),
+    [allowedScope],
+  );
 
   const getDisableInfo = (perm) => {
     if (disabledReasons[perm.code]) {
@@ -56,7 +60,10 @@ export default function PermissionMatrix({
     }
     if (scopeSet && !scopeSet.has(perm.code)) {
       if (mode === 'head_base') return { disabled: true, reason: 'Ngoài trần phòng' };
-      if (perm.level === PERMISSION_LEVELS.ADMIN_ONLY || perm.level === PERMISSION_LEVELS.HEAD_ONLY) {
+      if (
+        perm.level === PERMISSION_LEVELS.ADMIN_ONLY ||
+        perm.level === PERMISSION_LEVELS.HEAD_ONLY
+      ) {
         return { disabled: true, reason: 'Quyền nhạy cảm / ngoài phạm vi ủy quyền' };
       }
       return { disabled: true, reason: 'Ngoài phạm vi hoặc bạn chưa có' };
@@ -83,7 +90,9 @@ export default function PermissionMatrix({
   };
 
   const toggleGroup = (group) => {
-    const selectable = group.permissions.filter((p) => !getDisableInfo(p).disabled).map((p) => p.code);
+    const selectable = group.permissions
+      .filter((p) => !getDisableInfo(p).disabled)
+      .map((p) => p.code);
     if (selectable.length === 0) return;
     const allChecked = selectable.every((c) => selectedSet.has(c));
     const next = new Set(selected);
@@ -97,38 +106,40 @@ export default function PermissionMatrix({
 
   return (
     <div>
-      <div style={{ position: 'relative', marginBottom: '14px' }}>
-        <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+      <div className="admin-search-input-wrap" style={{ marginBottom: '14px' }}>
+        <Search size={16} className="admin-search-input-icon" />
         <input
           type="text"
+          className="form-control"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Tìm mã quyền hoặc tên chức năng (ví dụ: tour.update, hoàn tiền)..."
-          style={{ width: '100%', padding: '9px 12px 9px 36px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
         />
       </div>
 
-      <div style={{ display: 'grid', gap: '12px' }}>
+      <div className="admin-stack-sm">
         {groups.map((group) => {
           const selectable = group.permissions.filter((p) => !getDisableInfo(p).disabled);
-          const allSelected = selectable.length > 0 && selectable.every((p) => selectedSet.has(p.code));
+          const allSelected =
+            selectable.length > 0 && selectable.every((p) => selectedSet.has(p.code));
 
           return (
-            <div key={group.module} style={{ border: '1px solid #e2e8f0', borderRadius: '10px', overflow: 'hidden', background: '#fff' }}>
-              <div style={{ background: '#f8fafc', padding: '10px 14px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong style={{ fontSize: '13px', color: '#0f172a' }}>{group.name}</strong>
+            <div key={group.module} className="admin-perm-group">
+              <div className="admin-perm-group-header">
+                <span>{group.name}</span>
                 {selectable.length > 0 && (
                   <button
                     type="button"
+                    className="admin-link-btn"
+                    style={{ fontSize: '0.78rem' }}
                     onClick={() => toggleGroup(group)}
-                    style={{ fontSize: '12px', color: '#2563eb', fontWeight: 600 }}
                   >
                     {allSelected ? 'Bỏ chọn nhóm' : 'Chọn cả nhóm'}
                   </button>
                 )}
               </div>
 
-              <div style={{ padding: '10px 14px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '8px' }}>
+              <div className="admin-perm-grid">
                 {group.permissions.map((perm) => {
                   const checked = selectedSet.has(perm.code) || lockedSet.has(perm.code);
                   const { disabled, reason } = getDisableInfo(perm);
@@ -136,18 +147,9 @@ export default function PermissionMatrix({
                   return (
                     <label
                       key={perm.code}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: '8px',
-                        padding: '8px 10px',
-                        borderRadius: '8px',
-                        border: `1px solid ${checked ? '#bfdbfe' : '#e2e8f0'}`,
-                        background: disabled ? '#f8fafc' : checked ? '#eff6ff' : '#fff',
-                        opacity: disabled ? 0.65 : 1,
-                        cursor: disabled ? 'not-allowed' : 'pointer',
-                        fontSize: '13px',
-                      }}
+                      className={`admin-perm-item ${checked ? 'is-checked' : ''} ${
+                        disabled ? 'is-disabled' : ''
+                      }`.trim()}
                     >
                       <input
                         type="checkbox"
@@ -157,23 +159,25 @@ export default function PermissionMatrix({
                         style={{ marginTop: '3px' }}
                       />
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontWeight: 500, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        <div
+                          className="admin-row-gap-sm"
+                          style={{ gap: '6px', flexWrap: 'wrap', fontWeight: 500 }}
+                        >
                           <span>{perm.label || perm.name}</span>
-                          {perm.optIn && (
-                            <span style={{ background: '#fef3c7', color: '#92400e', fontSize: '10px', padding: '1px 6px', borderRadius: '999px', fontWeight: 700 }}>
-                              Opt-in TP
-                            </span>
-                          )}
+                          {perm.optIn && <StatusBadge tone="warning" label="Opt-in TP" />}
                           {perm.level === PERMISSION_LEVELS.ADMIN_ONLY && (
-                            <span style={{ background: '#fee2e2', color: '#991b1b', fontSize: '10px', padding: '1px 6px', borderRadius: '999px', fontWeight: 700 }}>
-                              Admin
-                            </span>
+                            <StatusBadge tone="danger" label="Admin" />
                           )}
-                          {disabled && <Lock size={12} color="#64748b" />}
+                          {disabled && <Lock size={12} className="admin-text-muted" />}
                         </div>
-                        <div style={{ fontSize: '11px', color: '#64748b', fontFamily: 'monospace' }}>{perm.code}</div>
+                        <div className="admin-cell-sub admin-mono">{perm.code}</div>
                         {reason && (
-                          <div style={{ fontSize: '11px', color: '#b45309', marginTop: '2px' }}>({reason})</div>
+                          <div
+                            className="admin-text-accent"
+                            style={{ fontSize: '0.7rem', marginTop: '2px' }}
+                          >
+                            ({reason})
+                          </div>
                         )}
                       </div>
                     </label>

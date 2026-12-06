@@ -2,6 +2,7 @@ import { Trash2 } from 'lucide-react';
 import Can from '../../../shared/components/Can';
 import { PERMISSIONS } from '../../../shared/constants/permission-keys';
 import { PHOTO_CATEGORY_META } from '../constants/albumsConstants';
+import { StatusBadge, LoadingState, EmptyState } from '../../../shared/components';
 
 function PhotoGridManager({
   photos = [],
@@ -14,8 +15,10 @@ function PhotoGridManager({
   return (
     <div>
       {/* Filter Bar for Photos */}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: '0.875rem', color: '#64748b', fontWeight: 500 }}>Lọc theo nhóm:</span>
+      <div className="admin-row-gap-sm" style={{ marginBottom: '16px', flexWrap: 'wrap' }}>
+        <span className="admin-cell-sub" style={{ fontWeight: 500 }}>
+          Lọc theo nhóm:
+        </span>
         {[
           { key: 'ALL', label: `Tất cả (${photoStats.TOTAL})` },
           { key: 'GROUP', label: `Tập thể đoàn (${photoStats.GROUP})` },
@@ -25,18 +28,11 @@ function PhotoGridManager({
         ].map((tab) => (
           <button
             key={tab.key}
+            type="button"
             onClick={() => onCategoryChange(tab.key)}
-            style={{
-              border: 'none',
-              padding: '6px 12px',
-              borderRadius: '20px',
-              fontSize: '0.813rem',
-              fontWeight: 500,
-              cursor: 'pointer',
-              backgroundColor: categoryFilter === tab.key ? '#2563eb' : '#fff',
-              color: categoryFilter === tab.key ? '#fff' : '#475569',
-              boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-            }}
+            className={`btn btn-sm ${
+              categoryFilter === tab.key ? 'btn-primary' : 'btn-secondary'
+            }`}
           >
             {tab.label}
           </button>
@@ -45,11 +41,13 @@ function PhotoGridManager({
 
       {/* Photos Grid */}
       {loading ? (
-        <div style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>Đang tải danh sách ảnh...</div>
+        <LoadingState compact message="Đang tải danh sách ảnh..." />
       ) : photos.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '60px', backgroundColor: '#fff', borderRadius: '12px', color: '#94a3b8' }}>
-          Chưa có ảnh nào trong mục này. Vui lòng tải ảnh lên ở khung phía trên.
-        </div>
+        <EmptyState
+          compact
+          title="Chưa có ảnh nào trong mục này."
+          description="Vui lòng tải ảnh lên ở khung phía trên."
+        />
       ) : (
         <div
           style={{
@@ -58,105 +56,72 @@ function PhotoGridManager({
             gap: '14px',
           }}
         >
-          {photos.map((p) => {
-            const catMeta = PHOTO_CATEGORY_META[p.category] || {
-              label: p.category,
-              color: '#64748b',
-              bg: '#f1f5f9',
-            };
-            return (
+          {photos.map((p) => (
+            <div
+              key={p._id}
+              className="card admin-card-flush"
+              style={{ display: 'flex', flexDirection: 'column' }}
+            >
+              <div style={{ position: 'relative', height: '140px' }}>
+                <img
+                  src={p.thumbnail_url || p.url}
+                  alt={p.caption || 'Photo'}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+                <div style={{ position: 'absolute', top: '6px', left: '6px' }}>
+                  <StatusBadge status={p.category} statusMap={PHOTO_CATEGORY_META} />
+                </div>
+              </div>
+
               <div
-                key={p._id}
                 style={{
-                  backgroundColor: '#fff',
-                  borderRadius: '12px',
-                  overflow: 'hidden',
-                  border: '1px solid #e2e8f0',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+                  padding: '10px 12px',
+                  flex: 1,
                   display: 'flex',
                   flexDirection: 'column',
+                  justifyContent: 'space-between',
                 }}
               >
-                <div style={{ position: 'relative', height: '140px', backgroundColor: '#f8fafc' }}>
-                  <img
-                    src={p.thumbnail_url || p.url}
-                    alt={p.caption || 'Photo'}
-                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  />
-                  <span
-                    style={{
-                      position: 'absolute',
-                      top: '6px',
-                      left: '6px',
-                      fontSize: '0.688rem',
-                      fontWeight: 600,
-                      padding: '2px 8px',
-                      borderRadius: '6px',
-                      backgroundColor: catMeta.bg,
-                      color: catMeta.color,
-                    }}
-                  >
-                    {catMeta.label}
-                  </span>
+                <div
+                  className={`admin-truncate-cell ${p.caption ? 'admin-cell-strong' : 'admin-cell-sub'}`}
+                  style={{
+                    fontStyle: p.caption ? 'normal' : 'italic',
+                    marginBottom: '8px',
+                    fontSize: '0.8125rem',
+                    fontWeight: p.caption ? 500 : 400,
+                  }}
+                >
+                  {p.caption || 'Chưa có chú thích'}
                 </div>
 
                 <div
+                  className="admin-kv-row"
                   style={{
-                    padding: '10px 12px',
-                    flex: 1,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
+                    paddingTop: '6px',
+                    marginBottom: 0,
+                    borderTop: '1px solid var(--admin-border-subtle)',
                   }}
                 >
-                  <div
-                    style={{
-                      fontSize: '0.813rem',
-                      color: p.caption ? '#1e293b' : '#94a3b8',
-                      fontStyle: p.caption ? 'normal' : 'italic',
-                      marginBottom: '8px',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {p.caption || 'Chưa có chú thích'}
-                  </div>
-
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      paddingTop: '6px',
-                      borderTop: '1px solid #f1f5f9',
-                    }}
-                  >
-                    <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
-                      {p.category === 'PERSONAL'
-                        ? `Gắn: ${p.assigned_customers?.length || 0} khách`
-                        : 'Kho nội bộ'}
-                    </span>
-                    <Can perform={PERMISSIONS.SOUVENIR_PHOTO_DELETE}>
-                      <button
-                        onClick={() => onDeletePhoto(p)}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: '#ef4444',
-                          cursor: 'pointer',
-                          padding: '4px',
-                        }}
-                        title="Xóa ảnh"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </Can>
-                  </div>
+                  <span className="admin-cell-sub" style={{ fontSize: '0.75rem' }}>
+                    {p.category === 'PERSONAL'
+                      ? `Gắn: ${p.assigned_customers?.length || 0} khách`
+                      : 'Kho nội bộ'}
+                  </span>
+                  <Can perform={PERMISSIONS.SOUVENIR_PHOTO_DELETE}>
+                    <button
+                      type="button"
+                      className="icon-btn delete"
+                      onClick={() => onDeletePhoto(p)}
+                      title="Xóa ảnh"
+                      aria-label="Xóa ảnh"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </Can>
                 </div>
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
       )}
     </div>

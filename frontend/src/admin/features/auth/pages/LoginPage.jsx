@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ShieldCheck, Mail, Lock, Eye, EyeOff, LogIn } from 'lucide-react';
 import adminAuthApi from '../api/auth.api';
 import { usePermission } from '../../../shared/hooks/usePermission';
+import { GlobalAlert } from '../../../shared/components';
+import { parseAdminError } from '../../../shared/lib/error-handler';
 import {
   getAdminToken,
   setAdminSession,
@@ -25,12 +27,13 @@ function isAdminPortalAccount(account) {
  */
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, canAccessAdmin, updateLocalUser, refreshAuth } = usePermission();
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => location.state?.authError || '');
 
   if (getAdminToken() && user && canAccessAdmin) {
     return <Navigate to="/admin" replace />;
@@ -67,7 +70,8 @@ export default function LoginPage() {
       const detail =
         Array.isArray(err?.errors) && err.errors.length > 0
           ? err.errors.map((item) => item.message).join('. ')
-          : err?.message || 'Đăng nhập thất bại. Vui lòng kiểm tra email và mật khẩu.';
+          : parseAdminError(err, 'Đăng nhập thất bại. Vui lòng kiểm tra email và mật khẩu.')
+              .message;
       setError(detail);
     } finally {
       setSubmitting(false);
@@ -75,143 +79,62 @@ export default function LoginPage() {
   };
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #1d4ed8 100%)',
-        padding: '24px',
-      }}
-    >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '430px',
-          background: '#ffffff',
-          borderRadius: '18px',
-          padding: '36px 32px',
-          boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.45)',
-        }}
-      >
-        <div style={{ textAlign: 'center', marginBottom: '26px' }}>
-          <div
-            style={{
-              width: '54px',
-              height: '54px',
-              borderRadius: '14px',
-              background: '#eff6ff',
-              color: '#2563eb',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: '12px',
-            }}
-          >
+    <div className="admin-auth-shell">
+      <div className="admin-auth-card">
+        <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+          <div className="admin-auth-icon" style={{ marginBottom: '12px' }}>
             <ShieldCheck size={28} />
           </div>
-          <h1 style={{ fontSize: '22px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
+          <h1 className="admin-panel-title" style={{ fontSize: '1.375rem' }}>
             TourGo Admin Portal
           </h1>
-          <p style={{ fontSize: '13.5px', color: '#64748b', margin: '6px 0 0' }}>
-            Đăng nhập dành cho Quản trị viên & Nhân sự nội bộ
+          <p className="admin-cell-sub" style={{ margin: '6px 0 0' }}>
+            Đăng nhập dành cho Quản trị viên &amp; Nhân sự nội bộ
           </p>
         </div>
 
-        {error && (
-          <div
-            style={{
-              background: '#fef2f2',
-              border: '1px solid #fecaca',
-              color: '#b91c1c',
-              padding: '10px 14px',
-              borderRadius: '10px',
-              fontSize: '13px',
-              marginBottom: '18px',
-            }}
-          >
-            {error}
-          </div>
-        )}
+        {error && <GlobalAlert variant="error" message={error} onDismiss={() => setError('')} />}
 
-        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '16px' }}>
+        <form onSubmit={handleSubmit} className="admin-stack-md">
           <div>
-            <label
-              htmlFor="admin-login-email"
-              style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}
-            >
+            <label htmlFor="admin-login-email" className="form-label">
               Email công vụ
             </label>
-            <div style={{ position: 'relative' }}>
-              <Mail
-                size={16}
-                color="#94a3b8"
-                style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }}
-              />
+            <div className="admin-input-wrap">
+              <Mail size={16} className="admin-input-icon-left" />
               <input
                 id="admin-login-email"
                 type="email"
                 required
                 autoFocus
+                className="form-control has-left-icon"
                 value={form.email}
                 onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
                 placeholder="admin@tourgo.vn"
-                style={{
-                  width: '100%',
-                  padding: '11px 12px 11px 38px',
-                  borderRadius: '10px',
-                  border: '1px solid #cbd5e1',
-                  fontSize: '14px',
-                  outline: 'none',
-                }}
               />
             </div>
           </div>
 
           <div>
-            <label
-              htmlFor="admin-login-password"
-              style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}
-            >
+            <label htmlFor="admin-login-password" className="form-label">
               Mật khẩu
             </label>
-            <div style={{ position: 'relative' }}>
-              <Lock
-                size={16}
-                color="#94a3b8"
-                style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }}
-              />
+            <div className="admin-input-wrap">
+              <Lock size={16} className="admin-input-icon-left" />
               <input
                 id="admin-login-password"
                 type={showPassword ? 'text' : 'password'}
                 required
+                className="form-control has-left-icon has-right-icon"
                 value={form.password}
                 onChange={(e) => setForm((prev) => ({ ...prev, password: e.target.value }))}
                 placeholder="••••••••"
-                style={{
-                  width: '100%',
-                  padding: '11px 40px 11px 38px',
-                  borderRadius: '10px',
-                  border: '1px solid #cbd5e1',
-                  fontSize: '14px',
-                  outline: 'none',
-                }}
               />
               <button
                 type="button"
+                className="admin-input-icon-btn"
                 onClick={() => setShowPassword((v) => !v)}
-                style={{
-                  position: 'absolute',
-                  right: '10px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  border: 'none',
-                  background: 'none',
-                  color: '#64748b',
-                  cursor: 'pointer',
-                  padding: '4px',
-                }}
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                 tabIndex={-1}
               >
                 {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -222,40 +145,25 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            style={{
-              marginTop: '6px',
-              width: '100%',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-              padding: '12px 16px',
-              borderRadius: '10px',
-              border: 'none',
-              background: '#2563eb',
-              color: '#ffffff',
-              fontWeight: 600,
-              fontSize: '14.5px',
-              cursor: submitting ? 'not-allowed' : 'pointer',
-              opacity: submitting ? 0.75 : 1,
-            }}
+            className="btn btn-primary"
+            style={{ width: '100%', padding: '11px 16px' }}
           >
             <LogIn size={17} />
-            {submitting ? 'Đang xác thực...' : 'Đăng nhập hệ thống'}
+            <span>{submitting ? 'Đang xác thực...' : 'Đăng nhập hệ thống'}</span>
           </button>
         </form>
 
         <div
+          className="admin-cell-sub"
           style={{
             marginTop: '20px',
             paddingTop: '16px',
-            borderTop: '1px solid #f1f5f9',
+            borderTop: '1px solid var(--admin-border-subtle)',
             textAlign: 'center',
-            fontSize: '12.5px',
-            color: '#64748b',
           }}
         >
-          Chưa có tài khoản nhân viên? Vui lòng liên hệ Quản trị viên hoặc Trưởng phòng để được cấp tài khoản.
+          Chưa có tài khoản nhân viên? Vui lòng liên hệ Quản trị viên hoặc Trưởng phòng để được cấp
+          tài khoản.
         </div>
       </div>
     </div>

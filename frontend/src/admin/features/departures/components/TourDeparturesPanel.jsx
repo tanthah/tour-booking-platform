@@ -1,8 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Plus, Edit2, Trash2, History, AlertTriangle } from 'lucide-react';
+import { Plus, Edit2, Trash2, History, AlertTriangle, MapPin } from 'lucide-react';
 import adminDeparturesApi from '../api/departures.api';
-import { AdminDataTable, StatusBadge } from '../../../shared/components';
-import Can from '../../../shared/components/Can';
+import { parseAdminError, getErrorMessage } from '../../../shared/lib/error-handler';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import {
+  AdminDataTable,
+  Can,
+  ConfirmDialog,
+  GlobalAlert,
+  StatusBadge,
+} from '../../../shared/components';
 import { usePermission } from '../../../shared/hooks/usePermission';
 import SeatProgress from './SeatProgress';
 import LowSeatWarning from './LowSeatWarning';
@@ -16,11 +23,11 @@ const STATUS_TRANSITIONS = {
 };
 
 const DEPARTURE_STATUS_MAP = {
-  OPEN: { label: 'Mở bán', className: 'status-active' },
-  FULL: { label: 'Hết chỗ', className: 'status-draft' },
-  CLOSED: { label: 'Đóng', className: 'status-inactive' },
-  CANCELLED: { label: 'Đã hủy', className: 'status-inactive' },
-  COMPLETED: { label: 'Hoàn thành', className: 'status-active' },
+  OPEN: { label: 'Mở bán', tone: 'success' },
+  FULL: { label: 'Hết chỗ', tone: 'warning' },
+  CLOSED: { label: 'Đóng', tone: 'danger' },
+  CANCELLED: { label: 'Đã hủy', tone: 'danger' },
+  COMPLETED: { label: 'Hoàn thành', tone: 'success' },
 };
 
 const INITIAL_FORM_STATE = {
@@ -40,27 +47,35 @@ const toDatetimeLocal = (isoString) => {
 
 /**
  * TourDeparturesPanel — Quản lý danh sách Lịch Khởi Hành của một Tour (Admin).
- * - Hiển thị thanh tiến độ chỗ (SeatProgress) & cảnh báo gần hết chỗ (LowSeatWarning).
- * - Kiểm soát quyền chặt chẽ bằng `<Can perform="schedule.create" | "schedule.update" | "schedule.delete">` (HIGH-09).
  */
 function TourDeparturesPanel({ productId, autoOpenAdd = false }) {
   const { hasPerm } = usePermission();
+  const { showSuccess, showWarning, showError } = useAdminFeedback();
+
   const [departures, setDepartures] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
   const [showModal, setShowModal] = useState(false);
   const [modalTab, setModalTab] = useState('form');
   const [editingDep, setEditingDep] = useState(null);
   const [changeLogs, setChangeLogs] = useState([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [formData, setFormData] = useState(INITIAL_FORM_STATE);
+  const [modalError, setModalError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchDepartures = useCallback(async () => {
     try {
       setLoading(true);
+      setError(null);
       const res = await adminDeparturesApi.getDeparturesByTour(productId);
       setDepartures(res?.data?.departures || []);
-    } catch (error) {
-      alert(error?.message || 'Không thể tải danh sách lịch khởi hành');
+    } catch (err) {
+      setError(parseAdminError(err, 'Không thể tải danh sách lịch khởi hành'));
     } finally {
       setLoading(false);
     }
@@ -75,8 +90,7 @@ function TourDeparturesPanel({ productId, autoOpenAdd = false }) {
       setLoadingLogs(true);
       const res = await adminDeparturesApi.getChangeLogs(departureId);
       setChangeLogs(res?.data || []);
-    } catch (err) {
-      console.error('Không thể tải lịch sử thay đổi:', err);
+    } catch {
       setChangeLogs([]);
     } finally {
       setLoadingLogs(false);
@@ -87,6 +101,7 @@ function TourDeparturesPanel({ productId, autoOpenAdd = false }) {
     setEditingDep(null);
     setChangeLogs([]);
     setModalTab('form');
+    setModalError('');
     const tomorrow = new Date(Date.now() + 86400000);
     setFormData({
       ...INITIAL_FORM_STATE,
@@ -104,6 +119,7 @@ function TourDeparturesPanel({ productId, autoOpenAdd = false }) {
   const openEditModal = (dep, initialTab = 'form') => {
     setEditingDep(dep);
     setModalTab(initialTab);
+    setModalError('');
     setFormData({
       start_datetime: toDatetimeLocal(dep.start_datetime || dep.departure_date),
       meeting_point: dep.meeting_point || dep.meeting_point_address || '',
@@ -120,27 +136,36 @@ function TourDeparturesPanel({ productId, autoOpenAdd = false }) {
     setFormData((prev) => ({ ...prev, [name]: type === 'number' ? Number(value) : value }));
   };
 
-  const initialMeetingPoint = (editingDep?.meeting_point || editingDep?.meeting_point_address || '').trim();
+  const initialMeetingPoint = (
+    editingDep?.meeting_point ||
+    editingDep?.meeting_point_address ||
+    ''
+  ).trim();
   const isMeetingPointChanged = Boolean(
     editingDep && (formData.meeting_point || '').trim() !== initialMeetingPoint
   );
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setModalError('');
+
     if (!formData.start_datetime) {
-      alert('Vui lòng chọn ngày và giờ bắt đầu tour');
+      setModalError('Vui lòng chọn ngày và giờ bắt đầu tour.');
       return;
     }
     if (!formData.meeting_point.trim()) {
-      alert('Vui lòng nhập địa điểm tập trung');
+      setModalError('Vui lòng nhập địa điểm tập trung.');
       return;
     }
     if (isMeetingPointChanged && !formData.meeting_point_change_reason.trim()) {
-      alert('Vui lòng nhập lý do thay đổi địa điểm tập trung để lưu lịch sử và thông báo cho khách hàng đã đặt tour.');
+      setModalError(
+        'Vui lòng nhập lý do thay đổi địa điểm tập trung để lưu lịch sử và thông báo cho khách hàng đã đặt tour.'
+      );
       return;
     }
 
     try {
+      setSubmitting(true);
       const dateIso = new Date(formData.start_datetime).toISOString();
 
       if (editingDep) {
@@ -160,11 +185,10 @@ function TourDeparturesPanel({ productId, autoOpenAdd = false }) {
           await adminDeparturesApi.changeDepartureStatus(editingDep._id, formData.status);
         }
 
-        alert(
-          'Cập nhật lịch khởi hành thành công!' +
-            (isMeetingPointChanged
-              ? '\nĐã ghi nhận lịch sử thay đổi và gửi email thông báo cho khách hàng có booking.'
-              : '')
+        showSuccess(
+          isMeetingPointChanged
+            ? 'Cập nhật lịch khởi hành thành công! Đã ghi nhận lịch sử và gửi email thông báo cho khách hàng.'
+            : 'Cập nhật lịch khởi hành thành công!'
         );
       } else {
         await adminDeparturesApi.createDeparture(productId, {
@@ -172,7 +196,7 @@ function TourDeparturesPanel({ productId, autoOpenAdd = false }) {
           meeting_point: formData.meeting_point.trim(),
           total_slots: Number(formData.total_slots),
         });
-        alert('Tạo lịch khởi hành thành công');
+        showSuccess('Tạo lịch khởi hành thành công.');
       }
 
       setShowModal(false);
@@ -180,23 +204,35 @@ function TourDeparturesPanel({ productId, autoOpenAdd = false }) {
     } catch (err) {
       const msg =
         Array.isArray(err?.errors) && err.errors.length > 0
-          ? err.errors.map((item) => item.message).join('\n')
-          : err?.message || 'Lỗi lưu lịch khởi hành';
-      alert(msg);
+          ? err.errors.map((item) => item.message).join('. ')
+          : getErrorMessage(err, 'Lỗi lưu lịch khởi hành');
+      setModalError(msg);
+      showError(msg);
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const handleDelete = async (dep) => {
+  const handleRequestDelete = (dep) => {
     if (dep.booked_slots > 0) {
-      return alert('Không thể xóa lịch khởi hành đã có khách đặt chỗ.');
+      showWarning('Không thể xóa lịch khởi hành đã có khách đặt chỗ.');
+      return;
     }
-    if (!window.confirm('Bạn có chắc chắn muốn xóa lịch khởi hành này?')) return;
+    setDeleteTarget(dep);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      await adminDeparturesApi.deleteDeparture(dep._id);
-      alert('Đã xóa lịch khởi hành thành công');
+      setDeleting(true);
+      await adminDeparturesApi.deleteDeparture(deleteTarget._id);
+      showSuccess('Đã xóa lịch khởi hành thành công.');
+      setDeleteTarget(null);
       fetchDepartures();
     } catch (err) {
-      alert(err?.message || 'Lỗi khi xóa lịch khởi hành');
+      showError(getErrorMessage(err, 'Lỗi khi xóa lịch khởi hành'));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -211,16 +247,14 @@ function TourDeparturesPanel({ productId, autoOpenAdd = false }) {
       key: 'start_datetime',
       title: 'Ngày giờ bắt đầu',
       render: (dep) => (
-        <div>
-          <div style={{ fontWeight: 600 }}>
+        <div className="admin-stack-sm">
+          <div className="admin-cell-strong">
             {new Date(dep.start_datetime || dep.departure_date).toLocaleString('vi-VN', {
               dateStyle: 'short',
               timeStyle: 'short',
             })}
           </div>
-          <div style={{ marginTop: '4px' }}>
-            <LowSeatWarning departure={dep} />
-          </div>
+          <LowSeatWarning departure={dep} />
         </div>
       ),
     },
@@ -230,16 +264,14 @@ function TourDeparturesPanel({ productId, autoOpenAdd = false }) {
       render: (dep) => {
         const point = dep.meeting_point || dep.meeting_point_address;
         return (
-          <span
-            style={{ fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-            title={point || 'Chưa thiết lập'}
-          >
+          <span className="admin-row-gap-sm" title={point || 'Chưa thiết lập'}>
             {point ? (
-              <span style={{ color: '#1e293b' }}>
-                📍 {point.length > 35 ? `${point.slice(0, 35)}...` : point}
-              </span>
+              <>
+                <MapPin size={14} className="admin-text-primary" aria-hidden="true" />
+                <span>{point.length > 35 ? `${point.slice(0, 35)}...` : point}</span>
+              </>
             ) : (
-              <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>Chưa thiết lập</span>
+              <span className="admin-cell-sub fst-italic">Chưa thiết lập</span>
             )}
           </span>
         );
@@ -278,7 +310,7 @@ function TourDeparturesPanel({ productId, autoOpenAdd = false }) {
             aria-label="Xem lịch sử thay đổi"
             onClick={() => openEditModal(dep, 'logs')}
           >
-            <History size={16} />
+            <History size={16} aria-hidden="true" />
           </button>
           <Can perform="schedule.update">
             <button
@@ -288,20 +320,22 @@ function TourDeparturesPanel({ productId, autoOpenAdd = false }) {
               aria-label="Chỉnh sửa lịch khởi hành"
               onClick={() => openEditModal(dep, 'form')}
             >
-              <Edit2 size={16} />
+              <Edit2 size={16} aria-hidden="true" />
             </button>
           </Can>
           <Can perform="schedule.delete">
             <button
               type="button"
               className="icon-btn delete"
-              title={dep.booked_slots > 0 ? 'Đã có khách đặt (không thể xóa)' : 'Xóa lịch khởi hành'}
+              title={
+                dep.booked_slots > 0 ? 'Đã có khách đặt (không thể xóa)' : 'Xóa lịch khởi hành'
+              }
               aria-label="Xóa lịch khởi hành"
-              onClick={() => handleDelete(dep)}
+              onClick={() => handleRequestDelete(dep)}
               disabled={dep.booked_slots > 0}
-              style={{ opacity: dep.booked_slots > 0 ? 0.4 : 1 }}
+              style={dep.booked_slots > 0 ? { opacity: 0.4 } : undefined}
             >
-              <Trash2 size={16} />
+              <Trash2 size={16} aria-hidden="true" />
             </button>
           </Can>
         </div>
@@ -311,79 +345,49 @@ function TourDeparturesPanel({ productId, autoOpenAdd = false }) {
 
   return (
     <div className="card">
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '16px',
-        }}
-      >
-        <h3 style={{ margin: 0 }}>Danh sách lịch khởi hành ({departures.length})</h3>
+      <div className="admin-panel-header">
+        <h3 className="admin-panel-title">Danh sách lịch khởi hành ({departures.length})</h3>
         <Can perform="schedule.create">
           <button type="button" className="btn btn-primary" onClick={openAddModal}>
-            <Plus size={18} /> <span>Thêm lịch khởi hành</span>
+            <Plus size={18} aria-hidden="true" />
+            <span>Thêm lịch khởi hành</span>
           </button>
         </Can>
       </div>
 
       {lowSeatCount > 0 && !loading && (
-        <div
-          style={{
-            padding: '10px 14px',
-            background: '#fff7ed',
-            border: '1px solid #fed7aa',
-            borderRadius: '8px',
-            marginBottom: '14px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            color: '#c2410c',
-            fontSize: '0.875rem',
-            fontWeight: 500,
-          }}
-        >
-          <AlertTriangle size={16} />
+        <div className="admin-accent-banner" role="status">
+          <AlertTriangle size={16} aria-hidden="true" />
           <span>
-            Có <strong>{lowSeatCount}</strong> đợt khởi hành đang gần hết chỗ. Vui lòng theo dõi sức chứa hoặc mở thêm lịch mới.
+            Có <strong>{lowSeatCount}</strong> đợt khởi hành đang gần hết chỗ. Vui lòng theo dõi sức
+            chứa hoặc mở thêm lịch mới.
           </span>
         </div>
       )}
 
-      {departures.length === 0 && !loading && (
-        <div
-          style={{
-            padding: '12px 16px',
-            background: '#fffbeb',
-            border: '1px solid #fef3c7',
-            borderRadius: '8px',
-            marginBottom: '16px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-          }}
+      {departures.length === 0 && !loading && !error && (
+        <GlobalAlert
+          variant="warning"
+          message="Chuyến đi này chưa có lịch khởi hành nào. Hãy tạo lịch để khách hàng có thể đặt chỗ."
         >
-          <span style={{ color: '#b45309', fontSize: '0.875rem' }}>
-            ⚠️ Chuyến đi này chưa có lịch khởi hành nào. Hãy tạo lịch để khách hàng có thể đặt chỗ!
-          </span>
           <Can perform="schedule.create">
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={openAddModal}
-              style={{ padding: '6px 12px', fontSize: '0.85rem' }}
-            >
-              + Thêm ngày đi ngay
-            </button>
+            <div className="mt-2">
+              <button type="button" className="btn btn-primary btn-sm" onClick={openAddModal}>
+                <Plus size={14} aria-hidden="true" />
+                <span>Thêm ngày đi ngay</span>
+              </button>
+            </div>
           </Can>
-        </div>
+        </GlobalAlert>
       )}
 
       <AdminDataTable
         columns={columns}
         data={departures}
         loading={loading}
-        emptyText="Chưa có lịch khởi hành nào"
+        error={error}
+        onRetry={fetchDepartures}
+        emptyText="Chưa có lịch khởi hành nào."
         hideStt={true}
       />
 
@@ -403,6 +407,20 @@ function TourDeparturesPanel({ productId, autoOpenAdd = false }) {
         statusOptions={statusOptions}
         statusMap={DEPARTURE_STATUS_MAP}
         canUpdate={hasPerm('schedule.update')}
+        submitting={submitting}
+        error={modalError}
+        onClearError={() => setModalError('')}
+      />
+
+      <ConfirmDialog
+        show={Boolean(deleteTarget)}
+        title="Xóa lịch khởi hành"
+        description="Bạn có chắc chắn muốn xóa lịch khởi hành này?"
+        confirmText="Xóa lịch"
+        variant="danger"
+        loading={deleting}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
       />
     </div>
   );

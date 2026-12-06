@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { UserCog, UserPlus, Save, Package, History, Crown, RefreshCw } from 'lucide-react';
 import staffApi from '../api/staff.api';
 import rbacApi from '../../rbac/api/rbac.api';
@@ -7,19 +7,33 @@ import CreateStaffModal from '../components/CreateStaffModal';
 import Can from '../../../shared/components/Can';
 import { PERMISSIONS } from '../../../shared/constants/permission-keys';
 import { usePermission } from '../../../shared/hooks/usePermission';
+import {
+  AdminPageHeader,
+  LoadingState,
+  ErrorState,
+  EmptyState,
+  GlobalAlert,
+} from '../../../shared/components';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
 
 export default function MyTeamPage() {
   const { user, hasPerm } = usePermission();
+  const { showSuccess, showError, showWarning } = useAdminFeedback();
+
   const [teamData, setTeamData] = useState(null);
   const [catalog, setCatalog] = useState(null);
   const [grantable, setGrantable] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [teamReloadKey, setTeamReloadKey] = useState(0);
 
   // Selected member & detail
   const [selectedMemberId, setSelectedMemberId] = useState(null);
   const [memberDetail, setMemberDetail] = useState(null);
   const [loadingMember, setLoadingMember] = useState(false);
+  const [memberError, setMemberError] = useState('');
+  const [memberReloadKey, setMemberReloadKey] = useState(0);
 
   // Editing permissions state
   const [checkedPerms, setCheckedPerms] = useState([]);
@@ -27,87 +41,107 @@ export default function MyTeamPage() {
   const [reason, setReason] = useState('');
   const [expiresAt, setExpiresAt] = useState('');
   const [selectedPresetId, setSelectedPresetId] = useState('');
+  const [actionError, setActionError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // Modals / Tabs
+  // Views & Modals
   const [activeView, setActiveView] = useState('members'); // 'members' | 'history'
   const [historyItems, setHistoryItems] = useState([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
 
-  const loadTeam = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError('');
-      const [teamRes, catRes, grantRes] = await Promise.all([
-        staffApi.getMyTeam(),
-        rbacApi.getPermissionCatalog(),
-        hasPerm(PERMISSIONS.STAFF_GRANT)
-          ? staffApi.getGrantablePermissions().catch(() => ({ data: { grantable_permissions: [] } }))
-          : Promise.resolve({ data: { grantable_permissions: [] } }),
-      ]);
-      const td = teamRes?.data;
-      setTeamData(td);
-      setCatalog(catRes?.data || null);
-      setGrantable(grantRes?.data?.grantable_permissions || []);
+  const canGrant = hasPerm(PERMISSIONS.STAFF_GRANT);
 
-      const members = td?.members || [];
-      if (!selectedMemberId && members.length > 0) {
-        const firstMember = members.find((m) => m.position === 'MEMBER') || members[0];
-        setSelectedMemberId(firstMember._id);
+  useEffect(() => {
+    let active = true;
+    async function loadTeam() {
+      try {
+        setLoading(true);
+        setError('');
+        const [teamRes, catRes, grantRes] = await Promise.all([
+          staffApi.getMyTeam(),
+          rbacApi.getPermissionCatalog(),
+          canGrant
+            ? staffApi
+                .getGrantablePermissions()
+                .catch(() => ({ data: { grantable_permissions: [] } }))
+            : Promise.resolve({ data: { grantable_permissions: [] } }),
+        ]);
+        if (!active) return;
+        const td = teamRes?.data;
+        setTeamData(td);
+        setCatalog(catRes?.data || null);
+        setGrantable(grantRes?.data?.grantable_permissions || []);
+
+        const members = td?.members || [];
+        setSelectedMemberId((prev) => {
+          if (prev) return prev;
+          if (members.length === 0) return null;
+          const firstMember = members.find((m) => m.position === 'MEMBER') || members[0];
+          return firstMember._id;
+        });
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Không thể tải thông tin phòng ban').message);
+      } finally {
+        if (active) setLoading(false);
       }
-    } catch (err) {
-      setError(err?.message || 'Không thể tải thông tin phòng ban');
-    } finally {
-      setLoading(false);
     }
-  }, [hasPerm, selectedMemberId]);
-
-  useEffect(() => {
     loadTeam();
-  }, [loadTeam]);
-
-  const loadMemberDetail = useCallback(async (memberId) => {
-    if (!memberId) return;
-    try {
-      setLoadingMember(true);
-      const res = await staffApi.getTeamMemberPermissions(memberId);
-      const detail = res?.data;
-      setMemberDetail(detail);
-      const eff = detail?.effective_permissions || [];
-      setCheckedPerms(eff);
-      setInitialPerms(eff);
-      setReason('');
-      setExpiresAt('');
-      setSelectedPresetId('');
-    } catch (err) {
-      window.alert(err?.message || 'Không thể tải quyền của nhân viên');
-    } finally {
-      setLoadingMember(false);
-    }
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [canGrant, teamReloadKey]);
 
   useEffect(() => {
-    if (selectedMemberId) {
-      loadMemberDetail(selectedMemberId);
+    if (!selectedMemberId) return;
+    let active = true;
+    async function loadMemberDetail() {
+      try {
+        setLoadingMember(true);
+        setMemberError('');
+        setActionError('');
+        const res = await staffApi.getTeamMemberPermissions(selectedMemberId);
+        if (!active) return;
+        const detail = res?.data;
+        setMemberDetail(detail);
+        const eff = detail?.effective_permissions || [];
+        setCheckedPerms(eff);
+        setInitialPerms(eff);
+        setReason('');
+        setExpiresAt('');
+        setSelectedPresetId('');
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        const msg = parseAdminError(err, 'Không thể tải quyền của nhân viên').message;
+        setMemberError(msg);
+      } finally {
+        if (active) setLoadingMember(false);
+      }
     }
-  }, [selectedMemberId, loadMemberDetail]);
-
-  const loadHistory = useCallback(async () => {
-    try {
-      const res = await staffApi.getTeamHistory({ limit: 50 });
-      setHistoryItems(res?.data?.items || []);
-    } catch {
-      // ignore
-    }
-  }, []);
+    loadMemberDetail();
+    return () => {
+      active = false;
+    };
+  }, [selectedMemberId, memberReloadKey]);
 
   useEffect(() => {
-    if (activeView === 'history') {
-      loadHistory();
+    if (activeView !== 'history') return;
+    let active = true;
+    async function loadHistory() {
+      try {
+        const res = await staffApi.getTeamHistory({ limit: 50 });
+        if (!active) return;
+        setHistoryItems(res?.data?.items || []);
+      } catch {
+        // ignore history error
+      }
     }
-  }, [activeView, loadHistory]);
+    loadHistory();
+    return () => {
+      active = false;
+    };
+  }, [activeView, teamReloadKey]);
 
-  // Tính lý do disable cho từng mã quyền của nhân viên đang chọn
   const disabledReasons = useMemo(() => {
     const map = {};
     if (!memberDetail) return map;
@@ -127,8 +161,10 @@ export default function MyTeamPage() {
 
   const handleSavePermissions = async () => {
     if (!memberDetail) return;
+    setActionError('');
+
     if (reason.trim().length < 10) {
-      window.alert('Vui lòng nhập lý do cấp/thu hồi quyền tối thiểu 10 ký tự.');
+      setActionError('Vui lòng nhập lý do cấp/thu hồi quyền tối thiểu 10 ký tự.');
       return;
     }
 
@@ -136,7 +172,7 @@ export default function MyTeamPage() {
     const revoke = initialPerms.filter((p) => !checkedPerms.includes(p));
 
     if (grant.length === 0 && revoke.length === 0) {
-      window.alert('Chưa có thay đổi quyền nào để lưu.');
+      showWarning('Chưa có thay đổi quyền nào để lưu.');
       return;
     }
 
@@ -149,11 +185,14 @@ export default function MyTeamPage() {
         expires_at: expiresAt ? new Date(`${expiresAt}T23:59:59Z`).toISOString() : null,
         version: memberDetail.user.version,
       });
-      window.alert('Cập nhật quyền cho nhân viên thành công!');
-      await Promise.all([loadTeam(), loadMemberDetail(memberDetail.user._id)]);
+      showSuccess('Cập nhật quyền cho nhân viên thành công!');
+      setTeamReloadKey((k) => k + 1);
+      setMemberReloadKey((k) => k + 1);
     } catch (err) {
       const extra = err?.missing ? ` (Thiếu quyền phụ thuộc: ${err.missing.join(', ')})` : '';
-      window.alert(`${err?.message || 'Lỗi khi cập nhật quyền'}${extra}`);
+      const msg = `${parseAdminError(err, 'Lỗi khi cập nhật quyền').message}${extra}`;
+      setActionError(msg);
+      showError(msg);
     } finally {
       setSaving(false);
     }
@@ -161,10 +200,13 @@ export default function MyTeamPage() {
 
   const handleApplyPreset = async () => {
     if (!memberDetail || !selectedPresetId) return;
+    setActionError('');
+
     if (reason.trim().length < 10) {
-      window.alert('Vui lòng nhập lý do áp dụng gói quyền tối thiểu 10 ký tự.');
+      setActionError('Vui lòng nhập lý do áp dụng gói quyền tối thiểu 10 ký tự.');
       return;
     }
+
     setSaving(true);
     try {
       await staffApi.applyPresetToMember(memberDetail.user._id, {
@@ -173,24 +215,33 @@ export default function MyTeamPage() {
         expires_at: expiresAt ? new Date(`${expiresAt}T23:59:59Z`).toISOString() : null,
         version: memberDetail.user.version,
       });
-      window.alert('Áp dụng gói quyền gợi ý thành công!');
-      await Promise.all([loadTeam(), loadMemberDetail(memberDetail.user._id)]);
+      showSuccess('Áp dụng gói quyền gợi ý thành công!');
+      setTeamReloadKey((k) => k + 1);
+      setMemberReloadKey((k) => k + 1);
     } catch (err) {
       const vList = Array.isArray(err?.violations)
-        ? '\n' + err.violations.map((v) => `- ${v.permission}: ${v.message}`).join('\n')
+        ? ` — ${err.violations.map((v) => `${v.permission}: ${v.message}`).join('; ')}`
         : '';
-      window.alert(`${err?.message || 'Không thể áp dụng gói quyền'}${vList}`);
+      const msg = `${parseAdminError(err, 'Không thể áp dụng gói quyền').message}${vList}`;
+      setActionError(msg);
+      showError(msg);
     } finally {
       setSaving(false);
     }
   };
 
   if (loading && !teamData) {
-    return <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>Đang tải dữ liệu nhóm của bạn...</div>;
+    return <LoadingState message="Đang tải dữ liệu nhóm của bạn..." />;
   }
 
   if (error) {
-    return <div style={{ padding: '24px', color: '#dc2626', background: '#fef2f2', borderRadius: '10px' }}>{error}</div>;
+    return (
+      <ErrorState
+        title="Không thể tải thông tin phòng ban"
+        message={error}
+        onRetry={() => setTeamReloadKey((k) => k + 1)}
+      />
+    );
   }
 
   const dept = teamData?.department;
@@ -199,76 +250,88 @@ export default function MyTeamPage() {
 
   return (
     <div>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
-        <div>
-          <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <UserCog size={24} color="var(--primary-color)" />
-            Nhóm của tôi — Phòng {dept?.name}
-          </h2>
-          <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748b' }}>
-            Cấp và thu hồi quyền trong phạm vi trần phòng ban ({grantable.length} quyền có thể ủy quyền)
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <button
-            type="button"
-            onClick={() => setActiveView(activeView === 'members' ? 'history' : 'members')}
-            className="btn btn-secondary"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-          >
-            <History size={16} />
-            {activeView === 'members' ? 'Lịch sử phòng' : 'Quay lại phân quyền'}
-          </button>
-          <button type="button" onClick={loadTeam} className="btn btn-secondary">
-            <RefreshCw size={16} />
-          </button>
-          <Can perform={PERMISSIONS.STAFF_CREATE}>
+      <AdminPageHeader
+        title={
+          <span className="admin-row-gap-sm">
+            <UserCog size={24} className="admin-text-primary" />
+            <span>Nhóm của tôi — Phòng {dept?.name}</span>
+          </span>
+        }
+        subtitle={`Cấp và thu hồi quyền trong phạm vi trần phòng ban (${grantable.length} quyền có thể ủy quyền)`}
+        actions={
+          <>
             <button
               type="button"
-              onClick={() => setShowCreateModal(true)}
-              className="btn btn-primary"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              onClick={() => setActiveView(activeView === 'members' ? 'history' : 'members')}
+              className="btn btn-secondary"
             >
-              <UserPlus size={16} /> Tạo nhân viên
+              <History size={16} />
+              <span>{activeView === 'members' ? 'Lịch sử phòng' : 'Quay lại phân quyền'}</span>
             </button>
-          </Can>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={() => {
+                setTeamReloadKey((k) => k + 1);
+                if (selectedMemberId) setMemberReloadKey((k) => k + 1);
+              }}
+              className="btn btn-secondary"
+              aria-label="Làm mới dữ liệu nhóm"
+            >
+              <RefreshCw size={16} className={loading ? 'spinning' : ''} />
+            </button>
+            <Can perform={PERMISSIONS.STAFF_CREATE}>
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(true)}
+                className="btn btn-primary"
+              >
+                <UserPlus size={16} />
+                <span>Tạo nhân viên</span>
+              </button>
+            </Can>
+          </>
+        }
+      />
 
       {activeView === 'history' ? (
-        <div style={{ background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '20px' }}>
-          <h4 style={{ margin: '0 0 14px', fontSize: '15px' }}>Lịch sử phân quyền & tạo nhân viên trong phòng ({historyItems.length})</h4>
+        <div className="card">
+          <h4 className="admin-card-title" style={{ marginBottom: '14px' }}>
+            Lịch sử phân quyền &amp; tạo nhân viên trong phòng ({historyItems.length})
+          </h4>
           {historyItems.length === 0 ? (
-            <p style={{ color: '#64748b', fontSize: '13px' }}>Chưa có lịch sử nào.</p>
+            <EmptyState compact title="Chưa có lịch sử nào." />
           ) : (
-            <div style={{ display: 'grid', gap: '10px' }}>
+            <div className="admin-stack-sm">
               {historyItems.map((item) => (
-                <div key={item._id} style={{ borderBottom: '1px solid #f1f5f9', paddingBottom: '10px', fontSize: '13px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <div
+                  key={item._id}
+                  style={{
+                    borderBottom: '1px solid var(--admin-border-subtle)',
+                    paddingBottom: '10px',
+                    fontSize: '0.85rem',
+                  }}
+                >
+                  <div className="admin-kv-row" style={{ marginBottom: '2px' }}>
                     <strong>{item.action}</strong>
-                    <span style={{ fontSize: '12px', color: '#64748b' }}>
+                    <span className="admin-cell-sub">
                       {new Date(item.created_at).toLocaleString('vi-VN')}
                     </span>
                   </div>
-                  <div style={{ color: '#334155', marginTop: '2px' }}>
-                    {item.actor_user_id?.full_name || 'Hệ thống'} → <strong>{item.target_user_id?.full_name || '-'}</strong>
+                  <div className="admin-cell-sub">
+                    {item.actor_user_id?.full_name || 'Hệ thống'} →{' '}
+                    <strong>{item.target_user_id?.full_name || '-'}</strong>
                   </div>
-                  {item.reason && <div style={{ color: '#64748b', fontSize: '12px' }}>Lý do: {item.reason}</div>}
+                  {item.reason && <div className="admin-cell-sub">Lý do: {item.reason}</div>}
                 </div>
               ))}
             </div>
           )}
         </div>
       ) : (
-        /* Bố cục 2 cột theo mục 9.2 Đặc tả v2.0 */
-        <div style={{ display: 'grid', gridTemplateColumns: '280px 1fr', gap: '18px', alignItems: 'start' }}>
+        <div className="admin-grid-sidebar">
           {/* Cột trái: Danh sách nhân viên cùng phòng */}
-          <div style={{ background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
-            <div style={{ padding: '12px 14px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', fontWeight: 700, fontSize: '13px' }}>
-              Nhân viên trong phòng ({members.length})
-            </div>
+          <div className="card admin-card-flush">
+            <div className="admin-perm-group-header">Nhân viên trong phòng ({members.length})</div>
             <div>
               {members.map((m) => {
                 const isSelected = selectedMemberId === m._id;
@@ -278,24 +341,36 @@ export default function MyTeamPage() {
                     key={m._id}
                     type="button"
                     onClick={() => setSelectedMemberId(m._id)}
-                    style={{
-                      width: '100%',
-                      textAlign: 'left',
-                      padding: '12px 14px',
-                      borderBottom: '1px solid #f1f5f9',
-                      background: isSelected ? '#eff6ff' : '#fff',
-                      borderLeft: isSelected ? '3px solid #2563eb' : '3px solid transparent',
-                    }}
+                    className={`admin-team-member-btn ${isSelected ? 'is-selected' : ''}`}
                   >
-                    <div style={{ fontWeight: 600, fontSize: '13px', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span>{m.full_name}</span>
-                      {m.position === 'HEAD' && <Crown size={13} color="#d97706" />}
-                      {isMe && <span style={{ fontSize: '10px', color: '#2563eb' }}>(Bạn)</span>}
+                    <div className="admin-row-gap-sm" style={{ gap: '6px' }}>
+                      <span className="admin-cell-strong" style={{ fontSize: '0.85rem' }}>
+                        {m.full_name}
+                      </span>
+                      {m.position === 'HEAD' && (
+                        <Crown size={13} className="admin-text-accent" />
+                      )}
+                      {isMe && (
+                        <span className="admin-text-primary" style={{ fontSize: '0.7rem' }}>
+                          (Bạn)
+                        </span>
+                      )}
                     </div>
-                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>{m.email}</div>
-                    <div style={{ fontSize: '11px', color: '#475569', marginTop: '4px', display: 'flex', justifyContent: 'space-between' }}>
+                    <div className="admin-cell-sub" style={{ marginTop: '2px' }}>
+                      {m.email}
+                    </div>
+                    <div
+                      className="admin-kv-row admin-cell-sub"
+                      style={{ marginTop: '4px', marginBottom: 0 }}
+                    >
                       <span>{m.position === 'HEAD' ? 'Trưởng phòng' : 'Nhân viên'}</span>
-                      <span style={{ fontWeight: 600, color: m.effective_permissions_count > 0 ? '#16a34a' : '#d97706' }}>
+                      <span
+                        className={`admin-cell-strong ${
+                          m.effective_permissions_count > 0
+                            ? 'admin-text-success'
+                            : 'admin-text-accent'
+                        }`}
+                      >
                         {m.effective_permissions_count} quyền
                       </span>
                     </div>
@@ -306,31 +381,42 @@ export default function MyTeamPage() {
           </div>
 
           {/* Cột phải: Bảng quyền & Gói quyền */}
-          <div style={{ background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '20px' }}>
+          <div className="card">
             {loadingMember ? (
-              <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>Đang tải quyền nhân viên...</div>
+              <LoadingState compact message="Đang tải quyền nhân viên..." />
+            ) : memberError ? (
+              <ErrorState
+                compact
+                title="Không thể tải quyền nhân viên"
+                message={memberError}
+                onRetry={() => setMemberReloadKey((k) => k + 1)}
+              />
             ) : !memberDetail ? (
-              <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>Chọn một nhân viên ở cột trái để xem và cấp quyền.</div>
+              <EmptyState compact title="Chọn một nhân viên ở cột trái để xem và cấp quyền." />
             ) : (
               <>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px' }}>
+                <div className="admin-card-header-row">
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: '16px' }}>
-                      {memberDetail.user.full_name} — {memberDetail.user.position === 'HEAD' ? 'Trưởng phòng (HEAD)' : 'Nhân viên (MEMBER)'}
+                    <div className="admin-cell-strong" style={{ fontSize: '1rem' }}>
+                      {memberDetail.user.full_name} —{' '}
+                      {memberDetail.user.position === 'HEAD'
+                        ? 'Trưởng phòng (HEAD)'
+                        : 'Nhân viên (MEMBER)'}
                     </div>
-                    <div style={{ fontSize: '12px', color: '#64748b' }}>
-                      {memberDetail.user.email} • Đang có {memberDetail.effective_permissions?.length || 0} quyền hiệu lực
+                    <div className="admin-cell-sub">
+                      {memberDetail.user.email} • Đang có{' '}
+                      {memberDetail.effective_permissions?.length || 0} quyền hiệu lực
                     </div>
                   </div>
 
-                  {/* Áp dụng Gói quyền gợi ý */}
-                  {memberDetail.user.position === 'MEMBER' && presets.length > 0 && hasPerm(PERMISSIONS.STAFF_GRANT) && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <Package size={16} color="#2563eb" />
+                  {memberDetail.user.position === 'MEMBER' && presets.length > 0 && canGrant && (
+                    <div className="admin-row-gap-sm" style={{ flexWrap: 'wrap' }}>
+                      <Package size={16} className="admin-text-primary" />
                       <select
+                        className="form-control"
+                        style={{ width: 'auto', padding: '6px 10px' }}
                         value={selectedPresetId}
                         onChange={(e) => setSelectedPresetId(e.target.value)}
-                        style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
                       >
                         <option value="">-- Chọn gói quyền gợi ý --</option>
                         {presets.map((p) => (
@@ -341,15 +427,23 @@ export default function MyTeamPage() {
                       </select>
                       <button
                         type="button"
+                        className="btn btn-outline-primary btn-sm"
                         disabled={saving || !selectedPresetId}
                         onClick={handleApplyPreset}
-                        style={{ padding: '7px 14px', borderRadius: '8px', background: '#0ea5e9', color: '#fff', fontWeight: 600, fontSize: '13px' }}
                       >
                         Áp dụng
                       </button>
                     </div>
                   )}
                 </div>
+
+                {actionError && (
+                  <GlobalAlert
+                    variant="error"
+                    message={actionError}
+                    onDismiss={() => setActionError('')}
+                  />
+                )}
 
                 <PermissionMatrix
                   catalog={catalog}
@@ -361,50 +455,60 @@ export default function MyTeamPage() {
                   hideAdminOnly
                 />
 
-                {memberDetail.user.position === 'MEMBER' && hasPerm(PERMISSIONS.STAFF_GRANT) && (
-                  <div style={{ marginTop: '18px', paddingTop: '16px', borderTop: '1px solid #e2e8f0', display: 'grid', gap: '10px' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 180px', gap: '10px' }}>
+                {memberDetail.user.position === 'MEMBER' && canGrant && (
+                  <div
+                    className="admin-stack-sm"
+                    style={{
+                      marginTop: '18px',
+                      paddingTop: '16px',
+                      borderTop: '1px solid var(--admin-border)',
+                    }}
+                  >
+                    <div className="admin-reason-expiry-grid">
                       <div>
-                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-                          Lý do cấp / thu hồi quyền (bắt buộc tối thiểu 10 ký tự) *
+                        <label className="form-label">
+                          Lý do cấp / thu hồi quyền (bắt buộc tối thiểu 10 ký tự){' '}
+                          <span className="admin-text-danger">*</span>
                         </label>
                         <input
                           type="text"
+                          className="form-control"
                           value={reason}
-                          onChange={(e) => setReason(e.target.value)}
+                          onChange={(e) => {
+                            setReason(e.target.value);
+                            if (actionError) setActionError('');
+                          }}
                           placeholder="Ví dụ: Phân công biên tập bài viết và lịch khởi hành quý 4"
-                          style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
                         />
                       </div>
                       <div>
-                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-                          Hạn hiệu lực (tùy chọn)
-                        </label>
+                        <label className="form-label">Hạn hiệu lực (tùy chọn)</label>
                         <input
                           type="date"
+                          className="form-control"
                           value={expiresAt}
                           onChange={(e) => setExpiresAt(e.target.value)}
-                          style={{ width: '100%', padding: '9px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
                         />
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                    <div className="admin-row-gap-sm" style={{ justifyContent: 'flex-end' }}>
                       <button
                         type="button"
+                        className="btn btn-secondary"
                         onClick={() => setCheckedPerms(initialPerms)}
-                        style={{ padding: '9px 16px', borderRadius: '8px', background: '#f1f5f9', fontWeight: 600, fontSize: '13px' }}
+                        disabled={saving}
                       >
                         Hủy thay đổi
                       </button>
                       <button
                         type="button"
+                        className="btn btn-primary"
                         disabled={saving}
                         onClick={handleSavePermissions}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 20px', borderRadius: '8px', background: '#2563eb', color: '#fff', fontWeight: 600, fontSize: '13px' }}
                       >
                         <Save size={15} />
-                        {saving ? 'Đang lưu...' : 'Lưu phân quyền'}
+                        <span>{saving ? 'Đang lưu...' : 'Lưu phân quyền'}</span>
                       </button>
                     </div>
                   </div>
@@ -417,10 +521,11 @@ export default function MyTeamPage() {
 
       {showCreateModal && (
         <CreateStaffModal
+          show
           mode="head"
           lockedDepartment={dept}
           onClose={() => setShowCreateModal(false)}
-          onSuccess={loadTeam}
+          onSuccess={() => setTeamReloadKey((k) => k + 1)}
         />
       )}
     </div>

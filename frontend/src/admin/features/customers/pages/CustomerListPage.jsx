@@ -4,36 +4,51 @@ import { UserCheck, Eye, Lock, Unlock, UserPlus, RefreshCw } from 'lucide-react'
 import customersApi from '../api/customers.api';
 import rbacApi from '../../rbac/api/rbac.api';
 import AssignDepartmentModal from '../../staff/components/AssignDepartmentModal';
+import { parseAdminError, getErrorMessage } from '../../../shared/lib/error-handler';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
 import { usePermission } from '../../../shared/hooks/usePermission';
-import { AdminPageHeader, AdminFilterBar, AdminDataTable } from '../../../shared/components';
-import Can from '../../../shared/components/Can';
+import {
+  ActionButtons,
+  AdminDataTable,
+  AdminFilterBar,
+  AdminPageHeader,
+  Can,
+  ReasonDialog,
+  StatusBadge,
+} from '../../../shared/components';
 
 const STATUS_BADGE_MAP = {
-  ACTIVE: { label: 'Hoạt động', bg: '#dcfce7', color: '#166534' },
-  PENDING_VERIFICATION: { label: 'Chờ xác thực', bg: '#fef3c7', color: '#92400e' },
-  LOCKED: { label: 'Bị khóa', bg: '#fee2e2', color: '#991b1b' },
-  INACTIVE: { label: 'Ngừng hoạt động', bg: '#f1f5f9', color: '#475569' },
+  ACTIVE: { label: 'Hoạt động', tone: 'success' },
+  PENDING_VERIFICATION: { label: 'Chờ xác thực', tone: 'warning' },
+  LOCKED: { label: 'Bị khóa', tone: 'danger' },
+  INACTIVE: { label: 'Ngừng hoạt động', tone: 'neutral' },
 };
 
 export default function CustomerListPage() {
   const navigate = useNavigate();
   const { hasPerm } = usePermission();
+  const { showSuccess, showError } = useAdminFeedback();
+
   const [items, setItems] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null);
   const [pagination, setPagination] = useState({ page: 1, limit: 15, total: 0, total_pages: 1 });
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [upgradeTarget, setUpgradeTarget] = useState(null);
+  const [lockTarget, setLockTarget] = useState(null);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
 
   useEffect(() => {
     if (hasPerm('department.manage')) {
       rbacApi
         .listDepartments({ limit: 50 })
         .then((res) => setDepartments(res?.data?.items || []))
-        .catch(() => {});
+        .catch(() => {
+          // Lỗi tải danh mục phòng ban phụ im lặng
+        });
     }
   }, [hasPerm]);
 
@@ -41,7 +56,7 @@ export default function CustomerListPage() {
     async (page = 1) => {
       try {
         setLoading(true);
-        setError('');
+        setError(null);
         const params = { page, limit: pagination.limit };
         if (search.trim()) params.search = search.trim();
         if (statusFilter) params.status = statusFilter;
@@ -50,7 +65,7 @@ export default function CustomerListPage() {
         setItems(res?.data?.items || []);
         setPagination(res?.data?.pagination || { page, limit: 15, total: 0, total_pages: 1 });
       } catch (err) {
-        setError(err?.message || 'Không thể tải danh sách khách hàng');
+        setError(parseAdminError(err, 'Không thể tải danh sách khách hàng'));
       } finally {
         setLoading(false);
       }
@@ -63,20 +78,23 @@ export default function CustomerListPage() {
     return () => clearTimeout(t);
   }, [fetchCustomers]);
 
-  const handleToggleLock = async (customer) => {
-    const nextStatus = customer.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE';
-    const reason = window.prompt(
-      nextStatus === 'LOCKED'
-        ? `Nhập lý do khóa tài khoản khách hàng ${customer.full_name}:`
-        : `Nhập lý do mở khóa tài khoản ${customer.full_name}:`,
-      ''
-    );
-    if (reason === null) return;
+  const handleConfirmToggleLock = async (reason) => {
+    if (!lockTarget) return;
+    const nextStatus = lockTarget.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE';
     try {
-      await customersApi.changeCustomerStatus(customer._id, { status: nextStatus, reason });
+      setUpdatingStatus(true);
+      await customersApi.changeCustomerStatus(lockTarget._id, { status: nextStatus, reason });
+      showSuccess(
+        nextStatus === 'LOCKED'
+          ? `Đã khóa tài khoản khách hàng "${lockTarget.full_name}".`
+          : `Đã mở khóa tài khoản khách hàng "${lockTarget.full_name}".`
+      );
+      setLockTarget(null);
       fetchCustomers(pagination.page);
     } catch (err) {
-      window.alert(err?.message || 'Không thể cập nhật trạng thái khách hàng');
+      showError(getErrorMessage(err, 'Không thể cập nhật trạng thái khách hàng'));
+    } finally {
+      setUpdatingStatus(false);
     }
   };
 
@@ -86,8 +104,8 @@ export default function CustomerListPage() {
       title: 'Khách hàng',
       render: (c) => (
         <div>
-          <div style={{ fontWeight: 700, color: '#0f172a' }}>{c.full_name}</div>
-          <div style={{ fontSize: '12px', color: '#64748b' }}>{c.email}</div>
+          <div className="admin-cell-strong">{c.full_name}</div>
+          <div className="admin-cell-sub">{c.email}</div>
         </div>
       ),
     },
@@ -99,109 +117,74 @@ export default function CustomerListPage() {
     {
       key: 'created_at',
       title: 'Ngày đăng ký',
-      render: (c) => <span>{c.created_at ? new Date(c.created_at).toLocaleDateString('vi-VN') : '-'}</span>,
+      render: (c) => (
+        <span>{c.created_at ? new Date(c.created_at).toLocaleDateString('vi-VN') : '-'}</span>
+      ),
     },
     {
       key: 'status',
       title: 'Trạng thái',
       align: 'center',
-      render: (c) => {
-        const badge = STATUS_BADGE_MAP[c.status] || { label: c.status, bg: '#fee2e2', color: '#991b1b' };
-        return (
-          <span
-            style={{
-              padding: '3px 10px',
-              borderRadius: '999px',
-              fontSize: '12px',
-              fontWeight: 600,
-              background: badge.bg,
-              color: badge.color,
-            }}
-          >
-            {badge.label}
-          </span>
-        );
-      },
+      render: (c) => <StatusBadge status={c.status} statusMap={STATUS_BADGE_MAP} />,
     },
     {
       key: 'actions',
       title: 'Hành động',
       align: 'center',
       render: (c) => (
-        <div style={{ display: 'inline-flex', gap: '6px', justifyContent: 'center' }}>
-          <button
-            type="button"
-            onClick={() => navigate(`/admin/customers/${c._id}`)}
-            style={{
-              padding: '5px 10px',
-              borderRadius: '6px',
-              background: '#eff6ff',
-              color: '#2563eb',
-              fontSize: '12px',
-              fontWeight: 600,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-            }}
-          >
-            <Eye size={14} /> Chi tiết
-          </button>
-
-          <Can perform="department.manage">
-            {c.status === 'ACTIVE' && (
-              <button
-                type="button"
-                onClick={() => setUpgradeTarget(c)}
-                title="Nâng cấp thành Nhân viên"
-                style={{
-                  padding: '5px 8px',
-                  borderRadius: '6px',
-                  background: '#f0fdf4',
-                  color: '#15803d',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                }}
-              >
-                <UserPlus size={14} /> Lên NV
-              </button>
-            )}
-          </Can>
-
-          <Can perform="user.manage">
-            <button
-              type="button"
-              onClick={() => handleToggleLock(c)}
-              title={c.status === 'ACTIVE' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
-              style={{
-                padding: '5px 8px',
-                borderRadius: '6px',
-                background: c.status === 'ACTIVE' ? '#fef2f2' : '#ecfdf5',
-                color: c.status === 'ACTIVE' ? '#dc2626' : '#059669',
-              }}
-            >
-              {c.status === 'ACTIVE' ? <Lock size={14} /> : <Unlock size={14} />}
-            </button>
-          </Can>
+        <div className="admin-row-gap-sm justify-content-center">
+          <ActionButtons
+            actions={[
+              {
+                key: 'detail',
+                icon: Eye,
+                title: 'Xem chi tiết khách hàng',
+                onClick: () => navigate(`/admin/customers/${c._id}`),
+                variant: 'view',
+              },
+              hasPerm('department.manage') &&
+                c.status === 'ACTIVE' && {
+                  key: 'upgrade',
+                  icon: UserPlus,
+                  title: 'Nâng cấp thành Nhân viên',
+                  onClick: () => setUpgradeTarget(c),
+                  variant: 'refresh',
+                },
+              hasPerm('user.manage') && {
+                key: 'lock',
+                icon: c.status === 'ACTIVE' ? Lock : Unlock,
+                title: c.status === 'ACTIVE' ? 'Khóa tài khoản' : 'Mở khóa tài khoản',
+                onClick: () => setLockTarget(c),
+                variant: c.status === 'ACTIVE' ? 'delete' : 'refresh',
+              },
+            ].filter(Boolean)}
+          />
         </div>
       ),
     },
   ];
 
+  const isLocking = lockTarget?.status === 'ACTIVE';
+
   return (
     <div>
       <AdminPageHeader
         title={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-            <UserCheck size={24} color="var(--primary-color)" /> Quản lý Khách hàng
+          <span className="admin-row-gap-sm">
+            <UserCheck size={24} className="admin-text-primary" aria-hidden="true" />
+            <span>Quản lý Khách hàng</span>
           </span>
         }
         subtitle="Danh sách khách hàng đăng ký dịch vụ, lịch sử đặt tour và thanh toán"
         actions={
-          <button className="btn btn-secondary" onClick={() => fetchCustomers(pagination.page)}>
-            <RefreshCw size={16} className={loading ? 'spinning' : ''} /> Làm mới
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => fetchCustomers(pagination.page)}
+            disabled={loading}
+          >
+            <RefreshCw size={16} className={loading ? 'spinning' : ''} aria-hidden="true" />
+            <span>Làm mới</span>
           </button>
         }
       />
@@ -218,7 +201,7 @@ export default function CustomerListPage() {
             value: statusFilter,
             onChange: setStatusFilter,
             options: [
-              { value: '', label: 'Tất cả' },
+              { value: '', label: 'Tất cả trạng thái' },
               { value: 'ACTIVE', label: 'Hoạt động' },
               { value: 'PENDING_VERIFICATION', label: 'Chờ xác thực' },
               { value: 'LOCKED', label: 'Bị khóa' },
@@ -231,25 +214,46 @@ export default function CustomerListPage() {
         }}
       />
 
-      {error && <div style={{ color: '#dc2626', marginBottom: '12px' }}>{error}</div>}
-
       <AdminDataTable
         columns={columns}
         data={items}
         loading={loading}
+        error={error}
+        onRetry={() => fetchCustomers(pagination.page)}
         pagination={pagination}
         onPageChange={(p) => fetchCustomers(p)}
-        emptyMessage="Không có khách hàng nào"
+        emptyText="Không có khách hàng nào."
       />
 
-      {upgradeTarget && (
-        <AssignDepartmentModal
-          user={upgradeTarget}
-          departments={departments}
-          onClose={() => setUpgradeTarget(null)}
-          onSaved={() => fetchCustomers(pagination.page)}
-        />
-      )}
+      <Can perform="department.manage">
+        {upgradeTarget && (
+          <AssignDepartmentModal
+            user={upgradeTarget}
+            departments={departments}
+            onClose={() => setUpgradeTarget(null)}
+            onSaved={() => fetchCustomers(pagination.page)}
+          />
+        )}
+      </Can>
+
+      <ReasonDialog
+        show={Boolean(lockTarget)}
+        title={isLocking ? 'Khóa tài khoản khách hàng' : 'Mở khóa tài khoản khách hàng'}
+        description={
+          lockTarget
+            ? `${isLocking ? 'Tạm khóa' : 'Mở khóa'} tài khoản khách hàng ${lockTarget.full_name} (${lockTarget.email}).`
+            : ''
+        }
+        label="Lý do (tùy chọn)"
+        placeholder="Nhập lý do (không bắt buộc)..."
+        required={false}
+        minLength={0}
+        confirmText={isLocking ? 'Khóa tài khoản' : 'Mở khóa'}
+        variant={isLocking ? 'danger' : 'primary'}
+        loading={updatingStatus}
+        onClose={() => setLockTarget(null)}
+        onConfirm={handleConfirmToggleLock}
+      />
     </div>
   );
 }

@@ -57,6 +57,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/dashboard',
     icon: 'LayoutDashboard',
     required: ROUTE_PERMISSIONS.dashboard,
+    group: 'overview',
   },
   {
     key: 'tours',
@@ -64,6 +65,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/tours',
     icon: 'Map',
     required: ROUTE_PERMISSIONS.tours,
+    group: 'tour',
   },
   {
     key: 'categories',
@@ -71,6 +73,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/categories',
     icon: 'Grid',
     required: ROUTE_PERMISSIONS.categories,
+    group: 'tour',
   },
   {
     key: 'articles',
@@ -78,6 +81,8 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/articles',
     icon: 'FileText',
     required: ROUTE_PERMISSIONS.articles,
+    group: 'content',
+    end: true,
   },
   {
     key: 'articlesReviewQueue',
@@ -85,6 +90,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/articles/review-queue',
     icon: 'Inbox',
     required: ROUTE_PERMISSIONS.articlesReviewQueue,
+    group: 'content',
   },
   {
     key: 'articleCategories',
@@ -92,6 +98,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/article-categories',
     icon: 'Grid',
     required: ROUTE_PERMISSIONS.articleCategories,
+    group: 'content',
   },
   {
     key: 'orders',
@@ -99,6 +106,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/orders',
     icon: 'ShoppingBag',
     required: ROUTE_PERMISSIONS.orders,
+    group: 'sales',
   },
   {
     key: 'payments',
@@ -106,6 +114,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/payments',
     icon: 'CreditCard',
     required: ROUTE_PERMISSIONS.payments,
+    group: 'finance',
   },
   {
     key: 'cancellations',
@@ -113,6 +122,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/cancellations',
     icon: 'RotateCcw',
     required: ROUTE_PERMISSIONS.cancellations,
+    group: 'finance',
   },
   {
     key: 'customers',
@@ -120,6 +130,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/customers',
     icon: 'UserCheck',
     required: ROUTE_PERMISSIONS.customers,
+    group: 'sales',
   },
   {
     key: 'reviews',
@@ -127,6 +138,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/reviews',
     icon: 'MessageSquare',
     required: ROUTE_PERMISSIONS.reviews,
+    group: 'sales',
   },
   {
     key: 'journeysMonitor',
@@ -134,6 +146,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/journeys',
     icon: 'Navigation',
     required: ROUTE_PERMISSIONS.journeysMonitor,
+    group: 'operations',
   },
   {
     key: 'myJourneys',
@@ -141,6 +154,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/my-journeys',
     icon: 'Compass',
     required: ROUTE_PERMISSIONS.myJourneys,
+    group: 'operations',
   },
   {
     key: 'guides',
@@ -148,6 +162,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/guides',
     icon: 'Flag',
     required: ROUTE_PERMISSIONS.guides,
+    group: 'operations',
   },
   {
     key: 'souvenirs',
@@ -155,6 +170,8 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/souvenirs',
     icon: 'Camera',
     required: ROUTE_PERMISSIONS.souvenirs,
+    group: 'operations',
+    end: true,
   },
   {
     key: 'souvenirsReviewQueue',
@@ -162,6 +179,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/souvenirs/review-queue',
     icon: 'Sparkles',
     required: ROUTE_PERMISSIONS.souvenirsReviewQueue,
+    group: 'operations',
   },
   {
     key: 'coupons',
@@ -169,6 +187,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/coupons',
     icon: 'Ticket',
     required: ROUTE_PERMISSIONS.coupons,
+    group: 'sales',
   },
   {
     key: 'myTeam',
@@ -176,6 +195,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/my-team',
     icon: 'UserCog',
     required: ROUTE_PERMISSIONS.myTeam,
+    group: 'people',
   },
   {
     key: 'departments',
@@ -183,6 +203,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/departments',
     icon: 'Building2',
     required: ROUTE_PERMISSIONS.departments,
+    group: 'people',
   },
   {
     key: 'staff',
@@ -190,6 +211,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/staff',
     icon: 'Users',
     required: ROUTE_PERMISSIONS.staff,
+    group: 'people',
   },
   {
     key: 'auditLogs',
@@ -197,6 +219,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/audit-logs',
     icon: 'ClipboardList',
     required: ROUTE_PERMISSIONS.auditLogs,
+    group: 'system',
   },
   {
     key: 'support',
@@ -204,6 +227,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/support',
     icon: 'HelpCircle',
     required: ROUTE_PERMISSIONS.support,
+    group: 'content',
   },
   {
     key: 'banners',
@@ -211,6 +235,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/homepage/banners',
     icon: 'Image',
     required: ROUTE_PERMISSIONS.settings,
+    group: 'system',
   },
   {
     key: 'destinations',
@@ -218,6 +243,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/homepage/destinations',
     icon: 'MapPin',
     required: ROUTE_PERMISSIONS.settings,
+    group: 'system',
   },
   {
     key: 'settings',
@@ -225,6 +251,7 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/settings',
     icon: 'Settings',
     required: ROUTE_PERMISSIONS.settings,
+    group: 'system',
   },
 ];
 

@@ -1,30 +1,41 @@
 import { useState } from 'react';
-import { Tabs, Tab } from 'react-bootstrap';
-import AdminPageHeader from '../../../shared/components/AdminPageHeader';
+import { AdminPageHeader } from '../../../shared/components';
 import ContentPagesTab from '../components/ContentPagesTab';
 import FaqManagementTab from '../components/FaqManagementTab';
 import ContactManagementTab from '../components/ContactManagementTab';
+
+const TABS = [
+  { key: 'pages', label: 'Trang nội dung' },
+  { key: 'faqs', label: 'Câu hỏi thường gặp (FAQ)' },
+  { key: 'contacts', label: 'Liên hệ khách hàng' },
+];
 
 const SupportManagement = () => {
   const [activeTab, setActiveTab] = useState('pages');
 
   return (
-    <div className="p-4">
+    <div>
       <AdminPageHeader
         title="Quản lý Trang thông tin & Hỗ trợ"
         subtitle="Chỉnh sửa nội dung Giới thiệu, Điều khoản, Bảo mật, Hướng dẫn, FAQ và Liên hệ khách hàng"
       />
-      <Tabs activeKey={activeTab} onSelect={(k) => setActiveTab(k || 'pages')} className="mb-4">
-        <Tab eventKey="pages" title="Trang nội dung">
-          <ContentPagesTab />
-        </Tab>
-        <Tab eventKey="faqs" title="Câu hỏi thường gặp (FAQ)">
-          <FaqManagementTab />
-        </Tab>
-        <Tab eventKey="contacts" title="Liên hệ khách hàng">
-          <ContactManagementTab />
-        </Tab>
-      </Tabs>
+
+      <div className="admin-tabs">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            className={`admin-tab-btn ${activeTab === t.key ? 'is-active' : ''}`}
+            onClick={() => setActiveTab(t.key)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'pages' && <ContentPagesTab />}
+      {activeTab === 'faqs' && <FaqManagementTab />}
+      {activeTab === 'contacts' && <ContactManagementTab />}
     </div>
   );
 };

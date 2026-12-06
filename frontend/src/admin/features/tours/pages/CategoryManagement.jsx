@@ -2,28 +2,35 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Edit2, Trash2, RefreshCw } from 'lucide-react';
 import axiosAdmin from '../../../shared/lib/api-client';
+import { parseAdminError, getErrorMessage } from '../../../shared/lib/error-handler';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
 import {
   AdminPageHeader,
   AdminDataTable,
   StatusBadge,
   ActionButtons,
+  ConfirmDialog,
 } from '../../../shared/components';
 
 const API_URL = '/categories';
 
 const STATUS_MAP = {
-  ACTIVE: { label: 'Hoạt động', className: 'status-active' },
-  INACTIVE: { label: 'Ngừng', className: 'status-inactive' },
+  ACTIVE: { label: 'Hoạt động', tone: 'success' },
+  INACTIVE: { label: 'Ngừng', tone: 'danger' },
 };
 
 /**
- * Categories Component - Trang quản lý danh sách Danh mục Tour
+ * CategoryManagement — Trang quản lý danh sách Danh mục Tour.
  */
 function Categories() {
   const navigate = useNavigate();
+  const { showSuccess, showError } = useAdminFeedback();
+
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchCategories = useCallback(async () => {
     try {
@@ -32,8 +39,7 @@ function Categories() {
       const res = await axiosAdmin.get(API_URL);
       setCategories(res.data?.categories || res.data || []);
     } catch (err) {
-      console.error('Lỗi khi tải danh mục:', err);
-      setError('Không thể tải danh sách danh mục');
+      setError(parseAdminError(err, 'Không thể tải danh sách danh mục'));
     } finally {
       setLoading(false);
     }
@@ -43,13 +49,18 @@ function Categories() {
     fetchCategories();
   }, [fetchCategories]);
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Bạn có chắc chắn muốn xóa danh mục này?')) return;
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      await axiosAdmin.delete(`${API_URL}/${id}`);
+      setDeleting(true);
+      await axiosAdmin.delete(`${API_URL}/${deleteTarget._id}`);
+      showSuccess(`Đã xóa danh mục "${deleteTarget.name}".`);
+      setDeleteTarget(null);
       fetchCategories();
     } catch (err) {
-      alert(err.message || 'Lỗi khi xóa danh mục');
+      showError(getErrorMessage(err, 'Lỗi khi xóa danh mục'));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -61,19 +72,15 @@ function Categories() {
       align: 'center',
       render: (cat) =>
         cat.image ? (
-          <img
-            src={cat.image}
-            alt={cat.name}
-            style={{ width: '50px', height: '38px', objectFit: 'cover', borderRadius: '4px' }}
-          />
+          <img src={cat.image} alt={cat.name} className="admin-thumb-sm" />
         ) : (
-          <div style={{ width: '50px', height: '38px', backgroundColor: '#e2e8f0', borderRadius: '4px' }} />
+          <div className="admin-thumb-placeholder" aria-hidden="true" />
         ),
     },
     {
       key: 'name',
       title: 'Tên danh mục',
-      render: (cat) => <span style={{ fontWeight: 600 }}>{cat.name}</span>,
+      render: (cat) => <span className="admin-cell-strong">{cat.name}</span>,
     },
     {
       key: 'parent',
@@ -81,44 +88,21 @@ function Categories() {
       width: '180px',
       render: (cat) => {
         if (!cat.parent_id) {
-          return (
-            <span
-              style={{
-                backgroundColor: '#fff7ed',
-                color: '#ea580c',
-                fontWeight: 600,
-                fontSize: '12px',
-                padding: '3px 8px',
-                borderRadius: '6px',
-                border: '1px solid #fed7aa',
-                display: 'inline-block',
-              }}
-            >
-              ★ Danh mục gốc
-            </span>
-          );
+          return <StatusBadge label="Danh mục gốc" tone="primary" />;
         }
         const parentName = typeof cat.parent_id === 'object' ? cat.parent_id?.name : cat.parent_id;
-        return (
-          <span style={{ fontWeight: 500, color: '#334155' }}>
-            {parentName || '-'}
-          </span>
-        );
+        return <span>{parentName || '-'}</span>;
       },
     },
     {
       key: 'slug',
       title: 'Slug',
-      render: (cat) => <code style={{ fontSize: '13px' }}>{cat.slug}</code>,
+      render: (cat) => <code className="admin-code-text">{cat.slug}</code>,
     },
     {
       key: 'description',
       title: 'Mô tả',
-      render: (cat) => (
-        <span style={{ color: 'var(--text-muted)', fontSize: '13px' }}>
-          {cat.description || '-'}
-        </span>
-      ),
+      render: (cat) => <span className="admin-cell-sub">{cat.description || '-'}</span>,
     },
     {
       key: 'position',
@@ -152,7 +136,7 @@ function Categories() {
               key: 'delete',
               icon: Trash2,
               title: 'Xóa danh mục',
-              onClick: () => handleDelete(cat._id),
+              onClick: () => setDeleteTarget(cat),
               variant: 'delete',
             },
           ]}
@@ -168,12 +152,22 @@ function Categories() {
         subtitle="Cấu hình cây danh mục tour trong nước và quốc tế hiển thị trên trang chủ và menu"
         actions={
           <>
-            <button className="btn btn-secondary" onClick={fetchCategories} title="Làm mới danh sách">
-              <RefreshCw size={16} className={loading ? 'spinning' : ''} />
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={fetchCategories}
+              disabled={loading}
+              title="Làm mới danh sách"
+            >
+              <RefreshCw size={16} className={loading ? 'spinning' : ''} aria-hidden="true" />
               <span>Làm mới</span>
             </button>
-            <button className="btn btn-primary" onClick={() => navigate('/admin/categories/create')}>
-              <Plus size={18} />
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => navigate('/admin/categories/create')}
+            >
+              <Plus size={18} aria-hidden="true" />
               <span>Thêm Danh mục mới</span>
             </button>
           </>
@@ -185,7 +179,23 @@ function Categories() {
         data={categories}
         loading={loading}
         error={error}
+        onRetry={fetchCategories}
         emptyText="Chưa có dữ liệu danh mục nào."
+      />
+
+      <ConfirmDialog
+        show={Boolean(deleteTarget)}
+        title="Xóa danh mục Tour"
+        description={
+          deleteTarget
+            ? `Bạn có chắc chắn muốn xóa danh mục "${deleteTarget.name}"? Thao tác này không thể hoàn tác.`
+            : ''
+        }
+        confirmText="Xóa danh mục"
+        variant="danger"
+        loading={deleting}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
       />
     </div>
   );

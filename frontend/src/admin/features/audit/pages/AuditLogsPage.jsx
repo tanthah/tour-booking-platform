@@ -1,10 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
 import { ClipboardList, RefreshCw } from 'lucide-react';
 import adminAuditApi from '../api/audit.api';
-import { AdminPageHeader, AdminDataTable } from '../../../shared/components';
+import { parseAdminError } from '../../../shared/lib/error-handler';
+import {
+  AdminPageHeader,
+  AdminFilterBar,
+  AdminDataTable,
+  StatusBadge,
+} from '../../../shared/components';
 
 const ACTION_OPTIONS = [
-  { value: '', label: 'Tất cả hành động' },
   { value: 'CREATE_DEPARTMENT', label: 'Tạo phòng ban' },
   { value: 'UPDATE_DEPARTMENT', label: 'Cập nhật phòng ban' },
   { value: 'UPDATE_DEPARTMENT_PERMISSIONS', label: 'Đổi trần quyền phòng' },
@@ -24,7 +29,7 @@ export default function AuditLogsPage() {
   const [logs, setLogs] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, total_pages: 1 });
 
   const [departmentFilter, setDepartmentFilter] = useState('');
@@ -36,14 +41,16 @@ export default function AuditLogsPage() {
     adminAuditApi
       .getFilterDepartments({ limit: 50 })
       .then((res) => setDepartments(res?.data?.items || []))
-      .catch(() => {});
+      .catch(() => {
+        // Lỗi tải bộ lọc phụ chạy nền im lặng
+      });
   }, []);
 
   const fetchLogs = useCallback(
     async (page = 1) => {
       try {
         setLoading(true);
-        setError('');
+        setError(null);
         const params = { page, limit: pagination.limit };
         if (departmentFilter) params.department_id = departmentFilter;
         if (actionFilter) params.action = actionFilter;
@@ -54,7 +61,7 @@ export default function AuditLogsPage() {
         setLogs(res?.data?.items || []);
         setPagination(res?.data?.pagination || { page, limit: 20, total: 0, total_pages: 1 });
       } catch (err) {
-        setError(err?.message || 'Không thể tải nhật ký hệ thống');
+        setError(parseAdminError(err, 'Không thể tải nhật ký hệ thống'));
       } finally {
         setLoading(false);
       }
@@ -66,12 +73,19 @@ export default function AuditLogsPage() {
     fetchLogs(1);
   }, [fetchLogs]);
 
+  const handleClearFilters = () => {
+    setDepartmentFilter('');
+    setActionFilter('');
+    setFromDate('');
+    setToDate('');
+  };
+
   const columns = [
     {
       key: 'created_at',
       title: 'Thời gian',
       render: (l) => (
-        <span style={{ fontSize: '12px', color: '#475569' }}>
+        <span className="admin-cell-sub">
           {l.created_at ? new Date(l.created_at).toLocaleString('vi-VN') : '-'}
         </span>
       ),
@@ -80,18 +94,16 @@ export default function AuditLogsPage() {
       key: 'action',
       title: 'Hành động',
       render: (l) => (
-        <span style={{ background: '#eff6ff', color: '#1d4ed8', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 700, fontFamily: 'monospace' }}>
-          {l.action}
-        </span>
+        <StatusBadge label={l.action} tone="primary" className="admin-mono" />
       ),
     },
     {
       key: 'actor',
       title: 'Người thực hiện',
       render: (l) => (
-        <div style={{ fontSize: '13px' }}>
-          <div style={{ fontWeight: 600 }}>{l.actor_user_id?.full_name || 'Hệ thống'}</div>
-          <div style={{ fontSize: '11px', color: '#64748b' }}>{l.actor_user_id?.email || ''}</div>
+        <div>
+          <div className="admin-cell-strong">{l.actor_user_id?.full_name || 'Hệ thống'}</div>
+          <div className="admin-cell-sub">{l.actor_user_id?.email || ''}</div>
         </div>
       ),
     },
@@ -99,10 +111,17 @@ export default function AuditLogsPage() {
       key: 'target',
       title: 'Đối tượng / Phòng',
       render: (l) => (
-        <div style={{ fontSize: '12px' }}>
-          {l.target_user_id && <div><strong>{l.target_user_id.full_name}</strong> ({l.target_user_id.email})</div>}
-          {l.department_id && <div style={{ color: '#2563eb' }}>Phòng: {l.department_id.name}</div>}
-          {!l.target_user_id && !l.department_id && <span style={{ color: '#94a3b8' }}>{l.resource}</span>}
+        <div className="admin-cell-sub">
+          {l.target_user_id && (
+            <div>
+              <strong className="admin-cell-strong">{l.target_user_id.full_name}</strong> (
+              {l.target_user_id.email})
+            </div>
+          )}
+          {l.department_id && (
+            <div className="admin-text-primary">Phòng: {l.department_id.name}</div>
+          )}
+          {!l.target_user_id && !l.department_id && <span>{l.resource}</span>}
         </div>
       ),
     },
@@ -110,17 +129,17 @@ export default function AuditLogsPage() {
       key: 'detail',
       title: 'Chi tiết thay đổi & Lý do',
       render: (l) => (
-        <div style={{ fontSize: '12px', maxWidth: '320px' }}>
+        <div className="admin-cell-sub" style={{ maxWidth: '320px' }}>
           {l.metadata?.added_permissions?.length > 0 && (
-            <div style={{ color: '#15803d' }}>+ Thêm: {l.metadata.added_permissions.join(', ')}</div>
+            <div className="text-success">+ Thêm: {l.metadata.added_permissions.join(', ')}</div>
           )}
           {l.metadata?.removed_permissions?.length > 0 && (
-            <div style={{ color: '#b91c1c' }}>- Bớt: {l.metadata.removed_permissions.join(', ')}</div>
+            <div className="admin-text-danger">- Bớt: {l.metadata.removed_permissions.join(', ')}</div>
           )}
           {l.metadata?.preset_name && (
-            <div style={{ color: '#0369a1' }}>Gói: {l.metadata.preset_name}</div>
+            <div className="admin-text-primary">Gói: {l.metadata.preset_name}</div>
           )}
-          {l.reason && <div style={{ color: '#475569', marginTop: '2px' }}>Lý do: {l.reason}</div>}
+          {l.reason && <div>Lý do: {l.reason}</div>}
         </div>
       ),
     },
@@ -130,78 +149,76 @@ export default function AuditLogsPage() {
     <div>
       <AdminPageHeader
         title={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-            <ClipboardList size={24} color="var(--primary-color)" /> Nhật ký kiểm toán hệ thống (Audit Logs)
+          <span className="admin-row-gap-sm">
+            <ClipboardList size={24} className="admin-text-primary" aria-hidden="true" />
+            <span>Nhật ký kiểm toán hệ thống (Audit Logs)</span>
           </span>
         }
         subtitle="Nhật ký bất biến ghi nhận toàn bộ thay đổi phòng ban, tạo nhân viên, cấp và thu hồi quyền"
         actions={
-          <button className="btn btn-secondary" onClick={() => fetchLogs(pagination.page)}>
-            <RefreshCw size={16} className={loading ? 'spinning' : ''} /> Làm mới
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => fetchLogs(pagination.page)}
+            disabled={loading}
+          >
+            <RefreshCw size={16} className={loading ? 'spinning' : ''} aria-hidden="true" />
+            <span>Làm mới</span>
           </button>
         }
       />
 
-      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '14px', background: '#fff', padding: '14px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
-        <select
-          value={departmentFilter}
-          onChange={(e) => setDepartmentFilter(e.target.value)}
-          style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
-        >
-          <option value="">Tất cả phòng ban</option>
-          {departments.map((d) => (
-            <option key={d._id} value={d._id}>{d.name}</option>
-          ))}
-        </select>
-
-        <select
-          value={actionFilter}
-          onChange={(e) => setActionFilter(e.target.value)}
-          style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
-        >
-          {ACTION_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>{opt.label}</option>
-          ))}
-        </select>
-
+      <AdminFilterBar
+        filters={[
+          {
+            key: 'department',
+            label: 'Phòng ban',
+            placeholder: 'Tất cả phòng ban',
+            value: departmentFilter,
+            onChange: setDepartmentFilter,
+            options: departments.map((d) => ({ value: d._id, label: d.name })),
+          },
+          {
+            key: 'action',
+            label: 'Hành động',
+            placeholder: 'Tất cả hành động',
+            value: actionFilter,
+            onChange: setActionFilter,
+            width: '220px',
+            options: ACTION_OPTIONS,
+          },
+        ]}
+        onClearFilters={handleClearFilters}
+      >
         <input
           type="date"
+          className="form-control"
+          style={{ width: '160px' }}
           value={fromDate}
           onChange={(e) => setFromDate(e.target.value)}
           title="Từ ngày"
-          style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+          aria-label="Từ ngày"
         />
         <input
           type="date"
+          className="form-control"
+          style={{ width: '160px' }}
           value={toDate}
           onChange={(e) => setToDate(e.target.value)}
           title="Đến ngày"
-          style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+          aria-label="Đến ngày"
         />
-
-        <button
-          type="button"
-          onClick={() => {
-            setDepartmentFilter('');
-            setActionFilter('');
-            setFromDate('');
-            setToDate('');
-          }}
-          style={{ padding: '8px 12px', borderRadius: '8px', background: '#f1f5f9', fontSize: '13px', fontWeight: 600 }}
-        >
-          Xóa lọc
-        </button>
-      </div>
-
-      {error && <div style={{ color: '#dc2626', marginBottom: '12px' }}>{error}</div>}
+      </AdminFilterBar>
 
       <AdminDataTable
         columns={columns}
         data={logs}
         loading={loading}
+        error={error}
+        onRetry={() => fetchLogs(pagination.page)}
         pagination={pagination}
         onPageChange={(p) => fetchLogs(p)}
-        emptyMessage="Chưa có bản ghi nhật ký nào"
+        emptyText="Chưa có bản ghi nhật ký nào."
       />
     </div>
   );

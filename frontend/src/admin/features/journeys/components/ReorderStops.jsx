@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
   DndContext,
   closestCenter,
@@ -17,6 +17,9 @@ import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, ArrowUp, ArrowDown, Save, X } from 'lucide-react';
 import { reorderStops } from '../api/journeys.api';
 import { STOP_STATUS_META } from '../constants/journeyConstants';
+import { StatusBadge, GlobalAlert } from '../../../shared/components';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError } from '../../../shared/lib/error-handler';
 
 function SortableStopItem({ stop, index, total, onMove }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -27,59 +30,49 @@ function SortableStopItem({ stop, index, total, onMove }) {
     transform: CSS.Transform.toString(transform),
     transition,
     opacity: isDragging ? 0.7 : 1,
-    backgroundColor: '#ffffff',
-    border: '1px solid #cbd5e1',
-    borderRadius: '10px',
-    padding: '10px 12px',
-    marginBottom: '8px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '10px',
   };
 
-  const meta = STOP_STATUS_META[stop.status] || STOP_STATUS_META.PENDING;
-
   return (
-    <div ref={setNodeRef} style={style}>
-      <div className="d-flex align-items-center gap-2">
+    <div ref={setNodeRef} style={style} className="admin-sortable-stop">
+      <div className="admin-row-gap-sm">
         <span
           {...attributes}
           {...listeners}
-          style={{ cursor: 'grab', color: '#64748b', display: 'inline-flex' }}
+          className="admin-text-muted"
+          style={{ cursor: 'grab', display: 'inline-flex' }}
           title="Kéo để sắp xếp"
         >
           <GripVertical size={18} />
         </span>
-        <span className="fw-bold text-muted" style={{ minWidth: '24px' }}>
+        <span className="admin-cell-strong admin-text-muted" style={{ minWidth: '24px' }}>
           #{index + 1}
         </span>
         <div>
-          <div className="fw-semibold" style={{ fontSize: '14px' }}>
+          <div className="admin-cell-strong" style={{ fontSize: '0.875rem' }}>
             {stop.name}
           </div>
-          <span className="badge" style={{ backgroundColor: meta.bg, color: meta.color, fontSize: '11px' }}>
-            {meta.label}
-          </span>
+          <StatusBadge status={stop.status} statusMap={STOP_STATUS_META} />
         </div>
       </div>
 
-      <div className="d-flex gap-1">
+      <div className="admin-row-gap-sm" style={{ gap: '4px' }}>
         <button
           type="button"
-          className="btn btn-sm btn-light border"
+          className="btn btn-sm btn-secondary"
           disabled={index === 0}
           onClick={() => onMove(index, index - 1)}
           title="Đưa lên"
+          aria-label="Đưa lên"
         >
           <ArrowUp size={14} />
         </button>
         <button
           type="button"
-          className="btn btn-sm btn-light border"
+          className="btn btn-sm btn-secondary"
           disabled={index === total - 1}
           onClick={() => onMove(index, index + 1)}
           title="Đưa xuống"
+          aria-label="Đưa xuống"
         >
           <ArrowDown size={14} />
         </button>
@@ -89,18 +82,16 @@ function SortableStopItem({ stop, index, total, onMove }) {
 }
 
 function ReorderStops({ journeyId, journeyVersion, stops = [], onCancel, onSuccess }) {
+  const { showSuccess } = useAdminFeedback();
+
   const [items, setItems] = useState(stops);
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    setItems(stops);
-  }, [stops]);
-
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor)
+    useSensor(TouchSensor),
   );
 
   const handleDragEnd = (event) => {
@@ -132,27 +123,34 @@ function ReorderStops({ journeyId, journeyVersion, stops = [], onCancel, onSucce
         reason: reason.trim(),
         version: journeyVersion,
       });
+      showSuccess('Đã lưu thứ tự lịch trình mới');
       onSuccess();
     } catch (err) {
-      setError(err?.message || 'Không thể lưu thứ tự mới.');
+      setError(parseAdminError(err, 'Không thể lưu thứ tự mới.').message);
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <form onSubmit={handleSave} className="p-3 rounded-3 border bg-light mb-3">
-      <div className="d-flex justify-content-between align-items-center mb-2">
-        <h6 className="mb-0 fw-bold">Sắp xếp lại thứ tự các điểm dừng</h6>
-        <button type="button" className="btn btn-sm btn-link text-muted p-0" onClick={onCancel}>
+    <form onSubmit={handleSave} className="admin-subcard admin-subcard--muted" style={{ marginBottom: '16px' }}>
+      <div className="admin-kv-row" style={{ marginBottom: '6px' }}>
+        <h6 className="admin-card-title">Sắp xếp lại thứ tự các điểm dừng</h6>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onCancel}
+          aria-label="Đóng sắp xếp"
+        >
           <X size={18} />
         </button>
       </div>
-      <p className="text-muted small mb-3">
-        Kéo thả hoặc dùng nút mũi tên để đổi thứ tự. Mọi thay đổi sẽ được ghi log và đồng bộ trực tiếp tới khách hàng.
+      <p className="admin-cell-sub" style={{ marginBottom: '12px' }}>
+        Kéo thả hoặc dùng nút mũi tên để đổi thứ tự. Mọi thay đổi sẽ được ghi log và đồng bộ trực
+        tiếp tới khách hàng.
       </p>
 
-      {error && <div className="alert alert-danger py-2 small">{error}</div>}
+      {error && <GlobalAlert variant="error" message={error} onDismiss={() => setError('')} />}
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <SortableContext items={items.map((i) => i._id)} strategy={verticalListSortingStrategy}>
@@ -168,23 +166,24 @@ function ReorderStops({ journeyId, journeyVersion, stops = [], onCancel, onSucce
         </SortableContext>
       </DndContext>
 
-      <div className="mt-3">
-        <label className="form-label fw-semibold small text-danger">
+      <div style={{ marginTop: '12px' }}>
+        <label className="form-label admin-text-danger">
           Lý do đổi thứ tự lịch trình (Bắt buộc) *
         </label>
         <input
           type="text"
-          className="form-control form-control-sm mb-3"
+          className="form-control"
+          style={{ marginBottom: '12px' }}
           placeholder="VD: Đảo điểm tham quan buổi chiều lên sáng để tránh kẹt xe..."
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           required
         />
-        <div className="d-flex justify-content-end gap-2">
-          <button type="button" className="btn btn-sm btn-light border" onClick={onCancel}>
+        <div className="admin-row-gap-sm" style={{ justifyContent: 'flex-end' }}>
+          <button type="button" className="btn btn-sm btn-secondary" onClick={onCancel}>
             Hủy
           </button>
-          <button type="submit" className="btn btn-sm btn-primary d-inline-flex align-items-center gap-1" disabled={saving}>
+          <button type="submit" className="btn btn-sm btn-primary" disabled={saving}>
             <Save size={14} /> {saving ? 'Đang lưu...' : 'Lưu thứ tự mới'}
           </button>
         </div>

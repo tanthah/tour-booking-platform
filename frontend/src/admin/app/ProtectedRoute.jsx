@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
 import { usePermission } from '../shared/hooks/usePermission';
 import { getAdminToken } from '../shared/constants/storageKeys';
+import { LoadingState } from '../shared/components';
 import ForceChangePassword from '../features/auth/pages/ForceChangePassword';
 
 /**
@@ -12,26 +12,30 @@ export default function ProtectedRoute({ children }) {
   const { user, loading, canAccessAdmin } = usePermission();
   const token = getAdminToken();
 
-  useEffect(() => {
-    if (!loading && token && user && !canAccessAdmin) {
-      window.alert('Tài khoản của bạn không có quyền truy cập khu vực quản trị.');
-    }
-  }, [loading, token, user, canAccessAdmin]);
-
   if (!token) {
     return <Navigate to="/admin/login" replace />;
   }
 
   if (loading && !user) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', color: '#64748b' }}>
-        Đang kiểm tra phiên đăng nhập và phân quyền...
+      <div className="admin-auth-shell admin-auth-shell--subtle">
+        <LoadingState message="Đang kiểm tra phiên đăng nhập và phân quyền..." />
       </div>
     );
   }
 
   if (!user || !canAccessAdmin) {
-    return <Navigate to="/admin/login" replace />;
+    const authError =
+      user && !canAccessAdmin
+        ? 'Tài khoản của bạn không có quyền truy cập khu vực quản trị.'
+        : undefined;
+    return (
+      <Navigate
+        to="/admin/login"
+        replace
+        state={authError ? { authError } : undefined}
+      />
+    );
   }
 
   if (user.must_change_password) {

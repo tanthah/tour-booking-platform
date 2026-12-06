@@ -1,24 +1,21 @@
 import { useState, useEffect, useRef } from 'react';
-import { Bell, CheckCheck, X } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Bell, CheckCheck } from 'lucide-react';
 import { useAdminNotification } from '../context/AdminNotificationContext';
 import NotificationList from './NotificationList';
 
 /**
  * NotificationBell — Chuông thông báo realtime cho Admin / Staff trên Header quản trị (HIGH-06).
+ * Toast realtime đã hợp nhất hiển thị trong `AdminToastHost` để không chồng đè.
  */
 function NotificationBell() {
-  const navigate = useNavigate();
   const {
     notifications,
     unreadCount,
     loading,
-    incomingToast,
     fetchNotifications,
     markAsRead,
     markAllAsRead,
     deleteNotification,
-    clearIncomingToast,
   } = useAdminNotification();
 
   const [open, setOpen] = useState(false);
@@ -44,16 +41,6 @@ function NotificationBell() {
       document.removeEventListener('keydown', handleEsc);
     };
   }, [open, fetchNotifications]);
-
-  const handleToastClick = async () => {
-    if (!incomingToast) return;
-    if (incomingToast._id && !incomingToast.isRead) {
-      await markAsRead(incomingToast._id);
-    }
-    const target = incomingToast.link?.startsWith('/') ? incomingToast.link : '/admin';
-    clearIncomingToast();
-    navigate(target);
-  };
 
   return (
     <div ref={containerRef} style={{ position: 'relative' }}>
@@ -166,58 +153,6 @@ function NotificationBell() {
             onDelete={deleteNotification}
             onClose={() => setOpen(false)}
           />
-        </div>
-      )}
-
-      {/* Toast realtime khi có thông báo quản trị mới */}
-      {incomingToast && (
-        <div
-          role="status"
-          style={{
-            position: 'fixed',
-            top: '76px',
-            right: '20px',
-            width: '340px',
-            maxWidth: '90vw',
-            backgroundColor: '#ffffff',
-            border: '1px solid #fed7aa',
-            borderLeft: '4px solid #ea580c',
-            borderRadius: '10px',
-            boxShadow: '0 12px 30px rgba(15, 23, 42, 0.16)',
-            padding: '12px 14px',
-            zIndex: 1200,
-            cursor: 'pointer',
-          }}
-          onClick={handleToastClick}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-            <span style={{ fontSize: '11px', fontWeight: 700, color: '#ea580c', textTransform: 'uppercase' }}>
-              Thông báo mới
-            </span>
-            <button
-              type="button"
-              aria-label="Đóng"
-              onClick={(e) => {
-                e.stopPropagation();
-                clearIncomingToast();
-              }}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                color: '#94a3b8',
-                cursor: 'pointer',
-                display: 'inline-flex',
-              }}
-            >
-              <X size={15} />
-            </button>
-          </div>
-          <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a', marginBottom: '2px' }}>
-            {incomingToast.title}
-          </div>
-          <div style={{ fontSize: '12px', color: '#475569', lineHeight: 1.4 }}>
-            {incomingToast.body}
-          </div>
         </div>
       )}
     </div>

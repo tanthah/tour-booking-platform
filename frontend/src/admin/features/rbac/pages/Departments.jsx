@@ -1,77 +1,112 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Building2, Eye, Power, RefreshCw, X } from 'lucide-react';
+import { Plus, Building2, Eye, Power, RefreshCw } from 'lucide-react';
 import rbacApi from '../api/rbac.api';
 import Can from '../../../shared/components/Can';
 import { PERMISSIONS } from '../../../shared/constants/permission-keys';
-import { AdminPageHeader, AdminFilterBar, AdminDataTable } from '../../../shared/components';
+import {
+  AdminPageHeader,
+  AdminFilterBar,
+  AdminDataTable,
+  StatusBadge,
+  AdminModal,
+  ConfirmDialog,
+  GlobalAlert,
+} from '../../../shared/components';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
 
 export default function Departments() {
   const navigate = useNavigate();
+  const { showSuccess, showError } = useAdminFeedback();
+
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Modal tạo phòng
   const [showCreate, setShowCreate] = useState(false);
   const [createForm, setCreateForm] = useState({ name: '', code: '', description: '' });
+  const [createError, setCreateError] = useState('');
   const [creating, setCreating] = useState(false);
 
-  const fetchDepartments = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError('');
-      const params = { limit: 50 };
-      if (search.trim()) params.search = search.trim();
-      if (statusFilter !== '') params.is_active = statusFilter;
-      const res = await rbacApi.listDepartments(params);
-      setItems(res?.data?.items || []);
-    } catch (err) {
-      setError(err?.message || 'Không thể tải danh sách phòng ban');
-    } finally {
-      setLoading(false);
-    }
-  }, [search, statusFilter]);
+  // Xác nhận đổi trạng thái phòng
+  const [toggleTarget, setToggleTarget] = useState(null);
+  const [toggling, setToggling] = useState(false);
 
   useEffect(() => {
-    const t = setTimeout(fetchDepartments, 200);
-    return () => clearTimeout(t);
-  }, [fetchDepartments]);
+    let active = true;
+    const t = setTimeout(async () => {
+      try {
+        setLoading(true);
+        setError('');
+        const params = { limit: 50 };
+        if (search.trim()) params.search = search.trim();
+        if (statusFilter !== '') params.is_active = statusFilter;
+        const res = await rbacApi.listDepartments(params);
+        if (!active) return;
+        setItems(res?.data?.items || []);
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Không thể tải danh sách phòng ban').message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }, 200);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+  }, [search, statusFilter, reloadKey]);
+
+  const handleCloseCreate = () => {
+    if (creating) return;
+    setShowCreate(false);
+    setCreateError('');
+  };
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    setCreateError('');
     setCreating(true);
     try {
       await rbacApi.createDepartment(createForm);
-      window.alert('Tạo phòng ban mới thành công!');
+      showSuccess('Tạo phòng ban mới thành công!');
       setShowCreate(false);
       setCreateForm({ name: '', code: '', description: '' });
-      fetchDepartments();
+      setReloadKey((k) => k + 1);
     } catch (err) {
-      window.alert(err?.message || 'Lỗi khi tạo phòng ban');
+      const msg = parseAdminError(err, 'Lỗi khi tạo phòng ban').message;
+      setCreateError(msg);
+      showError(msg);
     } finally {
       setCreating(false);
     }
   };
 
-  const handleToggleStatus = async (dept) => {
-    const nextActive = !dept.is_active;
-    const ok = window.confirm(
-      nextActive
-        ? `Kích hoạt lại phòng ban "${dept.name}"?`
-        : `Vô hiệu hóa phòng ban "${dept.name}"? Toàn bộ thành viên trong phòng sẽ mất quyền hiệu lực ngay lập tức.`
-    );
-    if (!ok) return;
+  const handleConfirmToggleStatus = async () => {
+    if (!toggleTarget) return;
+    const nextActive = !toggleTarget.is_active;
     try {
-      await rbacApi.changeDepartmentStatus(dept._id, {
+      setToggling(true);
+      await rbacApi.changeDepartmentStatus(toggleTarget._id, {
         is_active: nextActive,
-        version: dept.version,
+        version: toggleTarget.version,
       });
-      fetchDepartments();
+      showSuccess(
+        nextActive
+          ? `Đã kích hoạt lại phòng ban "${toggleTarget.name}"`
+          : `Đã tạm ngưng phòng ban "${toggleTarget.name}"`,
+      );
+      setToggleTarget(null);
+      setReloadKey((k) => k + 1);
     } catch (err) {
-      window.alert(err?.message || 'Không thể cập nhật trạng thái phòng ban');
+      showError(parseAdminError(err, 'Không thể cập nhật trạng thái phòng ban').message);
+    } finally {
+      setToggling(false);
     }
   };
 
@@ -81,8 +116,8 @@ export default function Departments() {
       title: 'Phòng ban',
       render: (d) => (
         <div>
-          <div style={{ fontWeight: 700, color: '#0f172a' }}>{d.name}</div>
-          <div style={{ fontSize: '12px', color: '#64748b', fontFamily: 'monospace' }}>{d.code}</div>
+          <div className="admin-cell-strong">{d.name}</div>
+          <div className="admin-cell-sub admin-mono">{d.code}</div>
         </div>
       ),
     },
@@ -92,27 +127,27 @@ export default function Departments() {
       render: (d) =>
         d.head_id ? (
           <div>
-            <div style={{ fontWeight: 600, fontSize: '13px' }}>{d.head_id.full_name}</div>
-            <div style={{ fontSize: '11px', color: '#64748b' }}>{d.head_id.email}</div>
+            <div className="admin-cell-strong">{d.head_id.full_name}</div>
+            <div className="admin-cell-sub">{d.head_id.email}</div>
           </div>
         ) : (
-          <span style={{ color: '#94a3b8', fontSize: '12px', fontStyle: 'italic' }}>Chưa chỉ định</span>
+          <span className="admin-cell-sub" style={{ fontStyle: 'italic' }}>
+            Chưa chỉ định
+          </span>
         ),
     },
     {
       key: 'member_count',
       title: 'Thành viên',
       align: 'center',
-      render: (d) => <span style={{ fontWeight: 700 }}>{d.member_count || 0}</span>,
+      render: (d) => <span className="admin-cell-strong">{d.member_count || 0}</span>,
     },
     {
       key: 'allowed_permissions_count',
       title: 'Quyền trong trần',
       align: 'center',
       render: (d) => (
-        <span style={{ background: '#eff6ff', color: '#1d4ed8', padding: '3px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 600 }}>
-          {d.allowed_permissions_count || 0} mã
-        </span>
+        <StatusBadge tone="primary" label={`${d.allowed_permissions_count || 0} mã`} />
       ),
     },
     {
@@ -120,18 +155,10 @@ export default function Departments() {
       title: 'Trạng thái',
       align: 'center',
       render: (d) => (
-        <span
-          style={{
-            padding: '3px 10px',
-            borderRadius: '999px',
-            fontSize: '12px',
-            fontWeight: 600,
-            background: d.is_active ? '#dcfce7' : '#fee2e2',
-            color: d.is_active ? '#166534' : '#991b1b',
-          }}
-        >
-          {d.is_active ? 'Đang hoạt động' : 'Tạm ngưng'}
-        </span>
+        <StatusBadge
+          tone={d.is_active ? 'success' : 'danger'}
+          label={d.is_active ? 'Đang hoạt động' : 'Tạm ngưng'}
+        />
       ),
     },
     {
@@ -139,19 +166,19 @@ export default function Departments() {
       title: 'Hành động',
       align: 'center',
       render: (d) => (
-        <div style={{ display: 'inline-flex', gap: '8px' }}>
+        <div className="admin-row-gap-sm" style={{ justifyContent: 'center' }}>
           <button
             type="button"
+            className="btn btn-outline-primary btn-sm"
             onClick={() => navigate(`/admin/departments/${d._id}`)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '5px 10px', borderRadius: '6px', background: '#eff6ff', color: '#2563eb', fontSize: '12px', fontWeight: 600 }}
           >
             <Eye size={14} /> Chi tiết
           </button>
           <Can perform={PERMISSIONS.DEPARTMENT_MANAGE}>
             <button
               type="button"
-              onClick={() => handleToggleStatus(d)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '5px 10px', borderRadius: '6px', background: d.is_active ? '#fef2f2' : '#ecfdf5', color: d.is_active ? '#dc2626' : '#059669', fontSize: '12px', fontWeight: 600 }}
+              className={`btn btn-sm ${d.is_active ? 'btn-outline-danger' : 'btn-outline-success'}`}
+              onClick={() => setToggleTarget(d)}
               title={d.is_active ? 'Vô hiệu hóa phòng' : 'Kích hoạt lại phòng'}
             >
               <Power size={14} /> {d.is_active ? 'Tạm ngưng' : 'Kích hoạt'}
@@ -166,18 +193,29 @@ export default function Departments() {
     <div>
       <AdminPageHeader
         title={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-            <Building2 size={24} color="var(--primary-color)" /> Quản lý Phòng ban & Trần quyền
+          <span className="admin-row-gap-sm">
+            <Building2 size={24} className="admin-text-primary" /> Quản lý Phòng ban &amp; Trần quyền
           </span>
         }
         subtitle="Cấu hình cơ cấu phòng ban, trần quyền tối đa, quyền nền Trưởng phòng và gói quyền gợi ý"
         actions={
           <>
-            <button className="btn btn-secondary" onClick={fetchDepartments}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setReloadKey((k) => k + 1)}
+            >
               <RefreshCw size={16} className={loading ? 'spinning' : ''} /> Làm mới
             </button>
             <Can perform={PERMISSIONS.DEPARTMENT_MANAGE}>
-              <button className="btn btn-primary" onClick={() => setShowCreate(true)}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setCreateError('');
+                  setShowCreate(true);
+                }}
+              >
                 <Plus size={18} /> Tạo phòng ban
               </button>
             </Can>
@@ -189,7 +227,7 @@ export default function Departments() {
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Tìm theo tên hoặc mã phòng ban..."
-        onSearchSubmit={fetchDepartments}
+        onSearchSubmit={() => setReloadKey((k) => k + 1)}
         filters={[
           {
             key: 'status',
@@ -209,61 +247,105 @@ export default function Departments() {
         }}
       />
 
-      {error && <div style={{ color: '#dc2626', marginBottom: '12px', fontSize: '14px' }}>{error}</div>}
+      <AdminDataTable
+        columns={columns}
+        data={items}
+        loading={loading}
+        error={error}
+        onRetry={() => setReloadKey((k) => k + 1)}
+        emptyMessage="Chưa có phòng ban nào"
+      />
 
-      <AdminDataTable columns={columns} data={items} loading={loading} emptyMessage="Chưa có phòng ban nào" />
+      <AdminModal
+        show={showCreate}
+        onClose={handleCloseCreate}
+        title="Tạo phòng ban mới"
+        loading={creating}
+      >
+        <form onSubmit={handleCreate} className="admin-stack-sm">
+          {createError && (
+            <GlobalAlert
+              variant="error"
+              message={createError}
+              onDismiss={() => setCreateError('')}
+            />
+          )}
 
-      {showCreate && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
-          <div style={{ width: '100%', maxWidth: '460px', background: '#fff', borderRadius: '14px', overflow: 'hidden' }}>
-            <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong>Tạo phòng ban mới</strong>
-              <button type="button" onClick={() => setShowCreate(false)}><X size={18} /></button>
-            </div>
-            <form onSubmit={handleCreate} style={{ padding: '20px', display: 'grid', gap: '12px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '4px' }}>Tên phòng ban *</label>
-                <input
-                  type="text"
-                  required
-                  value={createForm.name}
-                  onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
-                  placeholder="Ví dụ: Chăm sóc khách hàng VIP"
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '4px' }}>Mã phòng (a-z0-9_) *</label>
-                <input
-                  type="text"
-                  required
-                  value={createForm.code}
-                  onChange={(e) => setCreateForm({ ...createForm, code: e.target.value.toLowerCase() })}
-                  placeholder="vip_cs"
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontFamily: 'monospace' }}
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '4px' }}>Mô tả nhiệm vụ</label>
-                <textarea
-                  rows={3}
-                  value={createForm.description}
-                  onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
-                />
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '4px' }}>
-                <button type="button" onClick={() => setShowCreate(false)} style={{ padding: '9px 14px', borderRadius: '8px', background: '#f1f5f9', fontWeight: 600 }}>
-                  Hủy
-                </button>
-                <button type="submit" disabled={creating} style={{ padding: '9px 18px', borderRadius: '8px', background: '#2563eb', color: '#fff', fontWeight: 600 }}>
-                  {creating ? 'Đang tạo...' : 'Tạo phòng'}
-                </button>
-              </div>
-            </form>
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">
+              Tên phòng ban <span className="admin-text-danger">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              className="form-control"
+              value={createForm.name}
+              onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
+              placeholder="Ví dụ: Chăm sóc khách hàng VIP"
+            />
           </div>
-        </div>
-      )}
+
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">
+              Mã phòng (a-z0-9_) <span className="admin-text-danger">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              className="form-control admin-mono"
+              value={createForm.code}
+              onChange={(e) =>
+                setCreateForm({ ...createForm, code: e.target.value.toLowerCase() })
+              }
+              placeholder="vip_cs"
+            />
+          </div>
+
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Mô tả nhiệm vụ</label>
+            <textarea
+              rows={3}
+              className="form-control"
+              value={createForm.description}
+              onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
+            />
+          </div>
+
+          <div
+            className="admin-row-gap-sm"
+            style={{ justifyContent: 'flex-end', marginTop: '8px' }}
+          >
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={handleCloseCreate}
+              disabled={creating}
+            >
+              Hủy
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={creating}>
+              {creating ? 'Đang tạo...' : 'Tạo phòng'}
+            </button>
+          </div>
+        </form>
+      </AdminModal>
+
+      <ConfirmDialog
+        show={Boolean(toggleTarget)}
+        title={toggleTarget?.is_active ? 'Tạm ngưng phòng ban' : 'Kích hoạt lại phòng ban'}
+        message={
+          toggleTarget
+            ? toggleTarget.is_active
+              ? `Vô hiệu hóa phòng ban "${toggleTarget.name}"? Toàn bộ thành viên trong phòng sẽ mất quyền hiệu lực ngay lập tức.`
+              : `Kích hoạt lại phòng ban "${toggleTarget.name}"?`
+            : ''
+        }
+        confirmText={toggleTarget?.is_active ? 'Tạm ngưng' : 'Kích hoạt'}
+        variant={toggleTarget?.is_active ? 'danger' : 'primary'}
+        loading={toggling}
+        onConfirm={handleConfirmToggleStatus}
+        onCancel={() => !toggling && setToggleTarget(null)}
+      />
     </div>
   );
 }

@@ -1,5 +1,7 @@
 # Dependencies
 node_modules/
+.agents/
+docs/
 rangbuoc.txt
 
 package-lock.json

@@ -1,9 +1,17 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { RefreshCw, Calendar, Award } from 'lucide-react';
-import { AdminPageHeader } from '../../../shared/components';
-import Can from '../../../shared/components/Can';
+import {
+  AdminPageHeader,
+  Can,
+  EmptyState,
+  ErrorState,
+  GlobalAlert,
+  LoadingState,
+  StatusBadge,
+} from '../../../shared/components';
 import { usePermission } from '../../../shared/hooks/usePermission';
 import { PERMISSIONS } from '../../../shared/constants/permission-keys';
+import { parseAdminError } from '../../../shared/lib/error-handler';
 import { getDashboardSummary, getDashboardRevenue } from '../api/dashboard.api';
 import RevenueCard from '../components/RevenueCard';
 import OrderCountCard from '../components/OrderCountCard';
@@ -19,12 +27,12 @@ const PRESET_OPTIONS = [
 ];
 
 const ORDER_STATUS_LABELS = [
-  { key: 'PENDING_PAYMENT', label: 'Chờ thanh toán', badge: 'bg-warning-subtle text-warning-emphasis' },
-  { key: 'DEPOSIT_CONFIRMED', label: 'Đã cọc 30%', badge: 'bg-info-subtle text-info-emphasis' },
-  { key: 'CONFIRMED', label: 'Đã xác nhận', badge: 'bg-primary-subtle text-primary' },
-  { key: 'AWAITING_STAFF', label: 'Chờ nhân viên', badge: 'bg-secondary-subtle text-secondary' },
-  { key: 'COMPLETED', label: 'Hoàn thành', badge: 'bg-success-subtle text-success' },
-  { key: 'CANCELLED', label: 'Đã hủy', badge: 'bg-danger-subtle text-danger' },
+  { key: 'PENDING_PAYMENT', label: 'Chờ thanh toán', tone: 'warning' },
+  { key: 'DEPOSIT_CONFIRMED', label: 'Đã cọc 30%', tone: 'info' },
+  { key: 'CONFIRMED', label: 'Đã xác nhận', tone: 'primary' },
+  { key: 'AWAITING_STAFF', label: 'Chờ nhân viên', tone: 'neutral' },
+  { key: 'COMPLETED', label: 'Hoàn thành', tone: 'success' },
+  { key: 'CANCELLED', label: 'Đã hủy', tone: 'danger' },
 ];
 
 function formatVnd(amount) {
@@ -39,45 +47,74 @@ export default function DashboardPage() {
   const [granularity, setGranularity] = useState('day');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [rangeError, setRangeError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [summary, setSummary] = useState(null);
   const [revenueData, setRevenueData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [summaryError, setSummaryError] = useState(null);
+  const [revenueError, setRevenueError] = useState(null);
 
-  const loadDashboard = useCallback(async () => {
-    setLoading(true);
-    setError('');
-
+  useEffect(() => {
+    let active = true;
     const params = {};
     if (fromDate && toDate) {
+      if (fromDate > toDate) {
+        return undefined;
+      }
       params.from = fromDate;
       params.to = toDate;
     } else {
       params.preset = preset;
     }
 
-    try {
-      const requests = [getDashboardSummary(params)];
+    const run = async () => {
+      setLoading(true);
+      setSummaryError(null);
+      setRevenueError(null);
+
+      const tasks = [getDashboardSummary(params)];
       if (canViewRevenue) {
-        requests.push(getDashboardRevenue({ ...params, granularity }));
+        tasks.push(getDashboardRevenue({ ...params, granularity }));
       }
 
-      const [summaryRes, revenueRes] = await Promise.all(requests);
-      setSummary(summaryRes?.data || null);
-      setRevenueData(canViewRevenue ? revenueRes?.data || null : null);
-    } catch (err) {
-      setError(err?.message || 'Không thể tải dữ liệu thống kê tổng quan.');
-    } finally {
-      setLoading(false);
-    }
-  }, [preset, granularity, fromDate, toDate, canViewRevenue]);
+      const [summaryResult, revenueResult] = await Promise.allSettled(tasks);
+      if (!active) return;
 
-  useEffect(() => {
-    loadDashboard();
-  }, [loadDashboard]);
+      if (summaryResult.status === 'fulfilled') {
+        setSummary(summaryResult.value?.data || null);
+      } else {
+        setSummaryError(
+          parseAdminError(summaryResult.reason, 'Không thể tải dữ liệu thống kê tổng quan.')
+        );
+      }
+
+      if (canViewRevenue && revenueResult) {
+        if (revenueResult.status === 'fulfilled') {
+          setRevenueData(revenueResult.value?.data || null);
+        } else {
+          setRevenueError(
+            parseAdminError(revenueResult.reason, 'Không thể tải dữ liệu biểu đồ doanh thu.')
+          );
+        }
+      } else {
+        setRevenueData(null);
+      }
+
+      setLoading(false);
+    };
+
+    run();
+    return () => {
+      active = false;
+    };
+  }, [preset, granularity, fromDate, toDate, canViewRevenue, reloadKey]);
+
+  const handleRefresh = () => setReloadKey((k) => k + 1);
 
   const handleSelectPreset = (option) => {
+    setRangeError('');
     setFromDate('');
     setToDate('');
     setPreset(option.key);
@@ -88,10 +125,11 @@ export default function DashboardPage() {
     e.preventDefault();
     if (!fromDate || !toDate) return;
     if (fromDate > toDate) {
-      setError('Ngày bắt đầu không được lớn hơn ngày kết thúc.');
+      setRangeError('Ngày bắt đầu không được lớn hơn ngày kết thúc.');
       return;
     }
-    loadDashboard();
+    setRangeError('');
+    handleRefresh();
   };
 
   const statusBreakdown = summary?.orders?.by_status || {};
@@ -105,21 +143,38 @@ export default function DashboardPage() {
         actions={
           <button
             type="button"
-            className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
-            onClick={loadDashboard}
+            className="btn btn-secondary"
+            onClick={handleRefresh}
             disabled={loading}
           >
-            <RefreshCw size={16} />
-            Làm mới
+            <RefreshCw size={16} className={loading ? 'spinning' : ''} aria-hidden="true" />
+            <span>Làm mới</span>
           </button>
         }
       />
 
+      {rangeError && (
+        <GlobalAlert
+          variant="warning"
+          message={rangeError}
+          onClose={() => setRangeError('')}
+        />
+      )}
+
+      {summaryError && summary && (
+        <GlobalAlert
+          variant="danger"
+          title={summaryError.title}
+          message={summaryError.message}
+          onRetry={handleRefresh}
+        />
+      )}
+
       {/* Thanh lọc khoảng thời gian & chu kỳ biểu đồ */}
-      <div className="card border-0 shadow-sm rounded-4 mb-4">
-        <div className="card-body py-3 px-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <div className="card admin-filter-bar mb-4">
+        <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
           <div className="d-flex flex-wrap align-items-center gap-2">
-            <Calendar size={16} className="text-muted me-1" />
+            <Calendar size={16} className="admin-text-muted me-1" aria-hidden="true" />
             {PRESET_OPTIONS.map((opt) => {
               const active = !fromDate && !toDate && preset === opt.key;
               return (
@@ -137,22 +192,31 @@ export default function DashboardPage() {
             })}
           </div>
 
-          <form onSubmit={handleApplyCustomRange} className="d-flex flex-wrap align-items-center gap-2">
+          <form
+            onSubmit={handleApplyCustomRange}
+            className="d-flex flex-wrap align-items-center gap-2"
+          >
             <input
               type="date"
               className="form-control form-control-sm"
               style={{ width: 145 }}
               value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
+              onChange={(e) => {
+                setFromDate(e.target.value);
+                if (rangeError) setRangeError('');
+              }}
               aria-label="Từ ngày"
             />
-            <span className="text-muted small">đến</span>
+            <span className="admin-cell-sub">đến</span>
             <input
               type="date"
               className="form-control form-control-sm"
               style={{ width: 145 }}
               value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
+              onChange={(e) => {
+                setToDate(e.target.value);
+                if (rangeError) setRangeError('');
+              }}
               aria-label="Đến ngày"
             />
             <Can perform={PERMISSIONS.DASHBOARD_REVENUE}>
@@ -171,115 +235,122 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {error && (
-        <div className="alert alert-danger rounded-3 mb-4" role="alert">
-          {error}
+      {summaryError && !summary && !loading ? (
+        <div className="card">
+          <ErrorState error={summaryError} onRetry={handleRefresh} />
         </div>
-      )}
-
-      {/* 4 thẻ KPI tổng quan */}
-      <div className="row g-3 mb-4">
-        <Can perform={PERMISSIONS.DASHBOARD_REVENUE}>
-          <div className="col-12 col-sm-6 col-xl-3">
-            <RevenueCard revenue={summary?.revenue} loading={loading} />
-          </div>
-        </Can>
-        <div className={`col-12 col-sm-6 ${canViewRevenue ? 'col-xl-3' : 'col-xl-4'}`}>
-          <OrderCountCard orders={summary?.orders} loading={loading} />
-        </div>
-        <div className={`col-12 col-sm-6 ${canViewRevenue ? 'col-xl-3' : 'col-xl-4'}`}>
-          <CustomerCountCard customers={summary?.customers} loading={loading} />
-        </div>
-        <div className={`col-12 col-sm-6 ${canViewRevenue ? 'col-xl-3' : 'col-xl-4'}`}>
-          <TourCountCard tours={summary?.tours} loading={loading} />
-        </div>
-      </div>
-
-      {/* Biểu đồ doanh thu (chỉ hiển thị với tài khoản có quyền dashboard.revenue) */}
-      <Can perform={PERMISSIONS.DASHBOARD_REVENUE}>
-        <div className="mb-4">
-          <RevenueChart data={revenueData} loading={loading} />
-        </div>
-      </Can>
-
-      {/* Phân bổ trạng thái đơn & Top tour được đặt nhiều nhất */}
-      <div className="row g-3">
-        <div className="col-12 col-lg-5">
-          <div className="card border-0 shadow-sm rounded-4 h-100">
-            <div className="card-body p-4">
-              <h6 className="fw-bold text-dark mb-3">Phân bổ đơn hàng trong kỳ</h6>
-              <div className="d-flex flex-column gap-2">
-                {ORDER_STATUS_LABELS.map((item) => (
-                  <div
-                    key={item.key}
-                    className="d-flex align-items-center justify-content-between py-2 border-bottom"
-                  >
-                    <span className={`badge rounded-pill ${item.badge}`}>{item.label}</span>
-                    <span className="fw-bold text-dark">
-                      {loading ? '...' : (statusBreakdown[item.key] ?? 0).toLocaleString('vi-VN')}
-                    </span>
-                  </div>
-                ))}
+      ) : (
+        <>
+          {/* 4 thẻ KPI tổng quan */}
+          <div className="row g-3 mb-4">
+            <Can perform={PERMISSIONS.DASHBOARD_REVENUE}>
+              <div className="col-12 col-sm-6 col-xl-3">
+                <RevenueCard revenue={summary?.revenue} loading={loading} />
               </div>
+            </Can>
+            <div className={`col-12 col-sm-6 ${canViewRevenue ? 'col-xl-3' : 'col-xl-4'}`}>
+              <OrderCountCard orders={summary?.orders} loading={loading} />
+            </div>
+            <div className={`col-12 col-sm-6 ${canViewRevenue ? 'col-xl-3' : 'col-xl-4'}`}>
+              <CustomerCountCard customers={summary?.customers} loading={loading} />
+            </div>
+            <div className={`col-12 col-sm-6 ${canViewRevenue ? 'col-xl-3' : 'col-xl-4'}`}>
+              <TourCountCard tours={summary?.tours} loading={loading} />
             </div>
           </div>
-        </div>
 
-        <div className="col-12 col-lg-7">
-          <div className="card border-0 shadow-sm rounded-4 h-100">
-            <div className="card-body p-4">
-              <div className="d-flex align-items-center gap-2 mb-3">
-                <Award size={18} className="text-warning" />
-                <h6 className="fw-bold text-dark mb-0">Top 5 Tour được đặt nhiều nhất trong kỳ</h6>
-              </div>
-
-              {loading ? (
-                <div className="text-muted py-4 text-center">Đang tải...</div>
-              ) : topTours.length === 0 ? (
-                <div className="text-muted py-4 text-center">
-                  Chưa có đơn đặt tour nào trong khoảng thời gian đã chọn.
+          {/* Biểu đồ doanh thu (lỗi cô lập theo từng widget) */}
+          <Can perform={PERMISSIONS.DASHBOARD_REVENUE}>
+            <div className="mb-4">
+              {revenueError ? (
+                <div className="card">
+                  <ErrorState compact error={revenueError} onRetry={handleRefresh} />
                 </div>
               ) : (
-                <div className="table-responsive">
-                  <table className="table table-sm align-middle mb-0">
-                    <thead className="table-light">
-                      <tr>
-                        <th>Tour</th>
-                        <th className="text-end">Số đơn</th>
-                        <th className="text-end">Số khách</th>
-                        {canViewRevenue && <th className="text-end">Giá trị đặt</th>}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {topTours.map((tour, index) => (
-                        <tr key={String(tour.tour_id || index)}>
-                          <td>
-                            <div className="fw-semibold text-dark">{tour.tour_name}</div>
-                            {tour.tour_code && (
-                              <small className="text-muted">{tour.tour_code}</small>
-                            )}
-                          </td>
-                          <td className="text-end fw-semibold">
-                            {(tour.order_count || 0).toLocaleString('vi-VN')}
-                          </td>
-                          <td className="text-end">
-                            {(tour.passenger_count || 0).toLocaleString('vi-VN')}
-                          </td>
-                          {canViewRevenue && (
-                            <td className="text-end fw-semibold text-success">
-                              {formatVnd(tour.revenue)}
-                            </td>
-                          )}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <RevenueChart data={revenueData} loading={loading} />
               )}
             </div>
+          </Can>
+
+          {/* Phân bổ trạng thái đơn & Top tour được đặt nhiều nhất */}
+          <div className="row g-3">
+            <div className="col-12 col-lg-5">
+              <div className="card h-100">
+                <h6 className="fw-bold mb-3">Phân bổ đơn hàng trong kỳ</h6>
+                <div className="d-flex flex-column gap-2">
+                  {ORDER_STATUS_LABELS.map((item) => (
+                    <div
+                      key={item.key}
+                      className="d-flex align-items-center justify-content-between py-2 border-bottom"
+                    >
+                      <StatusBadge label={item.label} tone={item.tone} />
+                      <span className="admin-cell-strong">
+                        {loading ? '...' : (statusBreakdown[item.key] ?? 0).toLocaleString('vi-VN')}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="col-12 col-lg-7">
+              <div className="card h-100">
+                <div className="admin-row-gap-sm mb-3">
+                  <Award size={18} className="admin-text-accent" aria-hidden="true" />
+                  <h6 className="fw-bold mb-0">Top 5 Tour được đặt nhiều nhất trong kỳ</h6>
+                </div>
+
+                {loading ? (
+                  <LoadingState compact message="Đang tải danh sách top tour..." />
+                ) : topTours.length === 0 ? (
+                  <EmptyState
+                    compact
+                    title="Chưa có đơn đặt tour nào trong khoảng thời gian đã chọn."
+                  />
+                ) : (
+                  <div className="table-wrapper">
+                    <table className="admin-table">
+                      <thead>
+                        <tr>
+                          <th className="admin-table-th">Tour</th>
+                          <th className="admin-table-th text-end">Số đơn</th>
+                          <th className="admin-table-th text-end">Số khách</th>
+                          {canViewRevenue && (
+                            <th className="admin-table-th text-end">Giá trị đặt</th>
+                          )}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {topTours.map((tour, index) => (
+                          <tr key={String(tour.tour_id || index)} className="admin-table-row">
+                            <td className="admin-table-td">
+                              <div className="admin-cell-strong">{tour.tour_name}</div>
+                              {tour.tour_code && (
+                                <div className="admin-cell-sub">{tour.tour_code}</div>
+                              )}
+                            </td>
+                            <td className="admin-table-td text-end admin-cell-strong">
+                              {(tour.order_count || 0).toLocaleString('vi-VN')}
+                            </td>
+                            <td className="admin-table-td text-end">
+                              {(tour.passenger_count || 0).toLocaleString('vi-VN')}
+                            </td>
+                            {canViewRevenue && (
+                              <td className="admin-table-td text-end fw-semibold text-success">
+                                {formatVnd(tour.revenue)}
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        </>
+      )}
     </div>
   );
 }

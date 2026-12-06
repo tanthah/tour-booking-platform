@@ -1,5 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Alert } from 'react-bootstrap';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Inbox, RefreshCw } from 'lucide-react';
 import newsApi from '../api/news.api';
@@ -7,18 +6,26 @@ import ArticleTable from '../components/ArticleTable';
 import ArticleReviewActionModal from '../components/ArticleReviewActionModal';
 import ArticleHistoryModal from '../components/ArticleHistoryModal';
 import VersionCompare from '../components/VersionCompare';
-import { AdminPageHeader, AdminFilterBar } from '../../../shared/components';
+import {
+  AdminPageHeader,
+  AdminFilterBar,
+  ConfirmDialog,
+} from '../../../shared/components';
 import { usePermission } from '../../../shared/hooks/usePermission';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
+import { normalizePagination } from '../../../shared/lib/pagination';
 
 function ArticleManagement() {
   const { hasPerm } = usePermission();
+  const { showSuccess, showError } = useAdminFeedback();
 
   const [articles, setArticles] = useState([]);
   const [categories, setCategories] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
@@ -31,42 +38,53 @@ function ArticleManagement() {
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [showCompareModal, setShowCompareModal] = useState(false);
 
-  const fetchCategories = async () => {
-    try {
-      const res = await newsApi.getActiveCategories();
-      setCategories(res.data || []);
-    } catch (err) {
-      console.error('Lỗi tải danh mục:', err);
-    }
-  };
-
-  const fetchArticles = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError('');
-      const res = await newsApi.getArticles({
-        page,
-        limit: 10,
-        search,
-        status,
-        category_id: categoryId,
-      });
-      setArticles(res.data?.articles || []);
-      setPagination(res.data?.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 });
-    } catch (err) {
-      setError(err?.message || err.response?.data?.message || 'Không thể tải danh sách bài viết');
-    } finally {
-      setLoading(false);
-    }
-  }, [page, search, status, categoryId]);
+  const [confirmState, setConfirmState] = useState(null);
+  const [actionBusy, setActionBusy] = useState(false);
 
   useEffect(() => {
-    fetchCategories();
+    let active = true;
+    async function loadCategories() {
+      try {
+        const res = await newsApi.getActiveCategories();
+        if (active) setCategories(res.data || []);
+      } catch {
+        // ignore category dropdown load error
+      }
+    }
+    loadCategories();
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
-    fetchArticles();
-  }, [fetchArticles]);
+    let active = true;
+    async function loadArticles() {
+      try {
+        setLoading(true);
+        setError('');
+        const res = await newsApi.getArticles({
+          page,
+          limit: 10,
+          search,
+          status,
+          category_id: categoryId,
+        });
+        if (!active) return;
+        setArticles(res.data?.articles || []);
+        setPagination(normalizePagination(res.data?.pagination, { page, limit: 10 }));
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Không thể tải danh sách bài viết').message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadArticles();
+    return () => {
+      active = false;
+    };
+  }, [page, search, status, categoryId, reloadKey]);
 
   const handleClearFilters = () => {
     setSearch('');
@@ -75,26 +93,48 @@ function ArticleManagement() {
     setPage(1);
   };
 
-  const handleSubmitForReview = async (art) => {
-    if (!window.confirm(`Gửi bài viết "${art.title}" sang hàng đợi phê duyệt?`)) return;
-    try {
-      await newsApi.submitForReview(art._id);
-      setSuccess('Đã gửi bài viết sang hàng đợi duyệt');
-      fetchArticles();
-    } catch (err) {
-      alert(err?.message || err.response?.data?.message || 'Gửi duyệt thất bại');
-    }
+  const handleRequestSubmitForReview = (art) => {
+    setConfirmState({
+      title: 'Gửi duyệt bài viết',
+      message: `Gửi bài viết "${art.title}" sang hàng đợi phê duyệt?`,
+      confirmText: 'Gửi duyệt',
+      variant: 'primary',
+      onConfirm: async () => {
+        try {
+          setActionBusy(true);
+          await newsApi.submitForReview(art._id);
+          showSuccess('Đã gửi bài viết sang hàng đợi duyệt');
+          setConfirmState(null);
+          setReloadKey((k) => k + 1);
+        } catch (err) {
+          showError(parseAdminError(err, 'Gửi duyệt thất bại').message);
+        } finally {
+          setActionBusy(false);
+        }
+      },
+    });
   };
 
-  const handleDelete = async (art) => {
-    if (!window.confirm(`Bạn có chắc chắn muốn xóa bài viết "${art.title}"?`)) return;
-    try {
-      await newsApi.deleteArticle(art._id);
-      setSuccess('Xóa bài viết thành công');
-      fetchArticles();
-    } catch (err) {
-      alert(err?.message || err.response?.data?.message || 'Xóa bài viết thất bại');
-    }
+  const handleRequestDelete = (art) => {
+    setConfirmState({
+      title: 'Xóa bài viết',
+      message: `Bạn có chắc chắn muốn xóa bài viết "${art.title}"?`,
+      confirmText: 'Xóa bài viết',
+      variant: 'danger',
+      onConfirm: async () => {
+        try {
+          setActionBusy(true);
+          await newsApi.deleteArticle(art._id);
+          showSuccess('Xóa bài viết thành công');
+          setConfirmState(null);
+          setReloadKey((k) => k + 1);
+        } catch (err) {
+          showError(parseAdminError(err, 'Xóa bài viết thất bại').message);
+        } finally {
+          setActionBusy(false);
+        }
+      },
+    });
   };
 
   return (
@@ -104,13 +144,22 @@ function ArticleManagement() {
         subtitle="Biên tập, phê duyệt và xuất bản các bài viết trên hệ thống"
         actions={
           <>
-            <button className="btn btn-secondary" onClick={fetchArticles} title="Làm mới danh sách">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setReloadKey((k) => k + 1)}
+              title="Làm mới danh sách"
+            >
               <RefreshCw size={16} className={loading ? 'spinning' : ''} />
               <span>Làm mới</span>
             </button>
             {hasPerm('article.review') && (
-              <Link to="/admin/articles/review-queue" className="btn btn-secondary" title="Hàng đợi duyệt bài">
-                <Inbox size={16} style={{ color: '#d97706' }} />
+              <Link
+                to="/admin/articles/review-queue"
+                className="btn btn-secondary"
+                title="Hàng đợi duyệt bài"
+              >
+                <Inbox size={16} className="admin-text-accent" />
                 <span>Hàng đợi duyệt bài</span>
               </Link>
             )}
@@ -123,9 +172,6 @@ function ArticleManagement() {
           </>
         }
       />
-
-      {error && <Alert variant="danger" dismissible onClose={() => setError('')} className="mb-3">{error}</Alert>}
-      {success && <Alert variant="success" dismissible onClose={() => setSuccess('')} className="mb-3">{success}</Alert>}
 
       <AdminFilterBar
         searchValue={search}
@@ -171,6 +217,8 @@ function ArticleManagement() {
       <ArticleTable
         articles={articles}
         loading={loading}
+        error={error}
+        onRetry={() => setReloadKey((k) => k + 1)}
         pagination={pagination}
         onPageChange={setPage}
         hasPerm={hasPerm}
@@ -182,13 +230,13 @@ function ArticleManagement() {
           setSelectedArticle(art);
           setShowCompareModal(true);
         }}
-        onSubmitForReview={handleSubmitForReview}
+        onSubmitForReview={handleRequestSubmitForReview}
         onOpenActionModal={(art, type) => {
           setSelectedArticle(art);
           setActionType(type);
           setShowActionModal(true);
         }}
-        onDelete={handleDelete}
+        onDelete={handleRequestDelete}
       />
 
       {showActionModal && (
@@ -198,8 +246,8 @@ function ArticleManagement() {
           article={selectedArticle}
           actionType={actionType}
           onSuccess={(msg) => {
-            setSuccess(msg || 'Thao tác thành công');
-            fetchArticles();
+            showSuccess(msg || 'Thao tác thành công');
+            setReloadKey((k) => k + 1);
             setShowActionModal(false);
           }}
         />
@@ -220,6 +268,17 @@ function ArticleManagement() {
           article={selectedArticle}
         />
       )}
+
+      <ConfirmDialog
+        show={Boolean(confirmState)}
+        title={confirmState?.title || 'Xác nhận'}
+        message={confirmState?.message || ''}
+        confirmText={confirmState?.confirmText || 'Xác nhận'}
+        variant={confirmState?.variant || 'primary'}
+        loading={actionBusy}
+        onConfirm={() => confirmState?.onConfirm?.()}
+        onCancel={() => !actionBusy && setConfirmState(null)}
+      />
     </div>
   );
 }

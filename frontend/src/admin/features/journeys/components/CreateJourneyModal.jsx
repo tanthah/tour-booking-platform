@@ -1,36 +1,40 @@
 import { useState, useEffect } from 'react';
-import { X } from 'lucide-react';
+import { Compass } from 'lucide-react';
 import { getAvailableDeparturesAdmin, createJourneyAdmin } from '../api/journeys.api';
 import { formatDateTimeVN } from '../constants/journeyConstants';
+import { AdminModal, GlobalAlert } from '../../../shared/components';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
 
-function CreateJourneyModal({ show, guides = [], onClose, onSuccess }) {
+function CreateJourneyForm({ guides, onClose, onSuccess, onSavingChange }) {
+  const { showSuccess } = useAdminFeedback();
+
   const [departures, setDepartures] = useState([]);
   const [departureId, setDepartureId] = useState('');
   const [guideId, setGuideId] = useState('');
-  const [loadingDeps, setLoadingDeps] = useState(false);
+  const [loadingDeps, setLoadingDeps] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!show) return;
-    setError('');
-    setDepartureId('');
-    setGuideId('');
-    const load = async () => {
+    let active = true;
+    async function load() {
       try {
         setLoadingDeps(true);
         const res = await getAvailableDeparturesAdmin();
-        setDepartures(res?.data || []);
+        if (active) setDepartures(res?.data || []);
       } catch (err) {
-        setError(err?.message || 'Không thể tải danh sách đợt khởi hành.');
+        if (!active || isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Không thể tải danh sách đợt khởi hành.').message);
       } finally {
-        setLoadingDeps(false);
+        if (active) setLoadingDeps(false);
       }
-    };
+    }
     load();
-  }, [show]);
-
-  if (!show) return null;
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -40,106 +44,109 @@ function CreateJourneyModal({ show, guides = [], onClose, onSuccess }) {
     }
     try {
       setSaving(true);
+      onSavingChange(true);
       setError('');
       await createJourneyAdmin({
         departure_id: departureId,
         guide_id: guideId || null,
       });
+      showSuccess('Khởi tạo hành trình thành công!');
       onSuccess();
       onClose();
     } catch (err) {
-      setError(err?.message || 'Không thể khởi tạo hành trình.');
+      setError(parseAdminError(err, 'Không thể khởi tạo hành trình.').message);
     } finally {
       setSaving(false);
+      onSavingChange(false);
     }
   };
 
   return (
-    <div style={overlayStyle}>
-      <div style={modalStyle}>
-        <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
-          <h5 className="mb-0 fw-bold">Khởi tạo Hành trình mới</h5>
-          <button type="button" onClick={onClose} aria-label="Đóng">
-            <X size={20} />
-          </button>
-        </div>
+    <form onSubmit={handleSubmit} className="admin-stack-sm">
+      <p className="admin-cell-sub" style={{ margin: 0 }}>
+        Hệ thống sẽ tự động sao chép lịch trình mẫu của Tour sang danh sách điểm dừng thực tế cho
+        đợt khởi hành được chọn.
+      </p>
 
-        <p className="text-muted" style={{ fontSize: '13px' }}>
-          Hệ thống sẽ tự động sao chép lịch trình mẫu của Tour sang danh sách điểm dừng thực tế cho đợt khởi hành được chọn.
-        </p>
+      {error && <GlobalAlert variant="error" message={error} onDismiss={() => setError('')} />}
 
-        {error && <div className="alert alert-danger py-2">{error}</div>}
-
-        <form onSubmit={handleSubmit}>
-          <div className="mb-3">
-            <label className="form-label fw-semibold">Đợt khởi hành *</label>
-            {loadingDeps ? (
-              <div className="text-muted small">Đang tải danh sách...</div>
-            ) : (
-              <select
-                className="form-select"
-                value={departureId}
-                onChange={(e) => setDepartureId(e.target.value)}
-                required
-              >
-                <option value="">-- Chọn đợt khởi hành --</option>
-                {departures.map((d) => (
-                  <option key={d._id} value={d._id}>
-                    [{d.product_id?.code}] {d.product_id?.title} — {formatDateTimeVN(d.start_datetime)} ({d.booked_slots}/{d.total_slots} khách)
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-
-          <div className="mb-3">
-            <label className="form-label fw-semibold">Phân công Hướng dẫn viên (tùy chọn)</label>
-            <select
-              className="form-select"
-              value={guideId}
-              onChange={(e) => setGuideId(e.target.value)}
-            >
-              <option value="">-- Phân công sau --</option>
-              {guides.map((g) => (
-                <option key={g._id} value={g._id}>
-                  {g.full_name} ({g.phone})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="d-flex justify-content-end gap-2">
-            <button type="button" className="btn btn-light border" onClick={onClose}>
-              Hủy
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={saving || loadingDeps}>
-              {saving ? 'Đang khởi tạo...' : 'Khởi tạo hành trình'}
-            </button>
-          </div>
-        </form>
+      <div>
+        <label className="form-label">
+          Đợt khởi hành <span className="admin-text-danger">*</span>
+        </label>
+        {loadingDeps ? (
+          <div className="admin-cell-sub">Đang tải danh sách...</div>
+        ) : (
+          <select
+            className="form-control"
+            value={departureId}
+            onChange={(e) => setDepartureId(e.target.value)}
+            required
+          >
+            <option value="">-- Chọn đợt khởi hành --</option>
+            {departures.map((d) => (
+              <option key={d._id} value={d._id}>
+                [{d.product_id?.code}] {d.product_id?.title} — {formatDateTimeVN(d.start_datetime)}{' '}
+                ({d.booked_slots}/{d.total_slots} khách)
+              </option>
+            ))}
+          </select>
+        )}
       </div>
-    </div>
+
+      <div>
+        <label className="form-label">Phân công Hướng dẫn viên (tùy chọn)</label>
+        <select
+          className="form-control"
+          value={guideId}
+          onChange={(e) => setGuideId(e.target.value)}
+        >
+          <option value="">-- Phân công sau --</option>
+          {guides.map((g) => (
+            <option key={g._id} value={g._id}>
+              {g.full_name} ({g.phone})
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="admin-row-gap-sm" style={{ justifyContent: 'flex-end', marginTop: '8px' }}>
+        <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
+          Hủy
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={saving || loadingDeps}>
+          {saving ? 'Đang khởi tạo...' : 'Khởi tạo hành trình'}
+        </button>
+      </div>
+    </form>
   );
 }
 
-const overlayStyle = {
-  position: 'fixed',
-  inset: 0,
-  backgroundColor: 'rgba(15, 23, 42, 0.5)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  zIndex: 1050,
-  padding: '16px',
-};
+function CreateJourneyModal({ show, guides = [], onClose, onSuccess }) {
+  const [saving, setSaving] = useState(false);
 
-const modalStyle = {
-  backgroundColor: '#ffffff',
-  borderRadius: '14px',
-  padding: '24px',
-  width: '100%',
-  maxWidth: '540px',
-  boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.15)',
-};
+  return (
+    <AdminModal
+      show={show}
+      onClose={onClose}
+      loading={saving}
+      title={
+        <span className="admin-row-gap-sm">
+          <Compass size={18} className="admin-text-primary" />
+          <span>Khởi tạo Hành trình mới</span>
+        </span>
+      }
+    >
+      {show && (
+        <CreateJourneyForm
+          guides={guides}
+          onClose={onClose}
+          onSuccess={onSuccess}
+          onSavingChange={setSaving}
+        />
+      )}
+    </AdminModal>
+  );
+}
 
 export default CreateJourneyModal;

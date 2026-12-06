@@ -1,4 +1,11 @@
-import React from 'react';
+import { Target } from 'lucide-react';
+
+const SEASON_OPTIONS = [
+  { id: 'SPRING', label: 'Mùa Xuân (T3-T5)' },
+  { id: 'SUMMER', label: 'Mùa Hè (T6-T8)' },
+  { id: 'AUTUMN', label: 'Mùa Thu (T9-T11)' },
+  { id: 'WINTER', label: 'Mùa Đông (T12-T2)' },
+];
 
 /**
  * CouponScopeFields — Cấu hình phạm vi áp dụng và đối tượng khách hàng (Admin)
@@ -30,38 +37,36 @@ const CouponScopeFields = ({ formData, setFormData, isEdit }) => {
   };
 
   return (
-    <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', marginBottom: '20px', border: '1px solid #e2e8f0' }}>
-      <h4 style={{ fontSize: '15px', fontWeight: 700, color: '#1e293b', marginBottom: '14px' }}>
-        🎯 Đối Tượng & Phạm Vi Áp Dụng
+    <div className="admin-estimate-box">
+      <h4
+        className="admin-row-gap-sm"
+        style={{ fontSize: '0.9375rem', fontWeight: 700, marginBottom: '14px' }}
+      >
+        <Target size={16} className="admin-text-primary" />
+        <span>Đối tượng & Phạm vi áp dụng</span>
       </h4>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px', marginBottom: '16px' }}>
-        {/* Đối tượng khách hàng */}
+      <div className="admin-grid-2" style={{ gap: '16px', marginBottom: '16px' }}>
         <div>
-          <label style={{ display: 'block', fontWeight: 600, marginBottom: '6px', fontSize: '13px' }}>
-            Đối tượng khách hàng
-          </label>
+          <label className="form-label">Đối tượng khách hàng</label>
           <select
             name="user_target"
             value={formData.user_target || 'ALL'}
             onChange={handleScopeChange}
-            style={{ width: '100%', padding: '9px 12px', border: '1px solid #cbd5e1', borderRadius: '6px' }}
+            className="form-control"
           >
             <option value="ALL">Tất cả khách hàng</option>
-            <option value="NEW_USER">🎁 Chào mừng khách mới (Chưa có đơn)</option>
+            <option value="NEW_USER">Chào mừng khách mới (Chưa có đơn)</option>
           </select>
         </div>
 
-        {/* Phạm vi tour áp dụng */}
         <div>
-          <label style={{ display: 'block', fontWeight: 600, marginBottom: '6px', fontSize: '13px' }}>
-            Phạm vi tour áp dụng
-          </label>
+          <label className="form-label">Phạm vi tour áp dụng</label>
           <select
             name="applies_to"
             value={formData.applies_to || 'ALL'}
             onChange={handleScopeChange}
-            style={{ width: '100%', padding: '9px 12px', border: '1px solid #cbd5e1', borderRadius: '6px' }}
+            className="form-control"
           >
             <option value="ALL">Áp dụng cho tất cả các Tour</option>
             <option value="CATEGORY">Theo danh mục (Trong nước / Nước ngoài)</option>
@@ -70,99 +75,99 @@ const CouponScopeFields = ({ formData, setFormData, isEdit }) => {
         </div>
       </div>
 
-      {/* Tùy chọn chi tiết theo danh mục */}
       {formData.applies_to === 'CATEGORY' && (
-        <div style={{ marginBottom: '14px', background: '#fff', padding: '12px', borderRadius: '6px', border: '1px solid #cbd5e1' }}>
-          <label style={{ display: 'block', fontWeight: 600, marginBottom: '8px', fontSize: '13px' }}>
-            Chọn danh mục áp dụng:
-          </label>
-          <div style={{ display: 'flex', gap: '16px' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13.5px' }}>
+        <div className="admin-scope-subbox">
+          <label className="form-label">Chọn danh mục áp dụng:</label>
+          <div className="checkbox-group">
+            <label className="checkbox-label">
               <input
                 type="checkbox"
                 checked={(formData.applicable_categories || []).includes('DOMESTIC')}
                 onChange={() => handleCategoryToggle('DOMESTIC')}
               />
-              🇻🇳 Tour Trong Nước
+              <span>Tour Trong Nước</span>
             </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13.5px' }}>
+            <label className="checkbox-label">
               <input
                 type="checkbox"
                 checked={(formData.applicable_categories || []).includes('INTERNATIONAL')}
                 onChange={() => handleCategoryToggle('INTERNATIONAL')}
               />
-              ✈️ Tour Nước Ngoài
+              <span>Tour Nước Ngoài</span>
             </label>
           </div>
         </div>
       )}
 
-      {/* Tùy chọn chi tiết theo mùa */}
       {formData.applies_to === 'SEASON' && (
-        <div style={{ marginBottom: '14px', background: '#fff', padding: '12px', borderRadius: '6px', border: '1px solid #cbd5e1' }}>
-          <label style={{ display: 'block', fontWeight: 600, marginBottom: '8px', fontSize: '13px' }}>
-            Chọn mùa du lịch áp dụng:
-          </label>
-          <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-            {[
-              { id: 'SPRING', label: '🌸 Mùa Xuân (T3-T5)' },
-              { id: 'SUMMER', label: '☀️ Mùa Hè (T6-T8)' },
-              { id: 'AUTUMN', label: '🍁 Mùa Thu (T9-T11)' },
-              { id: 'WINTER', label: '❄️ Mùa Đông (T12-T2)' },
-            ].map((season) => (
-              <label key={season.id} style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13.5px' }}>
+        <div className="admin-scope-subbox">
+          <label className="form-label">Chọn mùa du lịch áp dụng:</label>
+          <div className="checkbox-group" style={{ flexWrap: 'wrap' }}>
+            {SEASON_OPTIONS.map((season) => (
+              <label key={season.id} className="checkbox-label">
                 <input
                   type="checkbox"
                   checked={(formData.applicable_seasons || []).includes(season.id)}
                   onChange={() => handleSeasonToggle(season.id)}
                 />
-                {season.label}
+                <span>{season.label}</span>
               </label>
             ))}
           </div>
         </div>
       )}
 
-      {/* Cấu hình phát hành theo lô (Batch Generation) khi tạo mới */}
       {!isEdit && (
-        <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '12px', marginTop: '12px' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '13px' }}>
+        <div
+          style={{
+            borderTop: '1px solid var(--admin-border)',
+            paddingTop: '12px',
+            marginTop: '12px',
+          }}
+        >
+          <label className="checkbox-label" style={{ fontWeight: 600 }}>
             <input
               type="checkbox"
               checked={Boolean(formData.is_batch)}
               onChange={(e) => setFormData((prev) => ({ ...prev, is_batch: e.target.checked }))}
             />
-            Phát hành số lượng mã riêng biệt theo lô (Batch Coupon)
+            <span>Phát hành số lượng mã riêng biệt theo lô (Batch Coupon)</span>
           </label>
 
           {formData.is_batch && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginTop: '10px' }}>
+            <div className="admin-grid-2" style={{ gap: '12px', marginTop: '10px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-                  Tiền tố mã (Prefix)
-                </label>
+                <label className="form-label">Tiền tố mã (Prefix)</label>
                 <input
                   type="text"
                   name="prefix"
                   value={formData.prefix || ''}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, prefix: e.target.value.toUpperCase().trim() }))}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      prefix: e.target.value.toUpperCase().trim(),
+                    }))
+                  }
                   placeholder="VD: HE2026, VIP..."
-                  style={{ width: '100%', padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '6px' }}
+                  className="form-control"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-                  Số lượng mã cần sinh
-                </label>
+                <label className="form-label">Số lượng mã cần sinh</label>
                 <input
                   type="number"
                   name="count"
                   min="1"
                   max="200"
                   value={formData.count || 10}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, count: Math.max(1, Number(e.target.value)) }))}
-                  style={{ width: '100%', padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '6px' }}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      count: Math.max(1, Number(e.target.value)),
+                    }))
+                  }
+                  className="form-control"
                 />
               </div>
             </div>

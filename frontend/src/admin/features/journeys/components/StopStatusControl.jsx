@@ -1,7 +1,17 @@
 import { useState } from 'react';
-import { Navigation, MapPin, CheckCircle2, SkipForward, Clock, RotateCcw, MessageSquare } from 'lucide-react';
+import {
+  Navigation,
+  MapPin,
+  CheckCircle2,
+  SkipForward,
+  Clock,
+  RotateCcw,
+  MessageSquare,
+} from 'lucide-react';
 import { STOP_STATUS_META, formatTimeVN, formatDateTimeVN } from '../constants/journeyConstants';
 import { updateStopStatus, updateStopNote } from '../api/journeys.api';
+import { StatusBadge } from '../../../shared/components';
+import { parseAdminError } from '../../../shared/lib/error-handler';
 
 function StopStatusControl({
   journeyId,
@@ -34,7 +44,7 @@ function StopStatusControl({
       });
       onUpdated();
     } catch (err) {
-      onError(err?.message || 'Không thể cập nhật trạng thái điểm.');
+      onError(parseAdminError(err, 'Không thể cập nhật trạng thái điểm.').message);
     } finally {
       setBusy(false);
     }
@@ -58,7 +68,7 @@ function StopStatusControl({
       setExceptionReason('');
       onUpdated();
     } catch (err) {
-      onError(err?.message || 'Không thể thực hiện điều chỉnh ngoại lệ.');
+      onError(parseAdminError(err, 'Không thể thực hiện điều chỉnh ngoại lệ.').message);
     } finally {
       setBusy(false);
     }
@@ -75,54 +85,44 @@ function StopStatusControl({
       setShowNoteForm(false);
       onUpdated();
     } catch (err) {
-      onError(err?.message || 'Không thể lưu ghi chú.');
+      onError(parseAdminError(err, 'Không thể lưu ghi chú.').message);
     } finally {
       setBusy(false);
     }
   };
 
+  const cardHighlight =
+    stop.status === 'VISITING'
+      ? 'admin-stop-card--visiting'
+      : stop.status === 'TRAVELLING'
+        ? 'admin-stop-card--travelling'
+        : '';
+
   return (
-    <div
-      className="p-3 rounded-3 mb-3 bg-white"
-      style={{
-        border:
-          stop.status === 'VISITING'
-            ? '2px solid #ea580c'
-            : stop.status === 'TRAVELLING'
-            ? '2px solid #2563eb'
-            : '1px solid #e2e8f0',
-        boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)',
-      }}
-    >
-      <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
-        <div className="d-flex align-items-center gap-2">
-          <span
-            className="d-inline-flex align-items-center justify-content-center rounded-circle fw-bold text-white"
-            style={{ width: '28px', height: '28px', backgroundColor: meta.markerBg, fontSize: '13px' }}
-          >
+    <div className={`admin-stop-card ${cardHighlight}`.trim()}>
+      <div
+        className="admin-kv-row"
+        style={{ alignItems: 'flex-start', flexWrap: 'wrap', marginBottom: '8px' }}
+      >
+        <div className="admin-row-gap-sm">
+          <span className={`admin-stop-badge-num admin-stop-badge-num--${meta.tone || 'neutral'}`}>
             {index + 1}
           </span>
           <div>
-            <div className="fw-bold" style={{ fontSize: '15px', color: '#0f172a' }}>
+            <div className="admin-cell-strong" style={{ fontSize: '0.9375rem' }}>
               {stop.name}
             </div>
-            {stop.address && (
-              <div className="text-muted" style={{ fontSize: '12px' }}>
-                {stop.address}
-              </div>
-            )}
+            {stop.address && <div className="admin-cell-sub">{stop.address}</div>}
           </div>
         </div>
 
-        <span
-          className="px-2 py-1 rounded-pill fw-bold"
-          style={{ backgroundColor: meta.bg, color: meta.color, fontSize: '12px' }}
-        >
-          {meta.label}
-        </span>
+        <StatusBadge status={stop.status} statusMap={STOP_STATUS_META} />
       </div>
 
-      <div className="d-flex flex-wrap gap-3 text-muted mb-2" style={{ fontSize: '12px' }}>
+      <div
+        className="admin-row-gap-md admin-cell-sub"
+        style={{ flexWrap: 'wrap', marginBottom: '8px' }}
+      >
         {(stop.planned_start || stop.planned_end) && (
           <span>
             Dự kiến: {formatTimeVN(stop.planned_start)} – {formatTimeVN(stop.planned_end)}
@@ -133,24 +133,29 @@ function StopStatusControl({
       </div>
 
       {stop.skipped_reason && (
-        <div className="p-2 rounded bg-light small text-secondary mb-2">
+        <div
+          className="admin-subcard admin-subcard--muted admin-cell-sub"
+          style={{ marginBottom: '8px' }}
+        >
           <strong>Lý do bỏ qua:</strong> {stop.skipped_reason}
         </div>
       )}
 
       {stop.note && (
-        <div className="p-2 rounded small mb-2" style={{ backgroundColor: '#fefce8', color: '#854d0e' }}>
-          <strong>Ghi chú:</strong> {stop.note}
+        <div className="admin-warning-box" style={{ marginBottom: '8px' }}>
+          <span>
+            <strong>Ghi chú:</strong> {stop.note}
+          </span>
         </div>
       )}
 
       {/* Các nút thao tác chính (tối ưu cho điện thoại) */}
-      <div className="d-flex flex-wrap gap-2 mt-2">
+      <div className="admin-row-gap-sm" style={{ flexWrap: 'wrap', marginTop: '8px' }}>
         {isJourneyActive && stop.status === 'PENDING' && (
           <button
             type="button"
             disabled={busy || hasActiveOtherStop}
-            className="btn btn-sm btn-primary d-inline-flex align-items-center gap-1 fw-semibold py-2 px-3"
+            className="btn btn-sm btn-primary"
             onClick={() => handleTransition('TRAVELLING')}
             title={hasActiveOtherStop ? 'Hoàn thành điểm hiện tại trước khi di chuyển tiếp' : ''}
           >
@@ -162,8 +167,7 @@ function StopStatusControl({
           <button
             type="button"
             disabled={busy}
-            className="btn btn-sm text-white d-inline-flex align-items-center gap-1 fw-semibold py-2 px-3"
-            style={{ backgroundColor: '#ea580c' }}
+            className="btn btn-sm admin-btn-accent"
             onClick={() => handleTransition('VISITING')}
           >
             <MapPin size={15} /> Xác nhận đã đến
@@ -174,7 +178,7 @@ function StopStatusControl({
           <button
             type="button"
             disabled={busy}
-            className="btn btn-sm btn-success d-inline-flex align-items-center gap-1 fw-semibold py-2 px-3"
+            className="btn btn-sm btn-success"
             onClick={() => handleTransition('COMPLETED')}
           >
             <CheckCircle2 size={15} /> Hoàn thành điểm
@@ -185,7 +189,7 @@ function StopStatusControl({
           <button
             type="button"
             disabled={busy}
-            className="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"
+            className="btn btn-sm btn-outline-danger"
             onClick={() => onOpenSkip(stop)}
           >
             <SkipForward size={14} /> Bỏ qua
@@ -196,7 +200,7 @@ function StopStatusControl({
           <button
             type="button"
             disabled={busy}
-            className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+            className="btn btn-sm btn-secondary"
             onClick={() => onOpenAdjustTime(stop)}
           >
             <Clock size={14} /> Sửa giờ
@@ -205,7 +209,7 @@ function StopStatusControl({
 
         <button
           type="button"
-          className="btn btn-sm btn-outline-dark d-inline-flex align-items-center gap-1"
+          className="btn btn-sm btn-secondary"
           onClick={() => {
             setNoteInput(stop.note || '');
             setShowNoteForm(!showNoteForm);
@@ -217,7 +221,7 @@ function StopStatusControl({
         {isJourneyActive && (
           <button
             type="button"
-            className="btn btn-sm btn-outline-warning text-dark d-inline-flex align-items-center gap-1"
+            className="btn btn-sm btn-warning"
             onClick={() => setShowExceptionForm(!showExceptionForm)}
           >
             <RotateCcw size={14} /> Điều chỉnh trạng thái
@@ -227,8 +231,12 @@ function StopStatusControl({
 
       {/* Form ghi chú nhanh */}
       {showNoteForm && (
-        <form onSubmit={handleSaveNote} className="mt-2 p-2 rounded border bg-light">
-          <div className="input-group input-group-sm">
+        <form
+          onSubmit={handleSaveNote}
+          className="admin-subcard admin-subcard--muted"
+          style={{ marginTop: '10px' }}
+        >
+          <div className="admin-row-gap-sm">
             <input
               type="text"
               className="form-control"
@@ -236,7 +244,7 @@ function StopStatusControl({
               value={noteInput}
               onChange={(e) => setNoteInput(e.target.value)}
             />
-            <button type="submit" className="btn btn-dark" disabled={busy}>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
               Lưu
             </button>
           </div>
@@ -245,14 +253,21 @@ function StopStatusControl({
 
       {/* Form sửa trạng thái nhầm / ngoại lệ */}
       {showExceptionForm && (
-        <form onSubmit={handleExceptionSubmit} className="mt-2 p-2 rounded border bg-light">
-          <div className="small fw-bold text-warning-emphasis mb-2">
+        <form
+          onSubmit={handleExceptionSubmit}
+          className="admin-subcard admin-subcard--muted"
+          style={{ marginTop: '10px' }}
+        >
+          <div
+            className="admin-cell-strong admin-text-accent"
+            style={{ fontSize: '0.8rem', marginBottom: '8px' }}
+          >
             Điều chỉnh trạng thái ngoại lệ (ví dụ khi bấm nhầm — bắt buộc lý do, lưu lịch sử)
           </div>
           <div className="row g-2">
             <div className="col-sm-4">
               <select
-                className="form-select form-select-sm"
+                className="form-control"
                 value={exceptionTarget}
                 onChange={(e) => setExceptionTarget(e.target.value)}
               >
@@ -265,15 +280,19 @@ function StopStatusControl({
             <div className="col-sm-5">
               <input
                 type="text"
-                className="form-control form-control-sm"
+                className="form-control"
                 placeholder="Lý do điều chỉnh *"
                 value={exceptionReason}
                 onChange={(e) => setExceptionReason(e.target.value)}
                 required
               />
             </div>
-            <div className="col-sm-3 d-flex gap-1">
-              <button type="submit" className="btn btn-sm btn-warning w-100 fw-semibold" disabled={busy}>
+            <div className="col-sm-3">
+              <button
+                type="submit"
+                className="btn btn-sm btn-warning w-100"
+                disabled={busy}
+              >
                 Áp dụng
               </button>
             </div>

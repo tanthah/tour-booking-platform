@@ -1,33 +1,54 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { Card, Form, Button, Row, Col, Alert, Spinner } from 'react-bootstrap';
-import { ArrowLeft, Save, Send, AlertTriangle, CheckCircle, Clock, GitCompare, Trash2 } from 'lucide-react';
+import { Card, Form, Button, Row, Col } from 'react-bootstrap';
+import {
+  ArrowLeft,
+  Save,
+  Send,
+  AlertTriangle,
+  CheckCircle,
+  Clock,
+  GitCompare,
+  Trash2,
+} from 'lucide-react';
 import newsApi, { ARTICLE_STATUS_MAP } from '../api/news.api';
 import ArticleEditor from '../components/ArticleEditor';
 import ArticleSidebar from '../components/ArticleSidebar';
 import ArticleReviewActionModal from '../components/ArticleReviewActionModal';
 import ArticleHistoryModal from '../components/ArticleHistoryModal';
 import VersionCompare from '../components/VersionCompare';
-import { StatusBadge } from '../../../shared/components';
+import {
+  AdminPageHeader,
+  StatusBadge,
+  LoadingState,
+  ErrorState,
+  GlobalAlert,
+  ConfirmDialog,
+} from '../../../shared/components';
 import { usePermission } from '../../../shared/hooks/usePermission';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
 
 function ArticleForm() {
   const { id } = useParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
   const { hasPerm } = usePermission();
+  const { showSuccess, showError } = useAdminFeedback();
 
   const [categories, setCategories] = useState([]);
   const [articleRecord, setArticleRecord] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(isEdit);
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
 
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [reviewActionType, setReviewActionType] = useState('APPROVE');
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [showCompareModal, setShowCompareModal] = useState(false);
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -43,57 +64,74 @@ function ArticleForm() {
     review_comment: '',
   });
 
-  const fetchCategories = useCallback(async () => {
-    try {
-      const res = await newsApi.getActiveCategories();
-      setCategories(res.data || []);
-      if (!isEdit && res.data?.length > 0) {
-        setFormData((prev) => ({ ...prev, category_id: prev.category_id || res.data[0]._id }));
+  useEffect(() => {
+    let active = true;
+    async function loadCategories() {
+      try {
+        const res = await newsApi.getActiveCategories();
+        if (!active) return;
+        const list = res.data || [];
+        setCategories(list);
+        if (!isEdit && list.length > 0) {
+          setFormData((prev) => ({ ...prev, category_id: prev.category_id || list[0]._id }));
+        }
+      } catch {
+        // ignore category load error
       }
-    } catch (err) {
-      console.error('Không thể tải danh mục:', err);
     }
+    loadCategories();
+    return () => {
+      active = false;
+    };
   }, [isEdit]);
 
-  const fetchArticle = useCallback(async () => {
-    if (!id) return;
-    try {
-      setLoading(true);
-      const res = await newsApi.getArticleById(id);
-      const art = res.data;
-      setArticleRecord(art);
-
-      // Nếu bài đã xuất bản có bản chỉnh sửa draft_version -> nạp draft_version vào trình soạn thảo
-      const activeSource = art.status === 'PUBLISHED' && art.draft_version ? art.draft_version : art;
-      setFormData({
-        title: activeSource.title || art.title || '',
-        summary: activeSource.summary ?? art.summary ?? '',
-        category_id:
-          activeSource.category_id?._id ||
-          activeSource.category_id ||
-          art.category_id?._id ||
-          art.category_id ||
-          '',
-        cover_image: activeSource.cover_image || art.cover_image || { url: '', public_id: '', alt: '', caption: '' },
-        content: Array.isArray(activeSource.content) ? activeSource.content : [],
-        content_source_type: activeSource.content_source_type || 'original',
-        sources: activeSource.sources?.length ? activeSource.sources : [{ title: '', url: '', author: '' }],
-        tags: Array.isArray(activeSource.tags) ? activeSource.tags.join(', ') : '',
-        is_featured: Boolean(activeSource.is_featured),
-        status: art.status || 'DRAFT',
-        review_comment: activeSource.review_comment || art.review_comment || '',
-      });
-    } catch (err) {
-      setError(err?.message || err.response?.data?.message || 'Không thể tải thông tin bài viết');
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
   useEffect(() => {
-    fetchCategories();
-    fetchArticle();
-  }, [fetchCategories, fetchArticle]);
+    if (!id) return;
+    let active = true;
+    async function loadArticle() {
+      try {
+        setLoading(true);
+        setLoadError('');
+        const res = await newsApi.getArticleById(id);
+        if (!active) return;
+        const art = res.data;
+        setArticleRecord(art);
+
+        const activeSource =
+          art.status === 'PUBLISHED' && art.draft_version ? art.draft_version : art;
+        setFormData({
+          title: activeSource.title || art.title || '',
+          summary: activeSource.summary ?? art.summary ?? '',
+          category_id:
+            activeSource.category_id?._id ||
+            activeSource.category_id ||
+            art.category_id?._id ||
+            art.category_id ||
+            '',
+          cover_image: activeSource.cover_image ||
+            art.cover_image || { url: '', public_id: '', alt: '', caption: '' },
+          content: Array.isArray(activeSource.content) ? activeSource.content : [],
+          content_source_type: activeSource.content_source_type || 'original',
+          sources: activeSource.sources?.length
+            ? activeSource.sources
+            : [{ title: '', url: '', author: '' }],
+          tags: Array.isArray(activeSource.tags) ? activeSource.tags.join(', ') : '',
+          is_featured: Boolean(activeSource.is_featured),
+          status: art.status || 'DRAFT',
+          review_comment: activeSource.review_comment || art.review_comment || '',
+        });
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        setLoadError(parseAdminError(err, 'Không thể tải thông tin bài viết').message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadArticle();
+    return () => {
+      active = false;
+    };
+  }, [id, reloadKey]);
 
   const validateBeforeSave = () => {
     if (!formData.title.trim()) {
@@ -106,7 +144,7 @@ function ArticleForm() {
     }
     if (formData.content_source_type === 'curated') {
       const validSources = (formData.sources || []).filter(
-        (s) => (s.title && s.title.trim()) || (s.url && s.url.trim())
+        (s) => (s.title && s.title.trim()) || (s.url && s.url.trim()),
       );
       if (validSources.length === 0) {
         setError('Bài viết tổng hợp (curated) bắt buộc phải có ít nhất 1 nguồn tham khảo');
@@ -125,7 +163,12 @@ function ArticleForm() {
       const payload = {
         ...formData,
         status: targetStatus || formData.status,
-        tags: formData.tags ? formData.tags.split(',').map((t) => t.trim()).filter(Boolean) : [],
+        tags: formData.tags
+          ? formData.tags
+              .split(',')
+              .map((t) => t.trim())
+              .filter(Boolean)
+          : [],
         sources:
           formData.content_source_type === 'curated'
             ? formData.sources.filter((s) => s.title?.trim() || s.url?.trim())
@@ -134,15 +177,18 @@ function ArticleForm() {
 
       if (isEdit) {
         const updated = await newsApi.updateArticle(id, payload);
-        setSuccess(updated?.message || 'Đã lưu các thay đổi bài viết');
-        await fetchArticle();
+        showSuccess(updated?.message || 'Đã lưu các thay đổi bài viết');
+        setReloadKey((k) => k + 1);
       } else {
         const created = await newsApi.createArticle(payload);
+        showSuccess('Tạo bài viết mới thành công');
         navigate(`/admin/articles/edit/${created.data._id}`);
       }
       return true;
     } catch (err) {
-      setError(err?.message || err.response?.data?.message || 'Lưu bài viết thất bại');
+      const msg = parseAdminError(err, 'Lưu bài viết thất bại').message;
+      setError(msg);
+      showError(msg);
       return false;
     } finally {
       setSaving(false);
@@ -161,34 +207,53 @@ function ArticleForm() {
     try {
       setSaving(true);
       await newsApi.submitForReview(id);
-      setSuccess('Đã gửi bài viết sang hàng đợi chờ duyệt');
-      await fetchArticle();
+      showSuccess('Đã gửi bài viết sang hàng đợi chờ duyệt');
+      setReloadKey((k) => k + 1);
     } catch (err) {
-      setError(err?.message || err.response?.data?.message || 'Gửi duyệt thất bại');
+      const msg = parseAdminError(err, 'Gửi duyệt thất bại').message;
+      setError(msg);
+      showError(msg);
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDiscardDraft = async () => {
-    if (!window.confirm('Hủy bỏ bản chỉnh sửa nháp và quay lại nội dung đang công khai?')) return;
+  const handleConfirmDiscardDraft = async () => {
     try {
       setSaving(true);
       await newsApi.discardDraftVersion(id);
-      setSuccess('Đã hủy bản chỉnh sửa nháp');
-      await fetchArticle();
+      showSuccess('Đã hủy bản chỉnh sửa nháp');
+      setShowDiscardConfirm(false);
+      setReloadKey((k) => k + 1);
     } catch (err) {
-      setError(err?.message || 'Không thể hủy bản nháp');
+      const msg = parseAdminError(err, 'Không thể hủy bản nháp').message;
+      setError(msg);
+      showError(msg);
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading) {
+  if (loading && !articleRecord) {
+    return <LoadingState message="Đang tải bài viết..." />;
+  }
+
+  if (loadError && !articleRecord) {
     return (
-      <div className="text-center py-5">
-        <Spinner animation="border" variant="primary" />
-        <p className="mt-2 text-muted">Đang tải bài viết...</p>
+      <div>
+        <AdminPageHeader
+          title="Chỉnh sửa bài viết"
+          actions={
+            <Link to="/admin/articles" className="btn btn-secondary">
+              <ArrowLeft size={16} /> <span>Quay lại danh sách</span>
+            </Link>
+          }
+        />
+        <ErrorState
+          title="Không thể tải thông tin bài viết"
+          message={loadError}
+          onRetry={() => setReloadKey((k) => k + 1)}
+        />
       </div>
     );
   }
@@ -199,109 +264,141 @@ function ArticleForm() {
 
   return (
     <div className="article-form-page pb-5">
-      <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-        <div className="d-flex align-items-center gap-2 flex-wrap">
-          <Link to="/admin/articles" className="btn btn-secondary">
-            <ArrowLeft size={16} /> <span>Quay lại danh sách</span>
-          </Link>
-          <h4 className="mb-0 fw-bold">{isEdit ? 'Chỉnh sửa bài viết' : 'Soạn bài viết mới'}</h4>
-          {isEdit && <StatusBadge status={formData.status} statusMap={ARTICLE_STATUS_MAP} />}
-          {draftVersion && (
-            <StatusBadge status={draftVersion.status} statusMap={ARTICLE_STATUS_MAP} />
-          )}
-        </div>
-
-        <div className="d-flex gap-2 flex-wrap">
-          {isEdit && (
-            <Button variant="outline-secondary" size="sm" onClick={() => setShowHistoryModal(true)}>
-              <Clock size={16} className="me-1" /> Lịch sử
-            </Button>
-          )}
-          {draftVersion && (
-            <>
-              <Button variant="outline-info" size="sm" onClick={() => setShowCompareModal(true)}>
-                <GitCompare size={16} className="me-1" /> So sánh phiên bản
-              </Button>
-              <Button variant="outline-danger" size="sm" disabled={saving} onClick={handleDiscardDraft}>
-                <Trash2 size={16} className="me-1" /> Hủy bản sửa
-              </Button>
-            </>
-          )}
-          <Button variant="outline-primary" size="sm" disabled={saving} onClick={() => handleSave('DRAFT')}>
-            <Save size={16} className="me-1" /> {isPublished ? 'Lưu bản chỉnh sửa' : 'Lưu bản nháp'}
-          </Button>
-
-          {isEdit && ['DRAFT', 'CHANGES_REQUESTED'].includes(effectiveStatus) && (
-            <Button variant="warning" size="sm" disabled={saving} onClick={handleSubmitForReview}>
-              <Send size={16} className="me-1" /> {draftVersion ? 'Gửi duyệt bản sửa' : 'Gửi duyệt bài'}
-            </Button>
-          )}
-
-          {isEdit && effectiveStatus === 'PENDING_REVIEW' && hasPerm('article.review') && (
-            <>
+      <AdminPageHeader
+        title={
+          <span className="admin-row-gap-sm" style={{ flexWrap: 'wrap' }}>
+            <span>{isEdit ? 'Chỉnh sửa bài viết' : 'Soạn bài viết mới'}</span>
+            {isEdit && <StatusBadge status={formData.status} statusMap={ARTICLE_STATUS_MAP} />}
+            {draftVersion && (
+              <StatusBadge status={draftVersion.status} statusMap={ARTICLE_STATUS_MAP} />
+            )}
+          </span>
+        }
+        actions={
+          <>
+            <Link to="/admin/articles" className="btn btn-secondary btn-sm">
+              <ArrowLeft size={16} /> <span>Quay lại</span>
+            </Link>
+            {isEdit && (
               <Button
-                variant="outline-danger"
+                variant="outline-secondary"
                 size="sm"
-                onClick={() => {
-                  setReviewActionType('REQUEST_CHANGES');
-                  setShowReviewModal(true);
-                }}
+                onClick={() => setShowHistoryModal(true)}
               >
-                <AlertTriangle size={16} className="me-1" /> Yêu cầu sửa
+                <Clock size={15} className="me-1" /> Lịch sử
               </Button>
-              <Button
-                variant="success"
-                size="sm"
-                onClick={() => {
-                  setReviewActionType('APPROVE');
-                  setShowReviewModal(true);
-                }}
-              >
-                <CheckCircle size={16} className="me-1" /> Phê duyệt
-              </Button>
-            </>
-          )}
-
-          {isEdit && hasPerm('article.publish') && effectiveStatus === 'APPROVED' && (
+            )}
+            {draftVersion && (
+              <>
+                <Button
+                  variant="outline-info"
+                  size="sm"
+                  onClick={() => setShowCompareModal(true)}
+                >
+                  <GitCompare size={15} className="me-1" /> So sánh phiên bản
+                </Button>
+                <Button
+                  variant="outline-danger"
+                  size="sm"
+                  disabled={saving}
+                  onClick={() => setShowDiscardConfirm(true)}
+                >
+                  <Trash2 size={15} className="me-1" /> Hủy bản sửa
+                </Button>
+              </>
+            )}
             <Button
-              variant="primary"
+              variant="outline-primary"
               size="sm"
               disabled={saving}
-              onClick={() => {
-                setReviewActionType('PUBLISH');
-                setShowReviewModal(true);
-              }}
+              onClick={() => handleSave('DRAFT')}
             >
-              <Send size={16} className="me-1" /> {draftVersion ? 'Xuất bản bản mới' : 'Xuất bản ngay'}
+              <Save size={15} className="me-1" />{' '}
+              {isPublished ? 'Lưu bản chỉnh sửa' : 'Lưu bản nháp'}
             </Button>
-          )}
-        </div>
-      </div>
 
-      {error && <Alert variant="danger" dismissible onClose={() => setError('')}>{error}</Alert>}
-      {success && <Alert variant="success" dismissible onClose={() => setSuccess('')}>{success}</Alert>}
+            {isEdit && ['DRAFT', 'CHANGES_REQUESTED'].includes(effectiveStatus) && (
+              <Button
+                variant="warning"
+                size="sm"
+                disabled={saving}
+                onClick={handleSubmitForReview}
+              >
+                <Send size={15} className="me-1" />{' '}
+                {draftVersion ? 'Gửi duyệt bản sửa' : 'Gửi duyệt bài'}
+              </Button>
+            )}
+
+            {isEdit && effectiveStatus === 'PENDING_REVIEW' && hasPerm('article.review') && (
+              <>
+                <Button
+                  variant="outline-danger"
+                  size="sm"
+                  onClick={() => {
+                    setReviewActionType('REQUEST_CHANGES');
+                    setShowReviewModal(true);
+                  }}
+                >
+                  <AlertTriangle size={15} className="me-1" /> Yêu cầu sửa
+                </Button>
+                <Button
+                  variant="success"
+                  size="sm"
+                  onClick={() => {
+                    setReviewActionType('APPROVE');
+                    setShowReviewModal(true);
+                  }}
+                >
+                  <CheckCircle size={15} className="me-1" /> Phê duyệt
+                </Button>
+              </>
+            )}
+
+            {isEdit && hasPerm('article.publish') && effectiveStatus === 'APPROVED' && (
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={saving}
+                onClick={() => {
+                  setReviewActionType('PUBLISH');
+                  setShowReviewModal(true);
+                }}
+              >
+                <Send size={15} className="me-1" />{' '}
+                {draftVersion ? 'Xuất bản bản mới' : 'Xuất bản ngay'}
+              </Button>
+            )}
+          </>
+        }
+      />
+
+      {error && <GlobalAlert variant="error" message={error} onDismiss={() => setError('')} />}
 
       {isPublished && (
-        <Alert variant="info" className="mb-3 shadow-sm">
-          <strong>Chế độ phiên bản an toàn:</strong> Bài viết này đang công khai. Mọi thay đổi bạn lưu sẽ được ghi vào{' '}
-          <strong>bản chỉnh sửa riêng (draft)</strong> — bài công khai bên trang khách vẫn giữ nguyên cho đến khi bản mới được duyệt và xuất bản.
-        </Alert>
+        <GlobalAlert
+          variant="info"
+          title="Chế độ phiên bản an toàn"
+          message="Bài viết này đang công khai. Mọi thay đổi bạn lưu sẽ được ghi vào bản chỉnh sửa riêng (draft) — bài công khai bên trang khách vẫn giữ nguyên cho đến khi bản mới được duyệt và xuất bản."
+        />
       )}
 
       {effectiveStatus === 'CHANGES_REQUESTED' && formData.review_comment && (
-        <Alert variant="danger" className="d-flex align-items-center gap-2 mb-3 shadow-sm">
-          <AlertTriangle size={24} className="flex-shrink-0" />
-          <div>
-            <strong>Yêu cầu chỉnh sửa từ ban biên tập:</strong> {formData.review_comment}
-          </div>
-        </Alert>
+        <GlobalAlert
+          variant="error"
+          title="Yêu cầu chỉnh sửa từ ban biên tập"
+          message={formData.review_comment}
+        />
       )}
 
       {effectiveStatus === 'PENDING_REVIEW' && (
-        <Alert variant="warning" className="d-flex align-items-center gap-2 mb-3 shadow-sm">
-          <Clock size={20} className="flex-shrink-0" />
-          <div>{draftVersion ? 'Bản chỉnh sửa đang chờ ban biên tập phê duyệt.' : 'Bài viết đang nằm trong hàng đợi chờ phê duyệt.'}</div>
-        </Alert>
+        <GlobalAlert
+          variant="warning"
+          message={
+            draftVersion
+              ? 'Bản chỉnh sửa đang chờ ban biên tập phê duyệt.'
+              : 'Bài viết đang nằm trong hàng đợi chờ phê duyệt.'
+          }
+        />
       )}
 
       <Row>
@@ -310,7 +407,7 @@ function ArticleForm() {
             <Card.Body className="p-4">
               <Form.Group className="mb-3">
                 <Form.Label className="fw-bold">
-                  Tiêu đề bài viết <span className="text-danger">*</span>
+                  Tiêu đề bài viết <span className="admin-text-danger">*</span>
                 </Form.Label>
                 <Form.Control
                   size="lg"
@@ -323,7 +420,7 @@ function ArticleForm() {
 
               <Form.Group className="mb-3">
                 <Form.Label className="fw-bold">
-                  Tóm tắt (Sapo) <span className="text-danger">*</span>
+                  Tóm tắt (Sapo) <span className="admin-text-danger">*</span>
                 </Form.Label>
                 <Form.Control
                   as="textarea"
@@ -356,8 +453,8 @@ function ArticleForm() {
         article={{ _id: id, title: formData.title, summary: formData.summary }}
         actionType={reviewActionType}
         onSuccess={(msg) => {
-          setSuccess(msg);
-          fetchArticle();
+          showSuccess(msg || 'Thao tác xét duyệt thành công');
+          setReloadKey((k) => k + 1);
         }}
       />
 
@@ -371,6 +468,17 @@ function ArticleForm() {
         show={showCompareModal}
         onHide={() => setShowCompareModal(false)}
         article={articleRecord}
+      />
+
+      <ConfirmDialog
+        show={showDiscardConfirm}
+        title="Hủy bản chỉnh sửa nháp"
+        message="Hủy bỏ bản chỉnh sửa nháp và quay lại nội dung đang công khai?"
+        confirmText="Hủy bản sửa"
+        variant="danger"
+        loading={saving}
+        onConfirm={handleConfirmDiscardDraft}
+        onCancel={() => !saving && setShowDiscardConfirm(false)}
       />
     </div>
   );

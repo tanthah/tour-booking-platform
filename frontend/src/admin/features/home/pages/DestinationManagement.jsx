@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { Badge } from 'react-bootstrap';
 import { Plus, Edit2, Trash2, RefreshCw, Eye, EyeOff, Link as LinkIcon } from 'lucide-react';
 import homeApi from '../api/home.api';
+import { parseAdminError, getErrorMessage } from '../../../shared/lib/error-handler';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
 import DestinationFormModal from '../components/DestinationFormModal';
 import {
   MAX_DESTINATIONS,
@@ -14,12 +15,16 @@ import {
   AdminPageHeader,
   AdminDataTable,
   ActionButtons,
+  ConfirmDialog,
+  StatusBadge,
 } from '../../../shared/components';
 
 /**
- * DestinationManagement - Quản lý mục Điểm đến nổi bật ngay dưới Banner Trang Chủ
+ * DestinationManagement — Quản lý mục Điểm đến nổi bật ngay dưới Banner Trang Chủ.
  */
 function DestinationManagement() {
+  const { showSuccess, showError } = useAdminFeedback();
+
   const [items, setItems] = useState([]);
   const [categories, setCategories] = useState([]);
   const [tourDestinations, setTourDestinations] = useState([]);
@@ -29,7 +34,11 @@ function DestinationManagement() {
   const [showModal, setShowModal] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [formData, setFormData] = useState(INITIAL_DESTINATION_FORM);
+  const [modalError, setModalError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchData = useCallback(async () => {
     try {
@@ -43,8 +52,7 @@ function DestinationManagement() {
       setCategories(optionsRes?.data?.categories || []);
       setTourDestinations(optionsRes?.data?.destinations || []);
     } catch (err) {
-      console.error('Lỗi tải danh sách điểm đến trang chủ:', err);
-      setError(err.message || 'Không thể tải danh sách điểm đến');
+      setError(parseAdminError(err, 'Không thể tải danh sách điểm đến'));
     } finally {
       setLoading(false);
     }
@@ -61,6 +69,7 @@ function DestinationManagement() {
 
   const openCreateModal = () => {
     setEditingItem(null);
+    setModalError('');
     setFormData({
       ...INITIAL_DESTINATION_FORM,
       sort_order: items.length + 1,
@@ -71,6 +80,7 @@ function DestinationManagement() {
 
   const openEditModal = (item) => {
     setEditingItem(item);
+    setModalError('');
     setFormData(mapDestinationToForm(item));
     setShowModal(true);
   };
@@ -79,13 +89,15 @@ function DestinationManagement() {
     if (submitting) return;
     setShowModal(false);
     setEditingItem(null);
+    setModalError('');
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setModalError('');
     const validationError = validateDestinationForm(formData);
     if (validationError) {
-      alert(validationError);
+      setModalError(validationError);
       return;
     }
 
@@ -97,14 +109,18 @@ function DestinationManagement() {
       };
       if (editingItem) {
         await homeApi.updateDestination(editingItem._id, payload);
+        showSuccess('Cập nhật điểm đến thành công.');
       } else {
         await homeApi.createDestination(payload);
+        showSuccess('Thêm điểm đến mới thành công.');
       }
       setShowModal(false);
       setEditingItem(null);
       fetchData();
     } catch (err) {
-      alert(err.message || 'Có lỗi xảy ra khi lưu mục điểm đến');
+      const msg = getErrorMessage(err, 'Có lỗi xảy ra khi lưu mục điểm đến');
+      setModalError(msg);
+      showError(msg);
     } finally {
       setSubmitting(false);
     }
@@ -113,19 +129,25 @@ function DestinationManagement() {
   const handleToggleActive = async (item) => {
     try {
       await homeApi.updateDestination(item._id, { is_active: !item.is_active });
+      showSuccess(item.is_active ? 'Đã ẩn mục điểm đến.' : 'Đã bật hiển thị mục điểm đến.');
       fetchData();
     } catch (err) {
-      alert(err.message || 'Không thể cập nhật trạng thái');
+      showError(getErrorMessage(err, 'Không thể cập nhật trạng thái điểm đến'));
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Bạn có chắc chắn muốn xóa mục điểm đến này?')) return;
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      await homeApi.deleteDestination(id);
+      setDeleting(true);
+      await homeApi.deleteDestination(deleteTarget._id);
+      showSuccess(`Đã xóa mục điểm đến "${deleteTarget.title}".`);
+      setDeleteTarget(null);
       fetchData();
     } catch (err) {
-      alert(err.message || 'Lỗi khi xóa mục điểm đến');
+      showError(getErrorMessage(err, 'Lỗi khi xóa mục điểm đến'));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -136,11 +158,7 @@ function DestinationManagement() {
       width: '90px',
       align: 'center',
       render: (item) => (
-        <img
-          src={item.image_url}
-          alt={item.title}
-          style={{ width: '68px', height: '48px', objectFit: 'cover', borderRadius: '6px', border: '1px solid #e2e8f0' }}
-        />
+        <img src={item.image_url} alt={item.title} className="admin-thumb-md" />
       ),
     },
     {
@@ -148,10 +166,8 @@ function DestinationManagement() {
       title: 'Tên hiển thị & Mô tả',
       render: (item) => (
         <div>
-          <div style={{ fontWeight: 700, color: '#0f172a' }}>{item.title}</div>
-          {item.subtitle && (
-            <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{item.subtitle}</div>
-          )}
+          <div className="admin-cell-strong">{item.title}</div>
+          {item.subtitle && <div className="admin-cell-sub">{item.subtitle}</div>}
         </div>
       ),
     },
@@ -175,15 +191,13 @@ function DestinationManagement() {
 
         return (
           <div>
-            <div className="d-flex align-items-center gap-2">
-              <Badge bg="light" text="dark" className="border">
-                {badgeLabel}
-              </Badge>
-              <span style={{ fontWeight: 600, fontSize: '13px', color: '#334155' }}>{sourceLabel}</span>
+            <div className="admin-row-gap-sm">
+              <StatusBadge label={badgeLabel} tone="neutral" />
+              <span className="admin-cell-strong">{sourceLabel}</span>
             </div>
-            <div style={{ fontSize: '11px', color: '#ea580c', marginTop: '4px' }}>
-              <LinkIcon size={11} className="me-1" />
-              {buildPreviewTargetUrl(item)}
+            <div className="admin-link-preview">
+              <LinkIcon size={12} aria-hidden="true" />
+              <span>{buildPreviewTargetUrl(item)}</span>
             </div>
           </div>
         );
@@ -194,7 +208,7 @@ function DestinationManagement() {
       title: 'Thứ tự',
       width: '80px',
       align: 'center',
-      render: (item) => <span style={{ fontWeight: 600 }}>{item.sort_order ?? 0}</span>,
+      render: (item) => <span className="admin-cell-strong">{item.sort_order ?? 0}</span>,
     },
     {
       key: 'is_active',
@@ -202,9 +216,10 @@ function DestinationManagement() {
       width: '115px',
       align: 'center',
       render: (item) => (
-        <span className={`status-badge ${item.is_active ? 'status-active' : 'status-inactive'}`}>
-          {item.is_active ? 'Đang bật' : 'Đang ẩn'}
-        </span>
+        <StatusBadge
+          label={item.is_active ? 'Đang bật' : 'Đang ẩn'}
+          tone={item.is_active ? 'success' : 'danger'}
+        />
       ),
     },
     {
@@ -233,7 +248,7 @@ function DestinationManagement() {
               key: 'delete',
               icon: Trash2,
               title: 'Xóa',
-              onClick: () => handleDelete(item._id),
+              onClick: () => setDeleteTarget(item),
               variant: 'delete',
             },
           ]}
@@ -249,16 +264,23 @@ function DestinationManagement() {
         subtitle={`Cấu hình các thẻ điểm đến ngay dưới Banner (${activeCount}/${MAX_DESTINATIONS} đang hiển thị — tổng ${items.length} thẻ, thẻ ẩn không tính vào giới hạn)`}
         actions={
           <>
-            <button className="btn btn-secondary" onClick={fetchData} title="Làm mới danh sách">
-              <RefreshCw size={16} className={loading ? 'spinning' : ''} />
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={fetchData}
+              disabled={loading}
+              title="Làm mới danh sách"
+            >
+              <RefreshCw size={16} className={loading ? 'spinning' : ''} aria-hidden="true" />
               <span>Làm mới</span>
             </button>
             <button
+              type="button"
               className="btn btn-primary"
               onClick={openCreateModal}
               title="Thêm thẻ điểm đến mới"
             >
-              <Plus size={18} />
+              <Plus size={18} aria-hidden="true" />
               <span>Thêm Điểm đến ({activeCount}/{MAX_DESTINATIONS} hiện)</span>
             </button>
           </>
@@ -270,6 +292,7 @@ function DestinationManagement() {
         data={items}
         loading={loading}
         error={error}
+        onRetry={fetchData}
         emptyText="Chưa có mục điểm đến nào."
       />
 
@@ -282,7 +305,24 @@ function DestinationManagement() {
         categories={categories}
         tourDestinations={tourDestinations}
         submitting={submitting}
+        error={modalError}
+        onClearError={() => setModalError('')}
         onSubmit={handleSubmit}
+      />
+
+      <ConfirmDialog
+        show={Boolean(deleteTarget)}
+        title="Xóa mục điểm đến"
+        description={
+          deleteTarget
+            ? `Bạn có chắc chắn muốn xóa mục điểm đến "${deleteTarget.title}"?`
+            : ''
+        }
+        confirmText="Xóa điểm đến"
+        variant="danger"
+        loading={deleting}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
       />
     </div>
   );

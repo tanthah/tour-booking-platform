@@ -1,20 +1,7 @@
-import React from 'react';
 import { Search, RotateCcw } from 'lucide-react';
 
 /**
- * AdminFilterBar - Khung tìm kiếm và các bộ lọc dùng chung cho trang Admin
- * BẮT BUỘC luôn có nút "Xóa lọc" ở cuối để đưa bộ lọc về mặc định
- * 
- * @param {Object} props
- * @param {string} [props.searchValue] - Giá trị từ khoá tìm kiếm
- * @param {Function} [props.onSearchChange] - Hàm khi đổi từ khoá
- * @param {string} [props.searchPlaceholder] - Placeholder ô tìm kiếm
- * @param {Array} [props.filters] - Danh sách bộ lọc dropdown [{ key, value, onChange, options: [{value, label}], width, placeholder }]
- * @param {Function} props.onClearFilters - Callback khi nhấn nút Xóa lọc (Bắt buộc)
- * @param {Function} [props.onSearchSubmit] - Callback khi submit tìm kiếm (Enter hoặc nút tìm)
- * @param {boolean} [props.showSearchBtn] - Có hiển thị nút Tìm kiếm chủ động hay không
- * @param {React.ReactNode} [props.extraActions] - Các nút hoặc control bổ sung bên phải
- * @param {string} [props.className] - Class tuỳ biến
+ * AdminFilterBar — Khung tìm kiếm và bộ lọc dùng chung cho trang Admin.
  */
 function AdminFilterBar({
   searchValue = '',
@@ -36,37 +23,29 @@ function AdminFilterBar({
   };
 
   return (
-    <div className={`card admin-filter-bar ${className}`} style={{ marginBottom: '16px', padding: '16px' }}>
-      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
-        {/* Ô Tìm kiếm */}
+    <div className={`card admin-filter-bar ${className}`.trim()}>
+      <div className="admin-filter-row">
         {onSearchChange && (
-          <div style={{ position: 'relative', flex: '1 1 240px', minWidth: '200px' }}>
-            <Search
-              size={16}
-              style={{
-                position: 'absolute',
-                left: '12px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: '#94a3b8',
-                pointerEvents: 'none',
-              }}
-            />
+          <div className="admin-filter-search">
+            <Search size={16} className="admin-filter-search-icon" aria-hidden="true" />
             <input
               type="text"
-              className="form-control"
+              className="form-control admin-filter-search-input"
               placeholder={searchPlaceholder}
               value={searchValue}
               onChange={(e) => onSearchChange(e.target.value)}
               onKeyDown={handleKeyDown}
-              style={{ paddingLeft: '36px' }}
+              aria-label={searchPlaceholder}
             />
           </div>
         )}
 
-        {/* Các dropdown bộ lọc */}
         {filters.map((filter) => (
-          <div key={filter.key || filter.label} style={{ width: filter.width || '180px', minWidth: '140px' }}>
+          <div
+            key={filter.key || filter.label}
+            className="admin-filter-select-wrap"
+            style={filter.width ? { width: filter.width } : undefined}
+          >
             <select
               className="form-control"
               value={filter.value}
@@ -83,41 +62,36 @@ function AdminFilterBar({
           </div>
         ))}
 
-        {/* Nội dung tuỳ biến chèn thêm */}
         {children}
 
-        {/* Nút Tìm kiếm chủ động (nếu cần) */}
         {showSearchBtn && onSearchSubmit && (
-          <button type="button" className="btn btn-primary" onClick={onSearchSubmit} title="Tìm kiếm">
-            <Search size={16} />
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={onSearchSubmit}
+            title="Tìm kiếm"
+          >
+            <Search size={16} aria-hidden="true" />
             <span>Tìm kiếm</span>
           </button>
         )}
 
-        {/* NÚT XÓA LỌC — BẮT BUỘC THEO NGUYÊN TẮC GIAO DIỆN */}
         {onClearFilters && (
           <button
             type="button"
             className="btn btn-secondary"
             onClick={onClearFilters}
             title="Xóa toàn bộ bộ lọc và đặt lại trang 1"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
           >
-            <RotateCcw size={15} />
+            <RotateCcw size={15} aria-hidden="true" />
             <span>Xóa lọc</span>
           </button>
         )}
 
-        {/* Nút bổ sung bên phải nếu có */}
-        {extraActions && (
-          <div style={{ marginLeft: 'auto', display: 'flex', gap: '8px' }}>
-            {extraActions}
-          </div>
-        )}
+        {extraActions && <div className="admin-filter-extra">{extraActions}</div>}
       </div>
     </div>
   );
 }
 
 export default AdminFilterBar;
-

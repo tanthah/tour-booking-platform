@@ -1,7 +1,14 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Badge, Alert, Button } from 'react-bootstrap';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle, AlertTriangle, Eye, Inbox, ArrowLeft, RefreshCw, GitCompare } from 'lucide-react';
+import {
+  CheckCircle,
+  AlertTriangle,
+  Eye,
+  Inbox,
+  ArrowLeft,
+  RefreshCw,
+  GitCompare,
+} from 'lucide-react';
 import articleService from '../api/news.api';
 import ArticleReviewActionModal from '../components/ArticleReviewActionModal';
 import ArticleHistoryModal from '../components/ArticleHistoryModal';
@@ -10,15 +17,21 @@ import {
   AdminPageHeader,
   AdminFilterBar,
   AdminDataTable,
+  StatusBadge,
 } from '../../../shared/components';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
+import { normalizePagination } from '../../../shared/lib/pagination';
 
 function ArticleReviewQueue() {
+  const { showSuccess } = useAdminFeedback();
+
   const [articles, setArticles] = useState([]);
   const [categories, setCategories] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Filters
   const [search, setSearch] = useState('');
@@ -32,41 +45,49 @@ function ArticleReviewQueue() {
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [showCompareModal, setShowCompareModal] = useState(false);
 
-  const fetchCategories = async () => {
-    try {
-      const res = await articleService.getActiveCategories();
-      setCategories(res.data || []);
-    } catch (err) {
-      console.error('Lỗi tải danh mục:', err);
-    }
-  };
-
-  const fetchQueue = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError('');
-      const res = await articleService.getReviewQueue({
-        page,
-        limit: 10,
-        search,
-        category_id: categoryId,
-      });
-      setArticles(res.data?.articles || []);
-      setPagination(res.data?.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 });
-    } catch (err) {
-      setError(err.response?.data?.message || 'Không thể tải hàng đợi duyệt');
-    } finally {
-      setLoading(false);
-    }
-  }, [page, search, categoryId]);
-
   useEffect(() => {
-    fetchCategories();
+    let active = true;
+    async function loadCategories() {
+      try {
+        const res = await articleService.getActiveCategories();
+        if (active) setCategories(res.data || []);
+      } catch {
+        // ignore category dropdown error
+      }
+    }
+    loadCategories();
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
-    fetchQueue();
-  }, [fetchQueue]);
+    let active = true;
+    async function loadQueue() {
+      try {
+        setLoading(true);
+        setError('');
+        const res = await articleService.getReviewQueue({
+          page,
+          limit: 10,
+          search,
+          category_id: categoryId,
+        });
+        if (!active) return;
+        setArticles(res.data?.articles || []);
+        setPagination(normalizePagination(res.data?.pagination, { page, limit: 10 }));
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Không thể tải hàng đợi duyệt').message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadQueue();
+    return () => {
+      active = false;
+    };
+  }, [page, search, categoryId, reloadKey]);
 
   const handleClearFilters = () => {
     setSearch('');
@@ -84,31 +105,13 @@ function ArticleReviewQueue() {
     {
       key: 'cover_image',
       title: 'Ảnh',
-      width: '80px',
+      width: '84px',
       align: 'center',
       render: (art) =>
         art.cover_image?.url ? (
-          <img
-            src={art.cover_image.url}
-            alt=""
-            style={{ width: '60px', height: '42px', objectFit: 'cover', borderRadius: '4px', border: '1px solid #e2e8f0' }}
-          />
+          <img src={art.cover_image.url} alt="" className="admin-thumb-md" />
         ) : (
-          <div
-            style={{
-              width: '60px',
-              height: '42px',
-              backgroundColor: '#f1f5f9',
-              borderRadius: '4px',
-              fontSize: '11px',
-              color: '#94a3b8',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            No img
-          </div>
+          <div className="admin-thumb-placeholder" />
         ),
     },
     {
@@ -116,28 +119,22 @@ function ArticleReviewQueue() {
       title: 'Tiêu đề & Tóm tắt',
       render: (art) => {
         const isDraftRevision = art.status === 'PUBLISHED' && Boolean(art.draft_version);
-        const displayTitle = isDraftRevision ? (art.draft_version.title || art.title) : art.title;
-        const displaySummary = isDraftRevision ? (art.draft_version.summary || art.summary) : art.summary;
+        const displayTitle = isDraftRevision ? art.draft_version.title || art.title : art.title;
+        const displaySummary = isDraftRevision
+          ? art.draft_version.summary || art.summary
+          : art.summary;
         return (
           <div>
-            <div className="d-flex align-items-center flex-wrap gap-2" style={{ marginBottom: '4px' }}>
-              <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{displayTitle}</span>
+            <div
+              className="admin-row-gap-sm"
+              style={{ flexWrap: 'wrap', marginBottom: '4px' }}
+            >
+              <span className="admin-cell-strong">{displayTitle}</span>
               {isDraftRevision && (
-                <Badge bg="info" text="dark" style={{ fontSize: '10.5px' }}>
-                  Bản chỉnh sửa bài đã xuất bản
-                </Badge>
+                <StatusBadge tone="info" label="Bản chỉnh sửa bài đã xuất bản" />
               )}
             </div>
-            <div
-              style={{
-                fontSize: '12px',
-                color: 'var(--text-muted)',
-                maxWidth: '380px',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-            >
+            <div className="admin-cell-sub admin-truncate-cell" style={{ maxWidth: '380px' }}>
               {displaySummary || 'Chưa có tóm tắt'}
             </div>
           </div>
@@ -148,20 +145,7 @@ function ArticleReviewQueue() {
       key: 'category',
       title: 'Danh mục',
       width: '140px',
-      render: (art) => (
-        <span
-          style={{
-            padding: '3px 8px',
-            background: '#e0f2fe',
-            color: '#0369a1',
-            borderRadius: '4px',
-            fontSize: '12px',
-            fontWeight: 500,
-          }}
-        >
-          {art.category_id?.name || 'Chung'}
-        </span>
-      ),
+      render: (art) => <StatusBadge tone="info" label={art.category_id?.name || 'Chung'} />,
     },
     {
       key: 'author',
@@ -169,8 +153,8 @@ function ArticleReviewQueue() {
       width: '180px',
       render: (art) => (
         <div>
-          <div style={{ fontWeight: 600, fontSize: '13px' }}>{art.created_by?.full_name || 'N/A'}</div>
-          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>{art.created_by?.email}</div>
+          <div className="admin-cell-strong">{art.created_by?.full_name || 'N/A'}</div>
+          <div className="admin-cell-sub">{art.created_by?.email}</div>
         </div>
       ),
     },
@@ -179,7 +163,7 @@ function ArticleReviewQueue() {
       title: 'Thời gian gửi',
       width: '150px',
       render: (art) => (
-        <span style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
+        <span className="admin-cell-sub">
           {art.submitted_at
             ? new Date(art.submitted_at).toLocaleString('vi-VN')
             : new Date(art.updated_at).toLocaleString('vi-VN')}
@@ -189,10 +173,10 @@ function ArticleReviewQueue() {
     {
       key: 'actions',
       title: 'Hành động duyệt',
-      width: '200px',
+      width: '210px',
       align: 'center',
       render: (art) => (
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '6px' }}>
+        <div className="admin-row-gap-sm" style={{ justifyContent: 'center', gap: '6px' }}>
           <Link
             to={`/admin/articles/edit/${art._id}`}
             className="icon-btn view"
@@ -203,37 +187,32 @@ function ArticleReviewQueue() {
           {art.status === 'PUBLISHED' && art.draft_version && (
             <button
               type="button"
-              className="icon-btn"
+              className="icon-btn edit"
               title="So sánh bản công khai và bản chỉnh sửa"
               onClick={() => {
                 setSelectedArticle(art);
                 setShowCompareModal(true);
               }}
-              style={{ color: '#7c3aed' }}
             >
               <GitCompare size={16} />
             </button>
           )}
-          <Button
-            size="sm"
-            variant="outline-danger"
-            className="py-1 px-2 d-inline-flex align-items-center gap-1"
+          <button
+            type="button"
+            className="btn btn-outline-danger btn-sm"
             onClick={() => handleOpenAction(art, 'REQUEST_CHANGES')}
             title="Yêu cầu sửa"
-            style={{ fontSize: '12px' }}
           >
             <AlertTriangle size={13} /> Sửa
-          </Button>
-          <Button
-            size="sm"
-            variant="success"
-            className="py-1 px-2 d-inline-flex align-items-center gap-1"
+          </button>
+          <button
+            type="button"
+            className="btn btn-success btn-sm"
             onClick={() => handleOpenAction(art, 'APPROVE')}
             title="Phê duyệt"
-            style={{ fontSize: '12px' }}
           >
             <CheckCircle size={13} /> Duyệt
-          </Button>
+          </button>
         </div>
       ),
     },
@@ -243,11 +222,10 @@ function ArticleReviewQueue() {
     <div className="article-review-queue-page pb-4">
       <AdminPageHeader
         title={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-            <Inbox size={24} className="text-warning" /> Hàng đợi duyệt bài
-            <Badge bg="warning" text="dark" pill className="fs-6" style={{ marginLeft: '4px' }}>
-              {pagination.total}
-            </Badge>
+          <span className="admin-row-gap-sm">
+            <Inbox size={24} className="admin-text-accent" />
+            <span>Hàng đợi duyệt bài</span>
+            <StatusBadge tone="warning" label={String(pagination.total)} />
           </span>
         }
         subtitle="Xem xét nội dung bài viết, yêu cầu biên tập viên chỉnh sửa hoặc phê duyệt xuất bản"
@@ -256,15 +234,17 @@ function ArticleReviewQueue() {
             <Link to="/admin/articles" className="btn btn-secondary">
               <ArrowLeft size={16} /> <span>Quay lại</span>
             </Link>
-            <button className="btn btn-secondary" onClick={fetchQueue} title="Làm mới hàng đợi">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setReloadKey((k) => k + 1)}
+              title="Làm mới hàng đợi"
+            >
               <RefreshCw size={16} className={loading ? 'spinning' : ''} /> <span>Làm mới</span>
             </button>
           </>
         }
       />
-
-      {error && <Alert variant="danger" dismissible onClose={() => setError('')} className="mb-3">{error}</Alert>}
-      {success && <Alert variant="success" dismissible onClose={() => setSuccess('')} className="mb-3">{success}</Alert>}
 
       <AdminFilterBar
         searchValue={search}
@@ -293,7 +273,9 @@ function ArticleReviewQueue() {
         columns={columns}
         data={articles}
         loading={loading}
-        emptyText="🎉 Hàng đợi trống! Hiện tại không có bài viết nào cần duyệt."
+        error={error}
+        onRetry={() => setReloadKey((k) => k + 1)}
+        emptyText="Hàng đợi trống! Hiện tại không có bài viết nào cần duyệt."
         currentPage={pagination.page}
         pageSize={pagination.limit}
         totalItems={pagination.total}
@@ -301,7 +283,6 @@ function ArticleReviewQueue() {
         onPageChange={setPage}
       />
 
-      {/* Modal Xét duyệt */}
       {showActionModal && (
         <ArticleReviewActionModal
           show={showActionModal}
@@ -309,8 +290,8 @@ function ArticleReviewQueue() {
           article={selectedArticle}
           actionType={actionType}
           onSuccess={(msg) => {
-            setSuccess(msg);
-            fetchQueue();
+            showSuccess(msg || 'Thao tác xét duyệt thành công');
+            setReloadKey((k) => k + 1);
           }}
         />
       )}

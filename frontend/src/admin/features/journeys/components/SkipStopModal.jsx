@@ -1,22 +1,17 @@
-import { useState, useEffect } from 'react';
-import { X, AlertTriangle } from 'lucide-react';
+import { useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { skipStop } from '../api/journeys.api';
+import { AdminModal, GlobalAlert } from '../../../shared/components';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError } from '../../../shared/lib/error-handler';
 
-function SkipStopModal({ show, journeyId, stop, onClose, onSuccess }) {
+function SkipStopForm({ journeyId, stop, onClose, onSuccess, onSavingChange }) {
+  const { showSuccess } = useAdminFeedback();
+
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (show) {
-      setReason('');
-      setNote('');
-      setError('');
-    }
-  }, [show, stop]);
-
-  if (!show || !stop) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -26,95 +21,98 @@ function SkipStopModal({ show, journeyId, stop, onClose, onSuccess }) {
     }
     try {
       setSaving(true);
+      onSavingChange(true);
       setError('');
       await skipStop(journeyId, stop._id, {
         reason: reason.trim(),
         note: note.trim(),
         version: stop.version,
       });
+      showSuccess(`Đã bỏ qua địa điểm "${stop.name}"`);
       onSuccess();
       onClose();
     } catch (err) {
-      setError(err?.message || 'Không thể bỏ qua điểm dừng.');
+      setError(parseAdminError(err, 'Không thể bỏ qua điểm dừng.').message);
     } finally {
       setSaving(false);
+      onSavingChange(false);
     }
   };
 
   return (
-    <div style={overlayStyle}>
-      <div style={modalStyle}>
-        <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
-          <h5 className="mb-0 fw-bold text-danger d-flex align-items-center gap-2">
-            <AlertTriangle size={20} /> Xác nhận bỏ qua địa điểm
-          </h5>
-          <button type="button" onClick={onClose} aria-label="Đóng">
-            <X size={20} />
-          </button>
-        </div>
-
-        <div className="alert alert-warning py-2 small">
-          Bạn sắp bỏ qua địa điểm <strong>"{stop.name}"</strong>. Điểm bị bỏ qua sẽ không được tính vào số điểm hoàn thành và sẽ đồng bộ thông báo ngay cho khách hàng.
-        </div>
-
-        {error && <div className="alert alert-danger py-2">{error}</div>}
-
-        <form onSubmit={handleSubmit}>
-          <div className="mb-3">
-            <label className="form-label fw-semibold">Lý do bỏ qua (Bắt buộc) *</label>
-            <textarea
-              className="form-control"
-              rows={3}
-              placeholder="VD: Địa điểm đóng cửa đột xuất / Mưa bão không thể di chuyển..."
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="mb-3">
-            <label className="form-label fw-semibold">Ghi chú bổ sung</label>
-            <input
-              type="text"
-              className="form-control"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </div>
-
-          <div className="d-flex justify-content-end gap-2">
-            <button type="button" className="btn btn-light border" onClick={onClose}>
-              Hủy
-            </button>
-            <button type="submit" className="btn btn-danger" disabled={saving}>
-              {saving ? 'Đang xử lý...' : 'Xác nhận bỏ qua'}
-            </button>
-          </div>
-        </form>
+    <form onSubmit={handleSubmit} className="admin-stack-sm">
+      <div className="admin-warning-box">
+        <span>
+          Bạn sắp bỏ qua địa điểm <strong>&ldquo;{stop.name}&rdquo;</strong>. Điểm bị bỏ qua sẽ
+          không được tính vào số điểm hoàn thành và sẽ đồng bộ thông báo ngay cho khách hàng.
+        </span>
       </div>
-    </div>
+
+      {error && <GlobalAlert variant="error" message={error} onDismiss={() => setError('')} />}
+
+      <div>
+        <label className="form-label">
+          Lý do bỏ qua (Bắt buộc) <span className="admin-text-danger">*</span>
+        </label>
+        <textarea
+          className="form-control"
+          rows={3}
+          placeholder="VD: Địa điểm đóng cửa đột xuất / Mưa bão không thể di chuyển..."
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          required
+        />
+      </div>
+
+      <div>
+        <label className="form-label">Ghi chú bổ sung</label>
+        <input
+          type="text"
+          className="form-control"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </div>
+
+      <div className="admin-row-gap-sm" style={{ justifyContent: 'flex-end', marginTop: '8px' }}>
+        <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
+          Hủy
+        </button>
+        <button type="submit" className="btn btn-danger" disabled={saving}>
+          {saving ? 'Đang xử lý...' : 'Xác nhận bỏ qua'}
+        </button>
+      </div>
+    </form>
   );
 }
 
-const overlayStyle = {
-  position: 'fixed',
-  inset: 0,
-  backgroundColor: 'rgba(15, 23, 42, 0.5)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  zIndex: 1050,
-  padding: '16px',
-};
+function SkipStopModal({ show, journeyId, stop, onClose, onSuccess }) {
+  const [saving, setSaving] = useState(false);
 
-const modalStyle = {
-  backgroundColor: '#ffffff',
-  borderRadius: '14px',
-  padding: '24px',
-  width: '100%',
-  maxWidth: '480px',
-  boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.15)',
-};
+  return (
+    <AdminModal
+      show={show && Boolean(stop)}
+      onClose={onClose}
+      loading={saving}
+      title={
+        <span className="admin-row-gap-sm admin-text-danger">
+          <AlertTriangle size={18} />
+          <span>Xác nhận bỏ qua địa điểm</span>
+        </span>
+      }
+    >
+      {show && stop && (
+        <SkipStopForm
+          key={stop._id}
+          journeyId={journeyId}
+          stop={stop}
+          onClose={onClose}
+          onSuccess={onSuccess}
+          onSavingChange={setSaving}
+        />
+      )}
+    </AdminModal>
+  );
+}
 
 export default SkipStopModal;
-

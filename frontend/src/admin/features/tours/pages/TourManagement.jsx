@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Edit2, Trash2, Calendar, Eye, RefreshCw } from 'lucide-react';
 import axiosAdmin from '../../../shared/lib/api-client';
-import Can from '../../../shared/components/Can';
+import { parseAdminError, getErrorMessage, isCanceledError } from '../../../shared/lib/error-handler';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
 import { usePermission } from '../../../shared/hooks/usePermission';
 import {
   AdminPageHeader,
@@ -10,21 +11,29 @@ import {
   AdminDataTable,
   StatusBadge,
   ActionButtons,
+  ConfirmDialog,
+  Can,
 } from '../../../shared/components';
 
 const STATUS_MAP = {
-  ACTIVE: { label: 'Hoạt động', className: 'status-active' },
-  INACTIVE: { label: 'Ngừng HĐ', className: 'status-inactive' },
-  DRAFT: { label: 'Bản nháp', className: 'status-draft' },
+  ACTIVE: { label: 'Hoạt động', tone: 'success' },
+  INACTIVE: { label: 'Ngừng HĐ', tone: 'danger' },
+  DRAFT: { label: 'Bản nháp', tone: 'warning' },
+};
+
+const formatCurrency = (val) => {
+  if (!val && val !== 0) return '0 đ';
+  return `${Number(val).toLocaleString('vi-VN')} đ`;
 };
 
 /**
- * Tours Component - Quản lý danh sách Tour du lịch (Admin)
- * Chuẩn hoá giao diện theo Mẫu 1 (Bảng có bộ lọc nâng cao)
+ * TourManagement — Quản lý danh sách Tour du lịch (Admin).
  */
 function Tours() {
   const navigate = useNavigate();
   const { hasPerm } = usePermission();
+  const { showSuccess, showError } = useAdminFeedback();
+
   const [tours, setTours] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -35,57 +44,69 @@ function Tours() {
   const [categoryFilter, setCategoryFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
-  // Tải danh mục cho bộ lọc
-  useEffect(() => {
-    const fetchCats = async () => {
-      try {
-        const res = await axiosAdmin.get('/categories/active');
-        setCategories(res?.data || []);
-      } catch (err) {
-        console.error('Lỗi khi tải danh mục:', err);
-      }
-    };
-    fetchCats();
-  }, []);
-
   // Phân trang
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
 
-  const fetchTours = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const params = {
-        page,
-        limit: pageSize,
-      };
-      if (statusFilter && statusFilter !== 'ALL') params.status = statusFilter;
-      if (categoryFilter && categoryFilter !== 'ALL') params.category_id = categoryFilter;
-      if (search.trim()) params.search = search.trim();
-
-      const res = await axiosAdmin.get('/tours', { params });
-      setTours(res.data?.tours || []);
-      setPagination({
-        total: res.data?.pagination?.total || 0,
-        totalPages: res.data?.pagination?.totalPages || 1,
-      });
-    } catch (err) {
-      setError(err?.message || 'Không thể tải danh sách tour');
-    } finally {
-      setLoading(false);
-    }
-  }, [page, pageSize, statusFilter, categoryFilter, search]);
+  // Confirm delete
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
+    const fetchCats = async () => {
+      try {
+        const res = await axiosAdmin.get('/categories/active');
+        setCategories(res?.data || []);
+      } catch {
+        // Bỏ qua lỗi tải bộ lọc phụ chạy nền
+      }
+    };
+    fetchCats();
+  }, []);
+
+  const fetchTours = useCallback(
+    async (signal) => {
+      try {
+        setLoading(true);
+        setError(null);
+        const params = {
+          page,
+          limit: pageSize,
+        };
+        if (statusFilter && statusFilter !== 'ALL') params.status = statusFilter;
+        if (categoryFilter && categoryFilter !== 'ALL') params.category_id = categoryFilter;
+        if (search.trim()) params.search = search.trim();
+
+        const res = await axiosAdmin.get('/tours', { params, signal });
+        setTours(res.data?.tours || []);
+        setPagination({
+          total: res.data?.pagination?.total || 0,
+          totalPages: res.data?.pagination?.totalPages || 1,
+        });
+      } catch (err) {
+        if (isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Không thể tải danh sách tour'));
+      } finally {
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
+      }
+    },
+    [page, pageSize, statusFilter, categoryFilter, search]
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
     const timer = setTimeout(() => {
-      fetchTours();
+      fetchTours(controller.signal);
     }, 250);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [fetchTours]);
 
-  // Hàm xoá toàn bộ bộ lọc
   const handleClearFilters = () => {
     setSearch('');
     setCategoryFilter('');
@@ -93,23 +114,21 @@ function Tours() {
     setPage(1);
   };
 
-  const formatCurrency = (val) => {
-    if (!val && val !== 0) return '0 đ';
-    return Number(val).toLocaleString('vi-VN') + ' đ';
-  };
-
-  const handleDelete = async (id) => {
-    if (!window.confirm('Bạn có chắc chắn muốn xóa Tour này?')) return;
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      await axiosAdmin.delete(`/tours/${id}`);
-      alert('Đã xóa Tour thành công');
+      setDeleting(true);
+      await axiosAdmin.delete(`/tours/${deleteTarget._id}`);
+      showSuccess(`Đã xóa tour "${deleteTarget.title}".`);
+      setDeleteTarget(null);
       fetchTours();
     } catch (err) {
-      alert(err?.message || 'Lỗi khi xóa Tour');
+      showError(getErrorMessage(err, 'Lỗi khi xóa Tour'));
+    } finally {
+      setDeleting(false);
     }
   };
 
-  // Cấu hình các cột hiển thị theo Mẫu 1 (STT được AdminDataTable tự động thêm ở đầu)
   const columns = [
     {
       key: 'main_image',
@@ -118,32 +137,26 @@ function Tours() {
       align: 'center',
       render: (tour) =>
         tour.main_image ? (
-          <img
-            src={tour.main_image}
-            alt={tour.title}
-            style={{ width: '56px', height: '40px', objectFit: 'cover', borderRadius: '4px' }}
-          />
+          <img src={tour.main_image} alt={tour.title} className="admin-thumb-sm" />
         ) : (
-          <div style={{ width: '56px', height: '40px', backgroundColor: '#e2e8f0', borderRadius: '4px' }} />
+          <div className="admin-thumb-placeholder" aria-hidden="true" />
         ),
     },
     {
       key: 'code',
       title: 'Mã Tour',
       width: '120px',
-      render: (tour) => <span style={{ fontWeight: 600 }}>{tour.code}</span>,
+      render: (tour) => <span className="admin-cell-strong">{tour.code}</span>,
     },
     {
       key: 'title',
       title: 'Tên Tour',
       render: (tour) => (
-        <div style={{ maxWidth: '240px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={tour.title}>
-          {tour.title}
-          {tour.is_hot && (
-            <span style={{ marginLeft: '6px', fontSize: '0.75rem', color: '#ef4444', fontWeight: 600 }}>
-              🔥 HOT
-            </span>
-          )}
+        <div className="admin-row-gap-sm">
+          <span className="admin-truncate-cell" title={tour.title}>
+            {tour.title}
+          </span>
+          {tour.is_hot && <StatusBadge label="HOT" tone="danger" />}
         </div>
       ),
     },
@@ -159,11 +172,11 @@ function Tours() {
       width: '160px',
       render: (tour) => (
         <div>
-          <div style={{ color: 'var(--danger-color)', fontWeight: 600 }}>
+          <div className="admin-price-danger">
             {formatCurrency(tour.sale_price || tour.original_price)}
           </div>
           {tour.discount_percent > 0 && (
-            <div style={{ fontSize: '0.75rem', color: '#64748b', textDecoration: 'line-through' }}>
+            <div className="admin-price-old">
               {formatCurrency(tour.original_price)} (-{tour.discount_percent}%)
             </div>
           )}
@@ -177,18 +190,16 @@ function Tours() {
       render: (tour) => {
         const catName =
           tour.category_id?.name ||
-          (tour.category === 'DOMESTIC' ? 'Tour trong nước' : tour.category === 'INTERNATIONAL' ? 'Tour nước ngoài' : '-');
+          (tour.category === 'DOMESTIC'
+            ? 'Tour trong nước'
+            : tour.category === 'INTERNATIONAL'
+              ? 'Tour nước ngoài'
+              : '-');
         const parentName = tour.category_id?.parent_id?.name;
         return (
           <div>
-            <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#0f172a' }}>
-              {catName}
-            </div>
-            {parentName && (
-              <div style={{ fontSize: '0.78rem', color: '#ea580c' }}>
-                {parentName}
-              </div>
-            )}
+            <div className="admin-cell-strong">{catName}</div>
+            {parentName && <div className="admin-cell-sub">{parentName}</div>}
           </div>
         );
       },
@@ -232,7 +243,7 @@ function Tours() {
               key: 'delete',
               icon: Trash2,
               title: 'Xóa Tour',
-              onClick: () => handleDelete(tour._id),
+              onClick: () => setDeleteTarget(tour),
               variant: 'delete',
             },
           ].filter(Boolean)}
@@ -243,19 +254,28 @@ function Tours() {
 
   return (
     <div>
-      {/* Tiêu đề trang & Nút hành động chính */}
       <AdminPageHeader
         title="Quản lý Tour Du Lịch"
         subtitle="Quản lý thông tin chi tiết tour, giá khuyến mãi, lịch trình và các đợt khởi hành"
         actions={
           <>
-            <button className="btn btn-secondary" onClick={fetchTours} title="Làm mới danh sách">
-              <RefreshCw size={16} className={loading ? 'spinning' : ''} />
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => fetchTours()}
+              disabled={loading}
+              title="Làm mới danh sách"
+            >
+              <RefreshCw size={16} className={loading ? 'spinning' : ''} aria-hidden="true" />
               <span>Làm mới</span>
             </button>
             <Can perform="tour.create">
-              <button className="btn btn-primary" onClick={() => navigate('/admin/tours/create')}>
-                <Plus size={18} />
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => navigate('/admin/tours/create')}
+              >
+                <Plus size={18} aria-hidden="true" />
                 <span>Thêm Tour mới</span>
               </button>
             </Can>
@@ -263,7 +283,6 @@ function Tours() {
         }
       />
 
-      {/* Khung tìm kiếm và bộ lọc nâng cao */}
       <AdminFilterBar
         searchValue={search}
         onSearchChange={(val) => {
@@ -274,6 +293,7 @@ function Tours() {
         filters={[
           {
             key: 'category',
+            label: 'Danh mục',
             value: categoryFilter,
             onChange: (val) => {
               setCategoryFilter(val);
@@ -288,6 +308,7 @@ function Tours() {
           },
           {
             key: 'status',
+            label: 'Trạng thái',
             value: statusFilter,
             onChange: (val) => {
               setStatusFilter(val);
@@ -305,12 +326,12 @@ function Tours() {
         onClearFilters={handleClearFilters}
       />
 
-      {/* Bảng dữ liệu chuẩn Mẫu 1 */}
       <AdminDataTable
         columns={columns}
         data={tours}
         loading={loading}
         error={error}
+        onRetry={() => fetchTours()}
         emptyText="Không tìm thấy tour phù hợp."
         currentPage={page}
         pageSize={pageSize}
@@ -321,6 +342,21 @@ function Tours() {
           setPageSize(newSize);
           setPage(1);
         }}
+      />
+
+      <ConfirmDialog
+        show={Boolean(deleteTarget)}
+        title="Xóa Tour"
+        description={
+          deleteTarget
+            ? `Bạn có chắc chắn muốn xóa tour "${deleteTarget.title}" (${deleteTarget.code})?`
+            : ''
+        }
+        confirmText="Xóa Tour"
+        variant="danger"
+        loading={deleting}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
       />
     </div>
   );

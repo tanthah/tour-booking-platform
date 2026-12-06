@@ -15,72 +15,49 @@ export default function FeeCalculation({ cancellation, liveEstimate }) {
   const estRefund = cancellation.estimated_refund_amount ?? liveEstimate?.refundAmount ?? 0;
 
   return (
-    <div
-      style={{
-        background: '#ffffff',
-        borderRadius: '12px',
-        border: '1px solid #e2e8f0',
-        padding: '20px',
-      }}
-    >
-      <h3
-        style={{
-          margin: '0 0 14px 0',
-          fontSize: '15.5px',
-          fontWeight: 700,
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '6px',
-          color: '#0f172a',
-        }}
-      >
-        <Calculator size={17} color="#ea580c" /> Tính Toán Phí Hủy &amp; Hoàn Tiền
+    <div className="card">
+      <h3 className="admin-card-title" style={{ marginBottom: '14px' }}>
+        <Calculator size={17} className="admin-text-primary" /> Tính Toán Phí Hủy &amp; Hoàn Tiền
       </h3>
 
-      <dl
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '175px 1fr',
-          rowGap: '8px',
-          margin: 0,
-          fontSize: '13.5px',
-        }}
-      >
-        <dt style={{ color: '#64748b' }}>Ngày khởi hành</dt>
-        <dd style={{ margin: 0, fontWeight: 600 }}>
+      <dl className="admin-dl-grid">
+        <dt className="admin-text-muted">Ngày khởi hành</dt>
+        <dd style={{ margin: 0 }} className="admin-cell-strong">
           {cancellation.departure_date
             ? new Date(cancellation.departure_date).toLocaleDateString('vi-VN')
             : '-'}
         </dd>
 
-        <dt style={{ color: '#64748b' }}>Số ngày trước khởi hành</dt>
-        <dd style={{ margin: 0, fontWeight: 600 }}>
+        <dt className="admin-text-muted">Số ngày trước khởi hành</dt>
+        <dd style={{ margin: 0 }} className="admin-cell-strong">
           {cancellation.days_before_departure ?? 0} ngày (tại lúc gửi yêu cầu)
         </dd>
 
-        <dt style={{ color: '#64748b' }}>Tổng giá trị đơn hàng</dt>
-        <dd style={{ margin: 0, fontWeight: 600 }}>{formatCurrency(totalAmount)}</dd>
+        <dt className="admin-text-muted">Tổng giá trị đơn hàng</dt>
+        <dd style={{ margin: 0 }} className="admin-cell-strong">
+          {formatCurrency(totalAmount)}
+        </dd>
 
-        <dt style={{ color: '#64748b' }}>Khách đã thanh toán</dt>
-        <dd style={{ margin: 0, fontWeight: 700, color: '#15803d' }}>
+        <dt className="admin-text-muted">Khách đã thanh toán</dt>
+        <dd style={{ margin: 0 }} className="admin-cell-strong admin-text-success">
           {formatCurrency(paidAmount)}
         </dd>
 
-        <dt style={{ color: '#64748b' }}>Phí hủy theo chính sách</dt>
-        <dd style={{ margin: 0, fontWeight: 700, color: '#dc2626' }}>
+        <dt className="admin-text-muted">Phí hủy theo chính sách</dt>
+        <dd style={{ margin: 0 }} className="admin-price-danger">
           {policyPercent}% ({formatCurrency(policyFee)})
         </dd>
 
-        <dt style={{ color: '#64748b' }}>Hoàn tiền theo chính sách</dt>
-        <dd style={{ margin: 0, fontWeight: 700, color: '#0369a1' }}>
+        <dt className="admin-text-muted">Hoàn tiền theo chính sách</dt>
+        <dd style={{ margin: 0 }} className="admin-cell-strong admin-text-primary">
           {formatCurrency(estRefund)}
         </dd>
 
         {cancellation.recommended_fee_percent !== null &&
           cancellation.recommended_fee_percent !== undefined && (
             <>
-              <dt style={{ color: '#64748b' }}>Nhân viên đề xuất (B1)</dt>
-              <dd style={{ margin: 0, fontWeight: 700, color: '#7c3aed' }}>
+              <dt className="admin-text-muted">Nhân viên đề xuất (B1)</dt>
+              <dd style={{ margin: 0 }} className="admin-cell-strong admin-text-accent">
                 Phí {cancellation.recommended_fee_percent}% → Hoàn{' '}
                 {formatCurrency(cancellation.recommended_refund_amount)}
               </dd>
@@ -90,8 +67,11 @@ export default function FeeCalculation({ cancellation, liveEstimate }) {
         {cancellation.approved_refund_amount !== null &&
           cancellation.approved_refund_amount !== undefined && (
             <>
-              <dt style={{ color: '#64748b' }}>Số tiền duyệt hoàn (B2)</dt>
-              <dd style={{ margin: 0, fontWeight: 800, color: '#15803d', fontSize: '15px' }}>
+              <dt className="admin-text-muted">Số tiền duyệt hoàn (B2)</dt>
+              <dd
+                style={{ margin: 0, fontSize: '0.95rem' }}
+                className="admin-cell-strong admin-text-success"
+              >
                 {formatCurrency(cancellation.approved_refund_amount)} (phí{' '}
                 {cancellation.approved_fee_percent ?? policyPercent}%)
               </dd>

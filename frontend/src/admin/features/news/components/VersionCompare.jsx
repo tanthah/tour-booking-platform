@@ -1,6 +1,6 @@
-import { Modal, Button, Badge, Row, Col } from 'react-bootstrap';
 import { GitCompare } from 'lucide-react';
 import { ARTICLE_STATUS_MAP } from '../api/news.api';
+import { AdminModal, StatusBadge } from '../../../shared/components';
 
 function extractBlocksPreview(blocks) {
   if (!Array.isArray(blocks) || blocks.length === 0) return '(Trống)';
@@ -28,29 +28,36 @@ function extractBlocksPreview(blocks) {
 function CompareRow({ label, publishedValue, draftValue }) {
   const changed = String(publishedValue ?? '') !== String(draftValue ?? '');
   return (
-    <div className={`border rounded-3 p-3 mb-2 ${changed ? 'border-warning bg-warning-subtle bg-opacity-10' : 'bg-light'}`}>
-      <div className="d-flex justify-content-between align-items-center mb-2">
-        <strong className="small text-uppercase text-muted">{label}</strong>
-        {changed ? (
-          <Badge bg="warning" text="dark">Có thay đổi</Badge>
-        ) : (
-          <Badge bg="secondary">Giữ nguyên</Badge>
-        )}
+    <div
+      className={changed ? 'admin-step-card admin-step-card--warning' : 'admin-subcard admin-subcard--muted'}
+      style={{ padding: '12px 14px' }}
+    >
+      <div className="admin-kv-row" style={{ marginBottom: '8px' }}>
+        <strong className="admin-text-muted" style={{ fontSize: '0.75rem', textTransform: 'uppercase' }}>
+          {label}
+        </strong>
+        <StatusBadge
+          tone={changed ? 'warning' : 'neutral'}
+          label={changed ? 'Có thay đổi' : 'Giữ nguyên'}
+        />
       </div>
-      <Row className="g-2">
-        <Col md={6}>
-          <div className="p-2 rounded bg-white border small" style={{ whiteSpace: 'pre-wrap' }}>
-            <div className="text-muted fw-semibold mb-1" style={{ fontSize: '11px' }}>BẢN CÔNG KHAI</div>
-            {publishedValue || <span className="text-muted">(Trống)</span>}
+      <div className="admin-grid-2">
+        <div className="admin-subcard" style={{ whiteSpace: 'pre-wrap', fontSize: '0.8125rem' }}>
+          <div className="admin-cell-sub" style={{ fontWeight: 700, fontSize: '0.7rem', marginBottom: '4px' }}>
+            BẢN CÔNG KHAI
           </div>
-        </Col>
-        <Col md={6}>
-          <div className="p-2 rounded bg-white border small" style={{ whiteSpace: 'pre-wrap' }}>
-            <div className="text-primary fw-semibold mb-1" style={{ fontSize: '11px' }}>BẢN CHỈNH SỬA</div>
-            {draftValue || <span className="text-muted">(Trống)</span>}
+          {publishedValue || <span className="admin-text-muted">(Trống)</span>}
+        </div>
+        <div className="admin-subcard" style={{ whiteSpace: 'pre-wrap', fontSize: '0.8125rem' }}>
+          <div
+            className="admin-text-primary"
+            style={{ fontWeight: 700, fontSize: '0.7rem', marginBottom: '4px' }}
+          >
+            BẢN CHỈNH SỬA
           </div>
-        </Col>
-      </Row>
+          {draftValue || <span className="admin-text-muted">(Trống)</span>}
+        </div>
+      </div>
     </div>
   );
 }
@@ -74,19 +81,30 @@ export default function VersionCompare({ show, onHide, article }) {
     .join('\n');
 
   return (
-    <Modal show={show} onHide={onHide} size="xl" centered scrollable>
-      <Modal.Header closeButton>
-        <Modal.Title className="h5 fw-bold d-flex align-items-center gap-2">
-          <GitCompare size={20} className="text-primary" />
-          So sánh phiên bản bài viết
-          <Badge bg="warning" text="dark" className="ms-2">
-            Bản sửa: {draftStatusMeta.label}
-          </Badge>
-        </Modal.Title>
-      </Modal.Header>
-      <Modal.Body>
+    <AdminModal
+      show={show}
+      onClose={onHide}
+      size="xl"
+      title={
+        <span className="admin-row-gap-sm" style={{ flexWrap: 'wrap' }}>
+          <GitCompare size={18} className="admin-text-primary" />
+          <span>So sánh phiên bản bài viết</span>
+          <StatusBadge tone="warning" label={`Bản sửa: ${draftStatusMeta.label}`} />
+        </span>
+      }
+      footer={
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onHide}>
+          Đóng
+        </button>
+      }
+    >
+      <div className="admin-stack-sm">
         <CompareRow label="Tiêu đề" publishedValue={article.title} draftValue={draft.title} />
-        <CompareRow label="Tóm tắt (Sapo)" publishedValue={article.summary} draftValue={draft.summary} />
+        <CompareRow
+          label="Tóm tắt (Sapo)"
+          publishedValue={article.summary}
+          draftValue={draft.summary}
+        />
         <CompareRow label="Danh mục" publishedValue={pubCategory} draftValue={draftCategory} />
         <CompareRow
           label="Loại nguồn & Nguồn tham khảo"
@@ -108,12 +126,7 @@ export default function VersionCompare({ show, onHide, article }) {
           publishedValue={extractBlocksPreview(article.content)}
           draftValue={extractBlocksPreview(draft.content)}
         />
-      </Modal.Body>
-      <Modal.Footer>
-        <Button variant="secondary" size="sm" onClick={onHide}>
-          Đóng
-        </Button>
-      </Modal.Footer>
-    </Modal>
+      </div>
+    </AdminModal>
   );
 }

@@ -3,15 +3,27 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Save } from 'lucide-react';
 import promotionsApi from '../api/promotions.api';
 import CouponScopeFields from '../components/CouponScopeFields';
+import {
+  AdminPageHeader,
+  LoadingState,
+  ErrorState,
+  GlobalAlert,
+} from '../../../shared/components';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
 
 function CouponForm() {
   const navigate = useNavigate();
   const { id } = useParams();
   const isEdit = Boolean(id);
+  const { showSuccess, showError } = useAdminFeedback();
 
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(isEdit);
+  const [loadError, setLoadError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
-  const [formData, setFormData] = useState({
+  const [formError, setFormError] = useState('');
+  const [formData, setFormData] = useState(() => ({
     code: '',
     description: '',
     discount_percent: 10,
@@ -29,14 +41,17 @@ function CouponForm() {
     is_batch: false,
     prefix: '',
     count: 10,
-  });
+  }));
 
   useEffect(() => {
     if (!isEdit) return;
-    const fetchDetail = async () => {
+    let active = true;
+    async function fetchDetail() {
       try {
         setLoading(true);
+        setLoadError(null);
         const res = await promotionsApi.getCouponById(id);
+        if (!active) return;
         const c = res?.data || res;
         setFormData({
           code: c.code || '',
@@ -58,17 +73,21 @@ function CouponForm() {
           count: 10,
         });
       } catch (err) {
-        alert(err.message || 'Không thể tải thông tin coupon');
-        navigate('/admin/coupons');
+        if (!active || isCanceledError(err)) return;
+        setLoadError(parseAdminError(err, 'Không thể tải thông tin coupon').message);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
-    };
+    }
     fetchDetail();
-  }, [id, isEdit, navigate]);
+    return () => {
+      active = false;
+    };
+  }, [id, isEdit, reloadKey]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    if (formError) setFormError('');
     setFormData((prev) => ({
       ...prev,
       [name]: name === 'code' ? value.toUpperCase().trim() : value,
@@ -77,8 +96,10 @@ function CouponForm() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setFormError('');
+
     if (new Date(formData.end_at) <= new Date(formData.start_at)) {
-      alert('Thời gian kết thúc phải sau thời gian bắt đầu.');
+      setFormError('Thời gian kết thúc phải sau thời gian bắt đầu.');
       return;
     }
 
@@ -86,8 +107,10 @@ function CouponForm() {
       ...formData,
       discount_percent: Number(formData.discount_percent),
       per_user_limit: Number(formData.per_user_limit) || 1,
-      max_discount_amount: formData.max_discount_amount === '' ? null : Number(formData.max_discount_amount),
-      min_order_amount: formData.min_order_amount === '' ? null : Number(formData.min_order_amount),
+      max_discount_amount:
+        formData.max_discount_amount === '' ? null : Number(formData.max_discount_amount),
+      min_order_amount:
+        formData.min_order_amount === '' ? null : Number(formData.min_order_amount),
       usage_limit: formData.usage_limit === '' ? null : Number(formData.usage_limit),
     };
 
@@ -95,7 +118,7 @@ function CouponForm() {
       setSubmitting(true);
       if (isEdit) {
         await promotionsApi.updateCoupon(id, payload);
-        alert('Cập nhật mã giảm giá thành công!');
+        showSuccess('Cập nhật mã giảm giá thành công!');
       } else if (formData.is_batch) {
         const batchRes = await promotionsApi.createBatchCoupons({
           prefix: formData.prefix || 'VOUCHER',
@@ -103,37 +126,75 @@ function CouponForm() {
           ...payload,
         });
         const totalGen = batchRes?.data?.total_generated || formData.count;
-        alert(`Phát hành thành công lô ${totalGen} mã giảm giá!`);
+        showSuccess(`Phát hành thành công lô ${totalGen} mã giảm giá!`);
       } else {
         await promotionsApi.createCoupon(payload);
-        alert('Tạo mã giảm giá mới thành công!');
+        showSuccess('Tạo mã giảm giá mới thành công!');
       }
       navigate('/admin/coupons');
     } catch (err) {
-      alert(err.message || 'Đã có lỗi xảy ra khi lưu coupon');
+      const msg = parseAdminError(err, 'Đã có lỗi xảy ra khi lưu coupon').message;
+      setFormError(msg);
+      showError(msg);
     } finally {
       setSubmitting(false);
     }
   };
 
-  if (loading) return <div style={{ padding: '24px' }}>Đang tải dữ liệu...</div>;
+  if (loading) {
+    return <LoadingState message="Đang tải thông tin mã giảm giá..." />;
+  }
+
+  if (loadError) {
+    return (
+      <div>
+        <AdminPageHeader
+          title="Chỉnh sửa Coupon"
+          actions={
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => navigate('/admin/coupons')}
+            >
+              <ArrowLeft size={16} /> <span>Quay lại danh sách</span>
+            </button>
+          }
+        />
+        <ErrorState
+          title="Không thể tải thông tin coupon"
+          message={loadError}
+          onRetry={() => setReloadKey((k) => k + 1)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div>
-      <div className="page-header">
-        <h1 className="page-title">{isEdit ? `Sửa Coupon: ${formData.code}` : 'Thêm Coupon Mới'}</h1>
-        <button type="button" className="btn btn-secondary" onClick={() => navigate('/admin/coupons')}>
-          <ArrowLeft size={16} /> <span>Quay lại danh sách</span>
-        </button>
-      </div>
+      <AdminPageHeader
+        title={isEdit ? `Sửa Coupon: ${formData.code}` : 'Thêm Coupon Mới'}
+        actions={
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => navigate('/admin/coupons')}
+          >
+            <ArrowLeft size={16} /> <span>Quay lại danh sách</span>
+          </button>
+        }
+      />
 
-      <div className="card" style={{ maxWidth: '820px', margin: '0 auto', padding: '24px' }}>
+      <div className="card" style={{ maxWidth: '820px', margin: '0 auto' }}>
+        {formError && (
+          <GlobalAlert variant="error" message={formError} onDismiss={() => setFormError('')} />
+        )}
+
         <form onSubmit={handleSubmit}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px', marginBottom: '20px' }}>
+          <div className="admin-grid-2" style={{ gap: '16px', marginBottom: '20px' }}>
             {!formData.is_batch && (
               <div>
-                <label style={{ display: 'block', fontWeight: 600, marginBottom: '6px' }}>
-                  Mã Coupon <span style={{ color: '#ef4444' }}>*</span>
+                <label className="form-label">
+                  Mã Coupon <span className="admin-text-danger">*</span>
                 </label>
                 <input
                   type="text"
@@ -143,15 +204,16 @@ function CouponForm() {
                   required={!formData.is_batch}
                   disabled={isEdit}
                   placeholder="VD: HE2026, WELCOME10..."
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontWeight: 700, textTransform: 'uppercase' }}
+                  className="form-control"
+                  style={{ fontWeight: 700, textTransform: 'uppercase' }}
                 />
-                <small style={{ color: '#64748b' }}>Chữ hoa, số, gạch ngang hoặc dưới</small>
+                <small className="admin-field-help">Chữ hoa, số, gạch ngang hoặc dưới</small>
               </div>
             )}
 
             <div>
-              <label style={{ display: 'block', fontWeight: 600, marginBottom: '6px' }}>
-                Phần trăm giảm (%) <span style={{ color: '#ef4444' }}>*</span>
+              <label className="form-label">
+                Phần trăm giảm (%) <span className="admin-text-danger">*</span>
               </label>
               <input
                 type="number"
@@ -161,12 +223,12 @@ function CouponForm() {
                 value={formData.discount_percent}
                 onChange={handleChange}
                 required
-                style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '6px' }}
+                className="form-control"
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontWeight: 600, marginBottom: '6px' }}>Giảm tối đa (VNĐ)</label>
+              <label className="form-label">Giảm tối đa (VNĐ)</label>
               <input
                 type="number"
                 name="max_discount_amount"
@@ -174,12 +236,12 @@ function CouponForm() {
                 value={formData.max_discount_amount}
                 onChange={handleChange}
                 placeholder="Để trống = Không giới hạn"
-                style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '6px' }}
+                className="form-control"
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontWeight: 600, marginBottom: '6px' }}>Đơn tối thiểu (VNĐ)</label>
+              <label className="form-label">Đơn tối thiểu (VNĐ)</label>
               <input
                 type="number"
                 name="min_order_amount"
@@ -187,12 +249,12 @@ function CouponForm() {
                 value={formData.min_order_amount}
                 onChange={handleChange}
                 placeholder="Để trống = Không yêu cầu"
-                style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '6px' }}
+                className="form-control"
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontWeight: 600, marginBottom: '6px' }}>Tổng lượt sử dụng tối đa</label>
+              <label className="form-label">Tổng lượt sử dụng tối đa</label>
               <input
                 type="number"
                 name="usage_limit"
@@ -200,12 +262,12 @@ function CouponForm() {
                 value={formData.usage_limit}
                 onChange={handleChange}
                 placeholder="Để trống = Không giới hạn"
-                style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '6px' }}
+                className="form-control"
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontWeight: 600, marginBottom: '6px' }}>Giới hạn mỗi khách hàng</label>
+              <label className="form-label">Giới hạn mỗi khách hàng</label>
               <input
                 type="number"
                 name="per_user_limit"
@@ -213,13 +275,13 @@ function CouponForm() {
                 value={formData.per_user_limit}
                 onChange={handleChange}
                 required
-                style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '6px' }}
+                className="form-control"
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontWeight: 600, marginBottom: '6px' }}>
-                Bắt đầu áp dụng <span style={{ color: '#ef4444' }}>*</span>
+              <label className="form-label">
+                Bắt đầu áp dụng <span className="admin-text-danger">*</span>
               </label>
               <input
                 type="datetime-local"
@@ -227,13 +289,13 @@ function CouponForm() {
                 value={formData.start_at}
                 onChange={handleChange}
                 required
-                style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '6px' }}
+                className="form-control"
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontWeight: 600, marginBottom: '6px' }}>
-                Hết hạn áp dụng <span style={{ color: '#ef4444' }}>*</span>
+              <label className="form-label">
+                Hết hạn áp dụng <span className="admin-text-danger">*</span>
               </label>
               <input
                 type="datetime-local"
@@ -241,45 +303,55 @@ function CouponForm() {
                 value={formData.end_at}
                 onChange={handleChange}
                 required
-                style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '6px' }}
+                className="form-control"
               />
             </div>
           </div>
 
-          {/* Cấu hình đối tượng & phạm vi áp dụng */}
           <CouponScopeFields formData={formData} setFormData={setFormData} isEdit={isEdit} />
 
-          <div style={{ marginBottom: '16px' }}>
-            <label style={{ display: 'block', fontWeight: 600, marginBottom: '6px' }}>Mô tả chương trình ưu đãi</label>
+          <div className="form-group">
+            <label className="form-label">Mô tả chương trình ưu đãi</label>
             <textarea
               name="description"
               rows="3"
               value={formData.description}
               onChange={handleChange}
               placeholder="VD: Ưu đãi chào mừng mùa hè 2026..."
-              style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '6px' }}
+              className="form-control"
             />
           </div>
 
-          <div style={{ marginBottom: '24px' }}>
-            <label style={{ display: 'block', fontWeight: 600, marginBottom: '6px' }}>Trạng thái</label>
+          <div className="form-group">
+            <label className="form-label">Trạng thái</label>
             <select
               name="status"
               value={formData.status}
               onChange={handleChange}
-              style={{ width: '100%', maxWidth: '300px', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '6px' }}
+              className="form-control"
+              style={{ maxWidth: '300px' }}
             >
               <option value="ACTIVE">Kích hoạt (ACTIVE)</option>
               <option value="INACTIVE">Tạm dừng (INACTIVE)</option>
             </select>
           </div>
 
-          <div style={{ display: 'flex', gap: '12px' }}>
+          <div className="admin-row-gap-md">
             <button type="submit" className="btn btn-primary" disabled={submitting}>
               <Save size={18} />
-              <span>{submitting ? 'Đang lưu...' : formData.is_batch ? 'Phát Hành Theo Lô' : 'Lưu Coupon'}</span>
+              <span>
+                {submitting
+                  ? 'Đang lưu...'
+                  : formData.is_batch
+                    ? 'Phát Hành Theo Lô'
+                    : 'Lưu Coupon'}
+              </span>
             </button>
-            <button type="button" className="btn btn-secondary" onClick={() => navigate('/admin/coupons')}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => navigate('/admin/coupons')}
+            >
               Hủy
             </button>
           </div>

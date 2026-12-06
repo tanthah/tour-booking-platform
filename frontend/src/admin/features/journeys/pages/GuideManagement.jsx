@@ -1,16 +1,28 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Flag, RefreshCw, Edit2, X, Check } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Flag, RefreshCw, Edit2, Check } from 'lucide-react';
 import { listGuidesAdmin, updateGuideProfileAdmin } from '../api/journeys.api';
 import Can from '../../../shared/components/Can';
-import { AdminPageHeader, AdminFilterBar, AdminDataTable } from '../../../shared/components';
+import {
+  AdminPageHeader,
+  AdminFilterBar,
+  AdminDataTable,
+  StatusBadge,
+  AdminModal,
+  GlobalAlert,
+} from '../../../shared/components';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
 
 export default function GuideManagement() {
+  const { showSuccess, showError } = useAdminFeedback();
+
   const [guides, setGuides] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [search, setSearch] = useState('');
-  const [language, setLanguage] = useState('');
   const [availFilter, setAvailFilter] = useState('');
   const [showAllStaff, setShowAllStaff] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Edit profile modal
   const [editTarget, setEditTarget] = useState(null);
@@ -21,31 +33,37 @@ export default function GuideManagement() {
     specialtiesText: '',
     is_available: true,
   });
+  const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const fetchGuides = useCallback(async () => {
-    try {
-      setLoading(true);
-      const params = { include_candidates: showAllStaff };
-      if (search.trim()) params.search = search.trim();
-      if (language.trim()) params.language = language.trim();
-      if (availFilter !== '') params.is_available = availFilter;
-      const res = await listGuidesAdmin(params);
-      setGuides(res?.data || []);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  }, [search, language, availFilter, showAllStaff]);
-
   useEffect(() => {
-    const t = setTimeout(fetchGuides, 200);
-    return () => clearTimeout(t);
-  }, [fetchGuides]);
+    let active = true;
+    const t = setTimeout(async () => {
+      try {
+        setLoading(true);
+        setError('');
+        const params = { include_candidates: showAllStaff };
+        if (search.trim()) params.search = search.trim();
+        if (availFilter !== '') params.is_available = availFilter;
+        const res = await listGuidesAdmin(params);
+        if (!active) return;
+        setGuides(res?.data || []);
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Không thể tải danh sách Hướng dẫn viên').message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }, 200);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+  }, [search, availFilter, showAllStaff, reloadKey]);
 
   const openEdit = (u) => {
     setEditTarget(u);
+    setSaveError('');
     setForm({
       is_tour_guide: Boolean(u.is_tour_guide),
       license_number: u.guide_profile?.license_number || '',
@@ -58,21 +76,30 @@ export default function GuideManagement() {
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
+    setSaveError('');
     try {
       await updateGuideProfileAdmin(editTarget._id, {
         is_tour_guide: form.is_tour_guide,
         guide_profile: {
           license_number: form.license_number,
-          languages: form.languagesText.split(',').map((s) => s.trim()).filter(Boolean),
-          specialties: form.specialtiesText.split(',').map((s) => s.trim()).filter(Boolean),
+          languages: form.languagesText
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+          specialties: form.specialtiesText
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
           is_available: form.is_available,
         },
       });
-      window.alert('Cập nhật hồ sơ Hướng dẫn viên thành công!');
+      showSuccess('Cập nhật hồ sơ Hướng dẫn viên thành công!');
       setEditTarget(null);
-      fetchGuides();
+      setReloadKey((k) => k + 1);
     } catch (err) {
-      window.alert(err?.message || 'Lỗi khi cập nhật hồ sơ HDV');
+      const msg = parseAdminError(err, 'Lỗi khi cập nhật hồ sơ HDV').message;
+      setSaveError(msg);
+      showError(msg);
     } finally {
       setSaving(false);
     }
@@ -84,8 +111,10 @@ export default function GuideManagement() {
       title: 'Hướng dẫn viên',
       render: (g) => (
         <div>
-          <div style={{ fontWeight: 700 }}>{g.full_name}</div>
-          <div style={{ fontSize: '12px', color: '#64748b' }}>{g.email} • {g.phone}</div>
+          <div className="admin-cell-strong">{g.full_name}</div>
+          <div className="admin-cell-sub">
+            {g.email} • {g.phone}
+          </div>
         </div>
       ),
     },
@@ -93,11 +122,11 @@ export default function GuideManagement() {
       key: 'license',
       title: 'Thẻ HDV & Ngoại ngữ',
       render: (g) => (
-        <div style={{ fontSize: '12px' }}>
-          <div>Thẻ: <strong>{g.guide_profile?.license_number || 'Chưa cập nhật'}</strong></div>
-          <div style={{ color: '#475569' }}>
-            Ngôn ngữ: {(g.guide_profile?.languages || []).join(', ') || 'Tiếng Việt'}
+        <div className="admin-cell-sub">
+          <div>
+            Thẻ: <strong>{g.guide_profile?.license_number || 'Chưa cập nhật'}</strong>
           </div>
+          <div>Ngôn ngữ: {(g.guide_profile?.languages || []).join(', ') || 'Tiếng Việt'}</div>
         </div>
       ),
     },
@@ -106,7 +135,11 @@ export default function GuideManagement() {
       title: 'Chuyến đang dẫn',
       align: 'center',
       render: (g) => (
-        <span style={{ fontWeight: 700, color: (g.active_journeys?.length || 0) > 0 ? '#2563eb' : '#64748b' }}>
+        <span
+          className={`admin-cell-strong ${
+            (g.active_journeys?.length || 0) > 0 ? 'admin-text-primary' : 'admin-text-muted'
+          }`}
+        >
           {g.active_journeys?.length || 0} chuyến
         </span>
       ),
@@ -117,11 +150,11 @@ export default function GuideManagement() {
       align: 'center',
       render: (g) =>
         !g.is_tour_guide ? (
-          <span style={{ background: '#f1f5f9', color: '#64748b', padding: '3px 10px', borderRadius: '999px', fontSize: '12px' }}>Chưa gắn cờ HDV</span>
+          <StatusBadge tone="neutral" label="Chưa gắn cờ HDV" />
         ) : g.guide_profile?.is_available !== false ? (
-          <span style={{ background: '#dcfce7', color: '#166534', padding: '3px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 600 }}>Sẵn sàng</span>
+          <StatusBadge tone="success" label="Sẵn sàng" />
         ) : (
-          <span style={{ background: '#fef3c7', color: '#92400e', padding: '3px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 600 }}>Đang bận</span>
+          <StatusBadge tone="warning" label="Đang bận" />
         ),
     },
     {
@@ -132,8 +165,8 @@ export default function GuideManagement() {
         <Can perform="guide.manage">
           <button
             type="button"
+            className="btn btn-outline-primary btn-sm"
             onClick={() => openEdit(g)}
-            style={{ padding: '5px 10px', borderRadius: '6px', background: '#eff6ff', color: '#2563eb', fontSize: '12px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
           >
             <Edit2 size={14} /> Hồ sơ HDV
           </button>
@@ -146,18 +179,29 @@ export default function GuideManagement() {
     <div>
       <AdminPageHeader
         title={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-            <Flag size={24} color="var(--primary-color)" /> Quản lý Hướng dẫn viên (HDV)
+          <span className="admin-row-gap-sm">
+            <Flag size={24} className="admin-text-primary" /> Quản lý Hướng dẫn viên (HDV)
           </span>
         }
         subtitle="Quản lý hồ sơ chuyên môn, ngoại ngữ, lịch dẫn đoàn và gắn cờ Hướng dẫn viên cho nhân sự"
         actions={
           <>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', background: '#f8fafc', padding: '6px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', cursor: 'pointer' }}>
-              <input type="checkbox" checked={showAllStaff} onChange={(e) => setShowAllStaff(e.target.checked)} />
-              Hiển thị tất cả nhân sự (để gắn cờ HDV)
+            <label
+              className="checkbox-label admin-subcard admin-subcard--muted"
+              style={{ padding: '6px 12px', fontSize: '0.8125rem' }}
+            >
+              <input
+                type="checkbox"
+                checked={showAllStaff}
+                onChange={(e) => setShowAllStaff(e.target.checked)}
+              />
+              <span>Hiển thị tất cả nhân sự (để gắn cờ HDV)</span>
             </label>
-            <button className="btn btn-secondary" onClick={fetchGuides}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setReloadKey((k) => k + 1)}
+            >
               <RefreshCw size={16} className={loading ? 'spinning' : ''} /> Làm mới
             </button>
           </>
@@ -168,7 +212,7 @@ export default function GuideManagement() {
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Tìm theo tên, email, số thẻ HDV..."
-        onSearchSubmit={fetchGuides}
+        onSearchSubmit={() => setReloadKey((k) => k + 1)}
         filters={[
           {
             key: 'avail',
@@ -184,84 +228,99 @@ export default function GuideManagement() {
         ]}
         onClearFilters={() => {
           setSearch('');
-          setLanguage('');
           setAvailFilter('');
         }}
       />
 
-      <AdminDataTable columns={columns} data={guides} loading={loading} emptyMessage="Chưa có Hướng dẫn viên nào (hãy bật 'Hiển thị tất cả nhân sự' để gắn cờ HDV)" />
+      <AdminDataTable
+        columns={columns}
+        data={guides}
+        loading={loading}
+        error={error}
+        onRetry={() => setReloadKey((k) => k + 1)}
+        emptyMessage="Chưa có Hướng dẫn viên nào (hãy bật 'Hiển thị tất cả nhân sự' để gắn cờ HDV)"
+      />
 
-      {editTarget && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
-          <div style={{ width: '100%', maxWidth: '480px', background: '#fff', borderRadius: '14px', overflow: 'hidden' }}>
-            <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong>Hồ sơ HDV — {editTarget.full_name}</strong>
-              <button type="button" onClick={() => setEditTarget(null)}><X size={18} /></button>
-            </div>
-            <form onSubmit={handleSave} style={{ padding: '20px', display: 'grid', gap: '12px' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600, fontSize: '14px' }}>
-                <input
-                  type="checkbox"
-                  checked={form.is_tour_guide}
-                  onChange={(e) => setForm({ ...form, is_tour_guide: e.target.checked })}
-                />
-                Gắn cờ là Hướng dẫn viên du lịch (is_tour_guide)
-              </label>
+      <AdminModal
+        show={Boolean(editTarget)}
+        onClose={() => !saving && setEditTarget(null)}
+        loading={saving}
+        title={editTarget ? `Hồ sơ HDV — ${editTarget.full_name}` : 'Hồ sơ HDV'}
+      >
+        <form onSubmit={handleSave} className="admin-stack-sm">
+          {saveError && (
+            <GlobalAlert variant="error" message={saveError} onDismiss={() => setSaveError('')} />
+          )}
 
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '4px' }}>Số thẻ HDV</label>
-                <input
-                  type="text"
-                  value={form.license_number}
-                  onChange={(e) => setForm({ ...form, license_number: e.target.value })}
-                  placeholder="VD: HDV-QT-2026-001"
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
-                />
-              </div>
+          <label className="checkbox-label" style={{ fontWeight: 600 }}>
+            <input
+              type="checkbox"
+              checked={form.is_tour_guide}
+              onChange={(e) => setForm({ ...form, is_tour_guide: e.target.checked })}
+            />
+            <span>Gắn cờ là Hướng dẫn viên du lịch (is_tour_guide)</span>
+          </label>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '4px' }}>Ngoại ngữ (ngăn cách dấu phẩy)</label>
-                <input
-                  type="text"
-                  value={form.languagesText}
-                  onChange={(e) => setForm({ ...form, languagesText: e.target.value })}
-                  placeholder="Tiếng Việt, Tiếng Anh, Tiếng Nhật"
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '4px' }}>Tuyến chuyên môn (ngăn cách dấu phẩy)</label>
-                <input
-                  type="text"
-                  value={form.specialtiesText}
-                  onChange={(e) => setForm({ ...form, specialtiesText: e.target.value })}
-                  placeholder="Miền Bắc, Tây Nguyên, Nhật Bản"
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
-                />
-              </div>
-
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
-                <input
-                  type="checkbox"
-                  checked={form.is_available}
-                  onChange={(e) => setForm({ ...form, is_available: e.target.checked })}
-                />
-                Đang sẵn sàng nhận đoàn
-              </label>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
-                <button type="button" onClick={() => setEditTarget(null)} style={{ padding: '9px 14px', borderRadius: '8px', background: '#f1f5f9', fontWeight: 600 }}>
-                  Hủy
-                </button>
-                <button type="submit" disabled={saving} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 18px', borderRadius: '8px', background: '#2563eb', color: '#fff', fontWeight: 600 }}>
-                  <Check size={16} /> {saving ? 'Đang lưu...' : 'Lưu hồ sơ'}
-                </button>
-              </div>
-            </form>
+          <div>
+            <label className="form-label">Số thẻ HDV</label>
+            <input
+              type="text"
+              className="form-control"
+              value={form.license_number}
+              onChange={(e) => setForm({ ...form, license_number: e.target.value })}
+              placeholder="VD: HDV-QT-2026-001"
+            />
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="form-label">Ngoại ngữ (ngăn cách dấu phẩy)</label>
+            <input
+              type="text"
+              className="form-control"
+              value={form.languagesText}
+              onChange={(e) => setForm({ ...form, languagesText: e.target.value })}
+              placeholder="Tiếng Việt, Tiếng Anh, Tiếng Nhật"
+            />
+          </div>
+
+          <div>
+            <label className="form-label">Tuyến chuyên môn (ngăn cách dấu phẩy)</label>
+            <input
+              type="text"
+              className="form-control"
+              value={form.specialtiesText}
+              onChange={(e) => setForm({ ...form, specialtiesText: e.target.value })}
+              placeholder="Miền Bắc, Tây Nguyên, Nhật Bản"
+            />
+          </div>
+
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={form.is_available}
+              onChange={(e) => setForm({ ...form, is_available: e.target.checked })}
+            />
+            <span>Đang sẵn sàng nhận đoàn</span>
+          </label>
+
+          <div
+            className="admin-row-gap-sm"
+            style={{ justifyContent: 'flex-end', marginTop: '8px' }}
+          >
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setEditTarget(null)}
+              disabled={saving}
+            >
+              Hủy
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              <Check size={16} /> {saving ? 'Đang lưu...' : 'Lưu hồ sơ'}
+            </button>
+          </div>
+        </form>
+      </AdminModal>
     </div>
   );
 }

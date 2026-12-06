@@ -1,85 +1,88 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { CheckCircle, XCircle, Eye, RefreshCw } from 'lucide-react';
-import { AdminPageHeader, AdminDataTable } from '../../../shared/components';
+import {
+  AdminPageHeader,
+  AdminDataTable,
+  ConfirmDialog,
+  ReasonDialog,
+} from '../../../shared/components';
 import Can from '../../../shared/components/Can';
 import { PERMISSIONS } from '../../../shared/constants/permission-keys';
-import {
-  getPendingReviews,
-  approveCard,
-  requestRevision,
-} from '../api/albums.api';
+import { getPendingReviews, approveCard, requestRevision } from '../api/albums.api';
 import CardPreviewModal from '../components/CardPreviewModal';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
+import { normalizePagination } from '../../../shared/lib/pagination';
 
 function SouvenirReviewQueue() {
+  const { showSuccess, showError } = useAdminFeedback();
+
   const [loading, setLoading] = useState(true);
   const [cards, setCards] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0 });
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [error, setError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [previewCardId, setPreviewCardId] = useState(null);
+  const [approveTargetCard, setApproveTargetCard] = useState(null);
   const [revisionModalCard, setRevisionModalCard] = useState(null);
-  const [revisionReason, setRevisionReason] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
-  const fetchPendingCards = useCallback(async (page = 1) => {
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await getPendingReviews({ page, limit: 10 });
-      if (res?.success) {
-        setCards(res.data.cards || []);
-        setPagination({
-          page: res.data.pagination.page,
-          limit: res.data.pagination.limit,
-          total: res.data.pagination.total,
-          totalPages: res.data.pagination.total_pages,
-        });
-      }
-    } catch (err) {
-      setError(err?.response?.data?.message || err?.message || 'Không thể tải danh sách thiệp chờ duyệt');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    fetchPendingCards(1);
-  }, [fetchPendingCards]);
+    let active = true;
+    async function loadPendingCards() {
+      try {
+        setLoading(true);
+        setError(null);
+        const res = await getPendingReviews({ page, limit: 10 });
+        if (!active) return;
+        if (res?.success) {
+          setCards(res.data.cards || []);
+          setPagination(normalizePagination(res.data.pagination, { page, limit: 10 }));
+        }
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Không thể tải danh sách thiệp chờ duyệt').message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadPendingCards();
+    return () => {
+      active = false;
+    };
+  }, [page, reloadKey]);
 
-  const handleApprove = async (cardId) => {
-    if (!window.confirm('Xác nhận duyệt thiệp này?')) return;
+  const handleConfirmApprove = async () => {
+    if (!approveTargetCard) return;
     try {
       setActionLoading(true);
-      const res = await approveCard(cardId, 'Admin duyệt đạt yêu cầu');
+      const res = await approveCard(approveTargetCard._id, 'Admin duyệt đạt yêu cầu');
       if (res?.success) {
-        window.alert('Đã duyệt thiệp thành công! Bạn có thể phát hành thiệp ngay bây giờ.');
-        fetchPendingCards(pagination.page);
+        showSuccess('Đã duyệt thiệp thành công! Bạn có thể phát hành thiệp ngay bây giờ.');
+        setApproveTargetCard(null);
+        setReloadKey((k) => k + 1);
       }
     } catch (err) {
-      window.alert(err?.response?.data?.message || err?.message || 'Lỗi khi duyệt thiệp');
+      showError(parseAdminError(err, 'Lỗi khi duyệt thiệp').message);
     } finally {
       setActionLoading(false);
     }
   };
 
-  const handleRequestRevisionSubmit = async (e) => {
-    e.preventDefault();
-    if (!revisionReason.trim()) {
-      window.alert('Vui lòng nhập lý do yêu cầu chỉnh sửa');
-      return;
-    }
-
+  const handleConfirmRevision = async (reason) => {
+    if (!revisionModalCard) return;
     try {
       setActionLoading(true);
-      const res = await requestRevision(revisionModalCard._id, revisionReason.trim());
+      const res = await requestRevision(revisionModalCard._id, reason.trim());
       if (res?.success) {
-        window.alert('Đã gửi yêu cầu chỉnh sửa về cho nhân viên phụ trách!');
+        showSuccess('Đã gửi yêu cầu chỉnh sửa về cho nhân viên phụ trách!');
         setRevisionModalCard(null);
-        setRevisionReason('');
-        fetchPendingCards(pagination.page);
+        setReloadKey((k) => k + 1);
       }
     } catch (err) {
-      window.alert(err?.response?.data?.message || err?.message || 'Lỗi yêu cầu chỉnh sửa');
+      showError(parseAdminError(err, 'Lỗi yêu cầu chỉnh sửa').message);
     } finally {
       setActionLoading(false);
     }
@@ -91,10 +94,8 @@ function SouvenirReviewQueue() {
       title: 'Đợt khởi hành / Album',
       render: (row) => (
         <div>
-          <div style={{ fontWeight: 600, color: '#1e293b' }}>
-            {row.album_id?.title || 'Album chuyến đi'}
-          </div>
-          <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
+          <div className="admin-cell-strong">{row.album_id?.title || 'Album chuyến đi'}</div>
+          <div className="admin-cell-sub" style={{ marginTop: '2px' }}>
             Người gửi: <strong>{row.submitted_by?.full_name || 'Nhân viên'}</strong> (
             {row.submitted_at ? new Date(row.submitted_at).toLocaleDateString('vi-VN') : ''})
           </div>
@@ -106,10 +107,8 @@ function SouvenirReviewQueue() {
       title: 'Khách hàng nhận thiệp',
       render: (row) => (
         <div>
-          <div style={{ fontWeight: 600, color: '#1e293b' }}>{row.recipient_name}</div>
-          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-            Email: {row.recipient_email || 'Không có'}
-          </div>
+          <div className="admin-cell-strong">{row.recipient_name}</div>
+          <div className="admin-cell-sub">Email: {row.recipient_email || 'Không có'}</div>
         </div>
       ),
     },
@@ -117,11 +116,11 @@ function SouvenirReviewQueue() {
       key: 'preview_content',
       title: 'Nội dung & Lời nhắn',
       render: (row) => (
-        <div style={{ maxWidth: '300px', fontSize: '0.813rem', color: '#475569' }}>
-          <div style={{ fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <div style={{ maxWidth: '300px' }}>
+          <div className="admin-truncate-cell" style={{ fontStyle: 'italic', fontSize: '0.8125rem' }}>
             &ldquo;{row.personal_message || row.greeting_message || 'Lời chúc mặc định'}&rdquo;
           </div>
-          <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '2px' }}>
+          <div className="admin-cell-sub" style={{ marginTop: '2px' }}>
             Ảnh riêng đã gắn: {row.personal_photo_ids?.length || 0} ảnh
           </div>
         </div>
@@ -133,12 +132,12 @@ function SouvenirReviewQueue() {
       width: '320px',
       align: 'right',
       render: (row) => (
-        <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
+        <div className="admin-row-gap-sm" style={{ justifyContent: 'flex-end', gap: '6px' }}>
           <Can perform={[PERMISSIONS.SOUVENIR_CARD_PREVIEW, PERMISSIONS.SOUVENIR_CARD_VIEW]}>
             <button
-              className="btn btn-outline btn-sm"
+              type="button"
+              className="btn btn-secondary btn-sm"
               onClick={() => setPreviewCardId(row._id)}
-              style={{ fontSize: '0.75rem', padding: '5px 10px' }}
             >
               <Eye size={14} /> Xem
             </button>
@@ -146,40 +145,19 @@ function SouvenirReviewQueue() {
 
           <Can perform={PERMISSIONS.SOUVENIR_CARD_REVIEW}>
             <button
-              className="btn btn-sm"
-              onClick={() => {
-                setRevisionModalCard(row);
-                setRevisionReason('');
-              }}
+              type="button"
+              className="btn btn-outline-danger btn-sm"
+              onClick={() => setRevisionModalCard(row)}
               disabled={actionLoading}
-              style={{
-                fontSize: '0.75rem',
-                padding: '5px 10px',
-                backgroundColor: '#fee2e2',
-                color: '#dc2626',
-                border: 'none',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                fontWeight: 500,
-              }}
             >
               <XCircle size={14} /> Yêu cầu sửa
             </button>
 
             <button
-              className="btn btn-sm"
-              onClick={() => handleApprove(row._id)}
+              type="button"
+              className="btn btn-outline-primary btn-sm"
+              onClick={() => setApproveTargetCard(row)}
               disabled={actionLoading}
-              style={{
-                fontSize: '0.75rem',
-                padding: '5px 10px',
-                backgroundColor: '#dbeafe',
-                color: '#2563eb',
-                border: 'none',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                fontWeight: 600,
-              }}
             >
               <CheckCircle size={14} /> Duyệt
             </button>
@@ -190,27 +168,18 @@ function SouvenirReviewQueue() {
   ];
 
   return (
-    <div className="admin-page-container">
+    <div>
       <AdminPageHeader
         title="Hộp Duyệt Thiệp Điện Tử (Admin)"
         subtitle="Kiểm tra nội dung, ảnh cá nhân và quyền sử dụng hình ảnh trước khi phát hành cho khách hàng"
         actions={
           <button
-            className="btn btn-outline btn-sm"
-            onClick={() => fetchPendingCards(pagination.page)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '8px 14px',
-              borderRadius: '8px',
-              border: '1px solid #cbd5e1',
-              background: '#fff',
-              cursor: 'pointer',
-            }}
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setReloadKey((k) => k + 1)}
           >
-            <RefreshCw size={15} className={loading ? 'spin' : ''} />
-            Làm mới
+            <RefreshCw size={15} className={loading ? 'spinning' : ''} />
+            <span>Làm mới</span>
           </button>
         }
       />
@@ -220,104 +189,53 @@ function SouvenirReviewQueue() {
         data={cards}
         loading={loading}
         error={error}
+        onRetry={() => setReloadKey((k) => k + 1)}
         emptyText="Hiện tại không có thiệp nào đang chờ duyệt."
         currentPage={pagination.page}
         pageSize={pagination.limit}
         totalItems={pagination.total}
         totalPages={pagination.totalPages}
-        onPageChange={(p) => fetchPendingCards(p)}
+        onPageChange={(p) => setPage(p)}
         rowKey="_id"
       />
 
       {previewCardId && (
-        <CardPreviewModal cardId={previewCardId} onClose={() => setPreviewCardId(null)} />
+        <CardPreviewModal show cardId={previewCardId} onClose={() => setPreviewCardId(null)} />
       )}
 
-      {revisionModalCard && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.75)',
-            backdropFilter: 'blur(4px)',
-            zIndex: 1060,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '20px',
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: '#fff',
-              borderRadius: '16px',
-              width: '100%',
-              maxWidth: '500px',
-              padding: '24px',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-            }}
-          >
-            <h3 style={{ margin: '0 0 10px', fontSize: '1.125rem', fontWeight: 600, color: '#1e293b' }}>
-              Yêu Cầu Chỉnh Sửa Thiệp
-            </h3>
-            <p style={{ fontSize: '0.875rem', color: '#64748b', margin: '0 0 16px' }}>
-              Khách nhận: <strong>{revisionModalCard.recipient_name}</strong>. Vui lòng ghi rõ lý do để nhân viên phụ trách cập nhật lại.
-            </p>
+      <ConfirmDialog
+        show={Boolean(approveTargetCard)}
+        title="Phê duyệt thiệp điện tử"
+        message={
+          approveTargetCard
+            ? `Xác nhận duyệt thiệp cho khách hàng "${approveTargetCard.recipient_name}"?`
+            : ''
+        }
+        confirmText="Duyệt thiệp"
+        variant="primary"
+        loading={actionLoading}
+        onConfirm={handleConfirmApprove}
+        onCancel={() => !actionLoading && setApproveTargetCard(null)}
+      />
 
-            <form onSubmit={handleRequestRevisionSubmit}>
-              <textarea
-                rows={4}
-                required
-                value={revisionReason}
-                onChange={(e) => setRevisionReason(e.target.value)}
-                placeholder="Ví dụ: Ảnh bìa chưa rõ nét, vui lòng đổi sang ảnh chụp tập thể tại điểm A..."
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  borderRadius: '8px',
-                  border: '1px solid #cbd5e1',
-                  fontSize: '0.875rem',
-                  lineHeight: 1.6,
-                  marginBottom: '20px',
-                }}
-              />
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                <button
-                  type="button"
-                  onClick={() => setRevisionModalCard(null)}
-                  style={{
-                    padding: '8px 16px',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    background: '#fff',
-                    cursor: 'pointer',
-                    fontSize: '0.875rem',
-                  }}
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={actionLoading}
-                  style={{
-                    padding: '8px 18px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    backgroundColor: '#dc2626',
-                    color: '#fff',
-                    fontWeight: 600,
-                    fontSize: '0.875rem',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {actionLoading ? 'Đang gửi...' : 'Xác nhận yêu cầu sửa'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <ReasonDialog
+        show={Boolean(revisionModalCard)}
+        title="Yêu cầu chỉnh sửa thiệp"
+        description={
+          revisionModalCard
+            ? `Khách nhận: ${revisionModalCard.recipient_name}. Vui lòng ghi rõ lý do để nhân viên phụ trách cập nhật lại.`
+            : ''
+        }
+        label="Lý do yêu cầu chỉnh sửa"
+        placeholder="Ví dụ: Ảnh bìa chưa rõ nét, vui lòng đổi sang ảnh chụp tập thể tại điểm A..."
+        minLength={1}
+        required
+        confirmText="Xác nhận yêu cầu sửa"
+        variant="danger"
+        loading={actionLoading}
+        onConfirm={handleConfirmRevision}
+        onClose={() => !actionLoading && setRevisionModalCard(null)}
+      />
     </div>
   );
 }

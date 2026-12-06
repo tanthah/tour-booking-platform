@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import adminPaymentsApi from '../api/payments.api';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError } from '../../../shared/lib/error-handler';
 
 /**
  * Nút đồng bộ trạng thái giao dịch trực tiếp từ ZaloPay Query API (II.5 #2)
@@ -11,6 +13,7 @@ export default function SyncStatusButton({
   size = 'sm',
   label = 'Đồng bộ ZaloPay',
 }) {
+  const { showSuccess, showInfo, showError } = useAdminFeedback();
   const [syncing, setSyncing] = useState(false);
 
   const handleSync = async () => {
@@ -23,15 +26,15 @@ export default function SyncStatusButton({
         await onSynced(result);
       }
       if (result?.status_changed) {
-        window.alert(
-          `Đã đồng bộ trạng thái: ${result.previous_status} → ${result.current_status}`
+        showSuccess(
+          `Đã đồng bộ trạng thái: ${result.previous_status} → ${result.current_status}`,
         );
       } else {
         const zpMsg = result?.zalopay_query?.return_message || 'Không có thay đổi';
-        window.alert(`Trạng thái hiện tại: ${result?.current_status || '-'} (${zpMsg})`);
+        showInfo(`Trạng thái hiện tại: ${result?.current_status || '-'} (${zpMsg})`);
       }
     } catch (err) {
-      window.alert(err?.message || 'Không thể đồng bộ trạng thái với ZaloPay');
+      showError(parseAdminError(err, 'Không thể đồng bộ trạng thái với ZaloPay').message);
     } finally {
       setSyncing(false);
     }
@@ -45,20 +48,7 @@ export default function SyncStatusButton({
       onClick={handleSync}
       disabled={syncing}
       title="Truy vấn trạng thái giao dịch mới nhất từ ZaloPay"
-      style={{
-        padding: isSmall ? '5px 10px' : '8px 14px',
-        borderRadius: isSmall ? '6px' : '8px',
-        border: '1px solid #bfdbfe',
-        background: '#eff6ff',
-        color: '#1d4ed8',
-        fontSize: isSmall ? '12px' : '13.5px',
-        fontWeight: 600,
-        cursor: syncing ? 'not-allowed' : 'pointer',
-        opacity: syncing ? 0.7 : 1,
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '5px',
-      }}
+      className={`btn btn-outline-primary ${isSmall ? 'btn-sm' : ''}`.trim()}
     >
       <RefreshCw size={isSmall ? 13 : 15} className={syncing ? 'spinning' : ''} />
       <span>{syncing ? 'Đang đồng bộ...' : label}</span>

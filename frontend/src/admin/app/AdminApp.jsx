@@ -8,8 +8,10 @@ import '../styles/index.css';
  */
 export default function AdminApp() {
   return (
-    <AdminAuthProvider>
-      <AdminRouter />
-    </AdminAuthProvider>
+    <div className="admin-root">
+      <AdminAuthProvider>
+        <AdminRouter />
+      </AdminAuthProvider>
+    </div>
   );
 }

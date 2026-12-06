@@ -46,9 +46,29 @@ axiosAdmin.interceptors.response.use(
         window.dispatchEvent(new Event('tourgo:refresh-auth'));
       }
     }
-    const errorData = response?.data || {
-      success: false,
-      message: 'Không thể kết nối đến server. Vui lòng thử lại.',
+    const isCanceled = axios.isCancel(error) || error.code === 'ERR_CANCELED';
+    const isTimeout = error.code === 'ECONNABORTED';
+    const isNetworkError = !response && !isCanceled && !isTimeout;
+
+    const basePayload =
+      response?.data && typeof response.data === 'object'
+        ? response.data
+        : {
+            success: false,
+            message: isCanceled
+              ? 'Yêu cầu đã được hủy.'
+              : isTimeout
+                ? 'Máy chủ phản hồi quá lâu. Vui lòng thử lại.'
+                : 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng hoặc thử lại sau.',
+          };
+
+    const errorData = {
+      ...basePayload,
+      status: response?.status ?? null,
+      axiosCode: error.code ?? null,
+      isCanceled,
+      isTimeout,
+      isNetworkError,
     };
     return Promise.reject(errorData);
   }

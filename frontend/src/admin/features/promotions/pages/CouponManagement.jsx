@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Plus,
@@ -15,6 +15,9 @@ import {
 import promotionsApi from '../api/promotions.api';
 import Can from '../../../shared/components/Can';
 import { usePermission } from '../../../shared/hooks/usePermission';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
+import { normalizePagination } from '../../../shared/lib/pagination';
 import CouponUsagesModal from '../components/CouponUsagesModal';
 import CouponReportModal from '../components/CouponReportModal';
 import {
@@ -22,48 +25,63 @@ import {
   AdminFilterBar,
   AdminDataTable,
   ActionButtons,
+  StatusBadge,
+  ConfirmDialog,
 } from '../../../shared/components';
 
 function Coupons() {
   const navigate = useNavigate();
   const { hasPerm } = usePermission();
+  const { showSuccess, showError } = useAdminFeedback();
+
   const [coupons, setCoupons] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [filterStatus, setFilterStatus] = useState('');
   const [search, setSearch] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+
   const [selectedCouponForUsage, setSelectedCouponForUsage] = useState(null);
   const [showReportModal, setShowReportModal] = useState(false);
   const [showAllUsagesModal, setShowAllUsagesModal] = useState(false);
-
-  const fetchCoupons = useCallback(async (page = 1, limit = pagination.limit || 10) => {
-    try {
-      setLoading(true);
-      setError(null);
-      const params = { page, limit };
-      if (filterStatus) params.status = filterStatus;
-      if (search.trim()) params.search = search.trim();
-
-      const res = await promotionsApi.getCoupons(params);
-      const data = res?.data || res;
-      setCoupons(data.coupons || []);
-      setPagination(data.pagination || { page, limit, total: 0, totalPages: 1 });
-    } catch (err) {
-      setError(err.message || 'Không thể tải danh sách coupon');
-    } finally {
-      setLoading(false);
-    }
-  }, [filterStatus, search, pagination.limit]);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    fetchCoupons(1);
-  }, [fetchCoupons]);
+    let active = true;
+    async function loadCoupons() {
+      try {
+        setLoading(true);
+        setError(null);
+        const params = { page, limit };
+        if (filterStatus) params.status = filterStatus;
+        if (search.trim()) params.search = search.trim();
+
+        const res = await promotionsApi.getCoupons(params);
+        if (!active) return;
+        const data = res?.data || res;
+        setCoupons(data.coupons || []);
+        setPagination(normalizePagination(data.pagination, { page, limit }));
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Không thể tải danh sách coupon').message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadCoupons();
+    return () => {
+      active = false;
+    };
+  }, [page, limit, filterStatus, search, reloadKey]);
 
   const handleClearFilters = () => {
     setSearch('');
     setFilterStatus('');
-    fetchCoupons(1);
+    setPage(1);
   };
 
   const handleToggleStatus = async (coupon) => {
@@ -71,19 +89,29 @@ function Coupons() {
     const nextStatus = coupon.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
     try {
       await promotionsApi.changeCouponStatus(coupon._id, nextStatus);
-      fetchCoupons(pagination.page);
+      showSuccess(
+        nextStatus === 'ACTIVE'
+          ? `Đã kích hoạt mã ${coupon.code}`
+          : `Đã tạm dừng mã ${coupon.code}`,
+      );
+      setReloadKey((k) => k + 1);
     } catch (err) {
-      alert(err.message || 'Lỗi khi cập nhật trạng thái');
+      showError(parseAdminError(err, 'Lỗi khi cập nhật trạng thái').message);
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Bạn có chắc chắn muốn xóa coupon này?')) return;
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      await promotionsApi.deleteCoupon(id);
-      fetchCoupons(pagination.page);
+      setDeleting(true);
+      await promotionsApi.deleteCoupon(deleteTarget._id);
+      showSuccess(`Đã xóa mã giảm giá ${deleteTarget.code}`);
+      setDeleteTarget(null);
+      setReloadKey((k) => k + 1);
     } catch (err) {
-      alert(err.message || 'Lỗi khi xóa coupon');
+      showError(parseAdminError(err, 'Lỗi khi xóa coupon').message);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -95,43 +123,26 @@ function Coupons() {
       title: 'Mã Coupon',
       render: (c) => (
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-            <span
-              style={{
-                fontFamily: 'monospace',
-                fontWeight: 700,
-                fontSize: '13px',
-                background: '#eff6ff',
-                color: '#1d4ed8',
-                padding: '3px 8px',
-                borderRadius: '4px',
-              }}
-            >
-              {c.code}
-            </span>
+          <div className="admin-row-gap-sm" style={{ flexWrap: 'wrap', gap: '6px' }}>
+            <span className="admin-code-pill">{c.code}</span>
             {c.user_target === 'NEW_USER' && (
-              <span style={{ background: '#dcfce7', color: '#166534', fontSize: '10px', padding: '2px 5px', borderRadius: '4px', fontWeight: 600 }}>
-                Khách mới
-              </span>
+              <StatusBadge tone="success" label="Khách mới" />
             )}
             {c.applies_to === 'CATEGORY' && (
-              <span style={{ background: '#e0f2fe', color: '#0369a1', fontSize: '10px', padding: '2px 5px', borderRadius: '4px', fontWeight: 600 }}>
-                {c.applicable_categories?.includes('DOMESTIC') ? 'Trong nước' : 'Nước ngoài'}
-              </span>
+              <StatusBadge
+                tone="info"
+                label={c.applicable_categories?.includes('DOMESTIC') ? 'Trong nước' : 'Nước ngoài'}
+              />
             )}
             {c.applies_to === 'SEASON' && (
-              <span style={{ background: '#fef3c7', color: '#b45309', fontSize: '10px', padding: '2px 5px', borderRadius: '4px', fontWeight: 600 }}>
-                Mùa {c.applicable_seasons?.join('/')}
-              </span>
+              <StatusBadge tone="warning" label={`Mùa ${c.applicable_seasons?.join('/')}`} />
             )}
             {c.is_batch && (
-              <span style={{ background: '#f3e8ff', color: '#6b21a8', fontSize: '10px', padding: '2px 5px', borderRadius: '4px', fontWeight: 600 }}>
-                Lô {c.batch_id?.slice(-4)}
-              </span>
+              <StatusBadge tone="purple" label={`Lô ${c.batch_id?.slice(-4)}`} />
             )}
           </div>
           {c.description && (
-            <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px', maxWidth: '240px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div className="admin-cell-sub admin-truncate-cell" style={{ marginTop: '4px' }}>
               {c.description}
             </div>
           )}
@@ -144,9 +155,11 @@ function Coupons() {
       width: '150px',
       render: (c) => (
         <div>
-          <div style={{ fontWeight: 700, color: '#16a34a' }}>{c.discount_percent}%</div>
-          <div style={{ fontSize: '12px', color: '#64748b' }}>
-            {c.max_discount_amount ? `Tối đa ${c.max_discount_amount.toLocaleString('vi-VN')} đ` : 'Không giới hạn max'}
+          <div className="admin-cell-strong admin-text-success">{c.discount_percent}%</div>
+          <div className="admin-cell-sub">
+            {c.max_discount_amount
+              ? `Tối đa ${c.max_discount_amount.toLocaleString('vi-VN')} đ`
+              : 'Không giới hạn max'}
           </div>
         </div>
       ),
@@ -165,7 +178,7 @@ function Coupons() {
       render: (c) => (
         <span>
           <strong>{c.used_count}</strong>
-          <span style={{ color: '#64748b' }}> / {c.usage_limit ?? '∞'}</span>
+          <span className="admin-text-muted"> / {c.usage_limit ?? '∞'}</span>
         </span>
       ),
     },
@@ -182,14 +195,10 @@ function Coupons() {
       render: (c) => {
         const expired = isExpired(c.end_at);
         return (
-          <div style={{ fontSize: '12px' }}>
+          <div className="admin-cell-sub">
             <div>{new Date(c.start_at).toLocaleDateString('vi-VN')}</div>
             <div>→ {new Date(c.end_at).toLocaleDateString('vi-VN')}</div>
-            {expired && (
-              <span style={{ background: '#fee2e2', color: '#991b1b', fontSize: '10px', padding: '2px 6px', borderRadius: '4px', fontWeight: 700 }}>
-                HẾT HẠN
-              </span>
-            )}
+            {expired && <StatusBadge tone="danger" label="HẾT HẠN" />}
           </div>
         );
       },
@@ -200,28 +209,22 @@ function Coupons() {
       width: '130px',
       render: (c) => {
         const canManage = hasPerm('coupon.manage');
+        const isActive = c.status === 'ACTIVE';
         return (
           <button
             type="button"
             disabled={!canManage}
             onClick={() => handleToggleStatus(c)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              background: c.status === 'ACTIVE' ? '#dcfce7' : '#f1f5f9',
-              color: c.status === 'ACTIVE' ? '#166534' : '#475569',
-              padding: '4px 8px',
-              borderRadius: '6px',
-              fontSize: '12px',
-              fontWeight: 600,
-              border: 'none',
-              cursor: canManage ? 'pointer' : 'not-allowed',
-              opacity: canManage ? 1 : 0.75,
-            }}
-            title={canManage ? 'Bấm để bật/tắt kích hoạt' : 'Bạn không có quyền thay đổi trạng thái'}
+            className={`admin-status-toggle ${
+              isActive ? 'admin-status-toggle--active' : 'admin-status-toggle--inactive'
+            }`}
+            title={
+              canManage
+                ? 'Bấm để bật/tắt kích hoạt'
+                : 'Bạn không có quyền thay đổi trạng thái'
+            }
           >
-            {c.status === 'ACTIVE' ? <ToggleRight size={16} /> : <ToggleLeft size={16} />}
+            {isActive ? <ToggleRight size={16} /> : <ToggleLeft size={16} />}
             <span>{c.status}</span>
           </button>
         );
@@ -253,7 +256,7 @@ function Coupons() {
               key: 'delete',
               icon: Trash2,
               title: 'Xóa mã giảm giá',
-              onClick: () => handleDelete(c._id),
+              onClick: () => setDeleteTarget(c),
               variant: 'delete',
             },
           ].filter(Boolean)}
@@ -266,27 +269,46 @@ function Coupons() {
     <div>
       <AdminPageHeader
         title={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-            <Ticket size={24} color="var(--primary-color)" /> Quản lý Mã giảm giá (Coupon)
+          <span className="admin-row-gap-sm">
+            <Ticket size={24} className="admin-text-primary" /> Quản lý Mã giảm giá (Coupon)
           </span>
         }
         subtitle="Quản lý các chương trình ưu đãi, kiểm tra lượt sử dụng và cấu hình điều kiện áp dụng"
         actions={
           <>
-            <button className="btn btn-secondary" onClick={() => fetchCoupons(pagination.page)} title="Làm mới danh sách">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setReloadKey((k) => k + 1)}
+              title="Làm mới danh sách"
+            >
               <RefreshCw size={16} className={loading ? 'spinning' : ''} />
               <span>Làm mới</span>
             </button>
-            <button className="btn btn-secondary" onClick={() => setShowReportModal(true)} title="Xem báo cáo chiến dịch">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setShowReportModal(true)}
+              title="Xem báo cáo chiến dịch"
+            >
               <BarChart3 size={17} />
               <span>Báo Cáo</span>
             </button>
-            <button className="btn btn-secondary" onClick={() => setShowAllUsagesModal(true)} title="Xem toàn bộ lịch sử sử dụng">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setShowAllUsagesModal(true)}
+              title="Xem toàn bộ lịch sử sử dụng"
+            >
               <FileText size={17} />
               <span>Lịch Sử Dùng</span>
             </button>
             <Can perform="coupon.manage">
-              <button className="btn btn-primary" onClick={() => navigate('/admin/coupons/create')}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => navigate('/admin/coupons/create')}
+              >
                 <Plus size={18} />
                 <span>Thêm Coupon mới</span>
               </button>
@@ -297,14 +319,23 @@ function Coupons() {
 
       <AdminFilterBar
         searchValue={search}
-        onSearchChange={setSearch}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setPage(1);
+        }}
         searchPlaceholder="Tìm theo mã hoặc mô tả..."
-        onSearchSubmit={() => fetchCoupons(1)}
+        onSearchSubmit={() => {
+          setPage(1);
+          setReloadKey((k) => k + 1);
+        }}
         filters={[
           {
             key: 'status',
             value: filterStatus,
-            onChange: (val) => setFilterStatus(val),
+            onChange: (val) => {
+              setFilterStatus(val);
+              setPage(1);
+            },
             placeholder: 'Tất cả trạng thái',
             options: [
               { value: 'ACTIVE', label: 'Đang kích hoạt (ACTIVE)' },
@@ -321,17 +352,22 @@ function Coupons() {
         data={coupons}
         loading={loading}
         error={error}
+        onRetry={() => setReloadKey((k) => k + 1)}
         emptyText="Chưa có mã giảm giá nào phù hợp."
         currentPage={pagination.page}
         pageSize={pagination.limit}
         totalItems={pagination.total}
         totalPages={pagination.totalPages}
-        onPageChange={(p) => fetchCoupons(p, pagination.limit)}
-        onPageSizeChange={(newLimit) => fetchCoupons(1, newLimit)}
+        onPageChange={(p) => setPage(p)}
+        onPageSizeChange={(newLimit) => {
+          setLimit(newLimit);
+          setPage(1);
+        }}
       />
 
       {selectedCouponForUsage && (
         <CouponUsagesModal
+          show
           coupon={selectedCouponForUsage}
           onClose={() => setSelectedCouponForUsage(null)}
         />
@@ -339,16 +375,30 @@ function Coupons() {
 
       {showAllUsagesModal && (
         <CouponUsagesModal
+          show
           coupon={null}
           onClose={() => setShowAllUsagesModal(false)}
         />
       )}
 
       {showReportModal && (
-        <CouponReportModal
-          onClose={() => setShowReportModal(false)}
-        />
+        <CouponReportModal show onClose={() => setShowReportModal(false)} />
       )}
+
+      <ConfirmDialog
+        show={Boolean(deleteTarget)}
+        title="Xóa mã giảm giá"
+        message={
+          deleteTarget
+            ? `Bạn có chắc chắn muốn xóa coupon "${deleteTarget.code}"? Hành động này không thể hoàn tác.`
+            : ''
+        }
+        confirmText="Xóa coupon"
+        variant="danger"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => !deleting && setDeleteTarget(null)}
+      />
     </div>
   );
 }

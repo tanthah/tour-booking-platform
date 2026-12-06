@@ -1,19 +1,20 @@
 /**
  * Hằng số & hàm định dạng Hành trình độc lập cho phân hệ Quản trị (cắt import chéo từ customer/ — HIGH-04).
+ * `markerBg` giữ nguyên màu hex dành riêng cho Leaflet `L.divIcon` (HTML string ngoài CSS token).
  */
 export const JOURNEY_STATUS_META = {
-  NOT_STARTED: { label: 'Chưa bắt đầu', color: '#64748b', bg: '#f1f5f9', badge: 'secondary' },
-  IN_PROGRESS: { label: 'Đang diễn ra', color: '#ea580c', bg: '#fff7ed', badge: 'warning' },
-  COMPLETED: { label: 'Hoàn thành', color: '#16a34a', bg: '#f0fdf4', badge: 'success' },
-  CANCELLED: { label: 'Đã hủy', color: '#dc2626', bg: '#fef2f2', badge: 'danger' },
+  NOT_STARTED: { label: 'Chưa bắt đầu', tone: 'neutral', badge: 'secondary' },
+  IN_PROGRESS: { label: 'Đang diễn ra', tone: 'accent', badge: 'warning' },
+  COMPLETED: { label: 'Hoàn thành', tone: 'success', badge: 'success' },
+  CANCELLED: { label: 'Đã hủy', tone: 'danger', badge: 'danger' },
 };
 
 export const STOP_STATUS_META = {
-  PENDING: { label: 'Chưa đến', color: '#64748b', bg: '#f1f5f9', markerBg: '#64748b', badge: 'secondary' },
-  TRAVELLING: { label: 'Đang di chuyển', color: '#2563eb', bg: '#eff6ff', markerBg: '#2563eb', badge: 'primary' },
-  VISITING: { label: 'Đang tham quan', color: '#ea580c', bg: '#fff7ed', markerBg: '#ea580c', badge: 'warning' },
-  COMPLETED: { label: 'Hoàn thành', color: '#16a34a', bg: '#f0fdf4', markerBg: '#16a34a', badge: 'success' },
-  SKIPPED: { label: 'Đã bỏ qua', color: '#9ca3af', bg: '#f3f4f6', markerBg: '#9ca3af', badge: 'dark' },
+  PENDING: { label: 'Chưa đến', tone: 'neutral', markerBg: '#64748b', badge: 'secondary' },
+  TRAVELLING: { label: 'Đang di chuyển', tone: 'primary', markerBg: '#2563eb', badge: 'primary' },
+  VISITING: { label: 'Đang tham quan', tone: 'accent', markerBg: '#ea580c', badge: 'warning' },
+  COMPLETED: { label: 'Hoàn thành', tone: 'success', markerBg: '#16a34a', badge: 'success' },
+  SKIPPED: { label: 'Đã bỏ qua', tone: 'neutral', markerBg: '#9ca3af', badge: 'dark' },
 };
 
 export const LOG_ACTION_LABELS = {

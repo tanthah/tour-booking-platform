@@ -1,7 +1,16 @@
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Badge, Alert, Spinner } from 'react-bootstrap';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import supportAdminService from '../api/support.api';
+import {
+  AdminDataTable,
+  StatusBadge,
+  ActionButtons,
+  AdminModal,
+  ConfirmDialog,
+  GlobalAlert,
+} from '../../../shared/components';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
 
 const CATEGORY_LABELS = {
   booking: 'Đặt tour',
@@ -14,33 +23,48 @@ const CATEGORY_LABELS = {
 const EMPTY_FORM = { question: '', answer: '', category: 'booking', order: 0, is_active: true };
 
 const FaqManagementTab = () => {
+  const { showSuccess, showError } = useAdminFeedback();
+
   const [faqs, setFaqs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [feedback, setFeedback] = useState({ type: '', text: '' });
 
-  const loadFaqs = async () => {
-    setLoading(true);
-    try {
-      const res = await supportAdminService.getFaqs();
-      setFaqs(res.data || []);
-    } catch (err) {
-      setFeedback({ type: 'danger', text: err.message || 'Không thể tải danh sách FAQ.' });
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
+    let active = true;
+    async function loadFaqs() {
+      setLoading(true);
+      setError('');
+      try {
+        const res = await supportAdminService.getFaqs();
+        if (!active) return;
+        setFaqs(res.data || []);
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Không thể tải danh sách FAQ.').message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
     loadFaqs();
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
 
   const openCreate = () => {
     setEditingId(null);
     setForm(EMPTY_FORM);
+    setFormError('');
     setShowModal(true);
   };
 
@@ -53,142 +77,242 @@ const FaqManagementTab = () => {
       order: faq.order ?? 0,
       is_active: faq.is_active !== false,
     });
+    setFormError('');
     setShowModal(true);
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
+    setFormError('');
     try {
       if (editingId) {
         await supportAdminService.updateFaq(editingId, form);
-        setFeedback({ type: 'success', text: 'Cập nhật câu hỏi thành công!' });
+        showSuccess('Cập nhật câu hỏi thành công!');
       } else {
         await supportAdminService.createFaq(form);
-        setFeedback({ type: 'success', text: 'Thêm câu hỏi mới thành công!' });
+        showSuccess('Thêm câu hỏi mới thành công!');
       }
       setShowModal(false);
-      await loadFaqs();
+      setReloadKey((k) => k + 1);
     } catch (err) {
-      setFeedback({ type: 'danger', text: err.message || 'Không thể lưu câu hỏi.' });
+      const msg = parseAdminError(err, 'Không thể lưu câu hỏi.').message;
+      setFormError(msg);
+      showError(msg);
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Bạn có chắc muốn xóa câu hỏi này?')) return;
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      await supportAdminService.deleteFaq(id);
-      setFeedback({ type: 'success', text: 'Đã xóa câu hỏi.' });
-      setFaqs((prev) => prev.filter((item) => item._id !== id));
+      setDeleting(true);
+      await supportAdminService.deleteFaq(deleteTarget._id);
+      showSuccess('Đã xóa câu hỏi.');
+      setDeleteTarget(null);
+      setFaqs((prev) => prev.filter((item) => item._id !== deleteTarget._id));
     } catch (err) {
-      setFeedback({ type: 'danger', text: err.message || 'Xóa thất bại.' });
+      showError(parseAdminError(err, 'Xóa thất bại.').message);
+    } finally {
+      setDeleting(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="text-center py-5">
-        <Spinner animation="border" variant="primary" />
-      </div>
-    );
-  }
+  const columns = [
+    {
+      key: 'order',
+      title: 'Thứ tự',
+      width: '80px',
+      align: 'center',
+      render: (faq) => <span className="admin-cell-strong">{faq.order}</span>,
+    },
+    {
+      key: 'question',
+      title: 'Câu hỏi',
+      render: (faq) => (
+        <div>
+          <div className="admin-cell-strong">{faq.question}</div>
+          <div className="admin-cell-sub admin-truncate-cell" style={{ maxWidth: '480px' }}>
+            {faq.answer}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'category',
+      title: 'Nhóm',
+      width: '130px',
+      render: (faq) => (
+        <StatusBadge tone="info" label={CATEGORY_LABELS[faq.category] || faq.category} />
+      ),
+    },
+    {
+      key: 'status',
+      title: 'Trạng thái',
+      width: '120px',
+      align: 'center',
+      render: (faq) => (
+        <StatusBadge
+          tone={faq.is_active ? 'success' : 'neutral'}
+          label={faq.is_active ? 'Đang hiện' : 'Đang ẩn'}
+        />
+      ),
+    },
+    {
+      key: 'actions',
+      title: 'Thao tác',
+      width: '120px',
+      align: 'center',
+      render: (faq) => (
+        <ActionButtons
+          actions={[
+            {
+              key: 'edit',
+              icon: Pencil,
+              title: 'Chỉnh sửa câu hỏi',
+              onClick: () => openEdit(faq),
+              variant: 'edit',
+            },
+            {
+              key: 'delete',
+              icon: Trash2,
+              title: 'Xóa câu hỏi',
+              onClick: () => setDeleteTarget(faq),
+              variant: 'delete',
+            },
+          ]}
+        />
+      ),
+    },
+  ];
 
   return (
     <div>
-      {feedback.text && (
-        <Alert variant={feedback.type} dismissible onClose={() => setFeedback({ type: '', text: '' })}>
-          {feedback.text}
-        </Alert>
-      )}
-      <div className="d-flex justify-content-end mb-3">
-        <Button variant="primary" onClick={openCreate}>
-          <Plus size={16} className="me-1" /> Thêm câu hỏi
-        </Button>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '14px' }}>
+        <button type="button" className="btn btn-primary" onClick={openCreate}>
+          <Plus size={16} /> <span>Thêm câu hỏi</span>
+        </button>
       </div>
 
-      <Table responsive hover className="bg-white shadow-sm rounded align-middle">
-        <thead className="table-light">
-          <tr>
-            <th style={{ width: '70px' }}>Thứ tự</th>
-            <th>Câu hỏi</th>
-            <th style={{ width: '130px' }}>Nhóm</th>
-            <th style={{ width: '120px' }}>Trạng thái</th>
-            <th style={{ width: '120px' }} className="text-end">Thao tác</th>
-          </tr>
-        </thead>
-        <tbody>
-          {faqs.map((faq) => (
-            <tr key={faq._id}>
-              <td>{faq.order}</td>
-              <td>
-                <div className="fw-semibold">{faq.question}</div>
-                <div className="small text-muted text-truncate" style={{ maxWidth: '480px' }}>{faq.answer}</div>
-              </td>
-              <td><Badge bg="info" text="dark">{CATEGORY_LABELS[faq.category] || faq.category}</Badge></td>
-              <td>
-                <Badge bg={faq.is_active ? 'success' : 'secondary'}>
-                  {faq.is_active ? 'Đang hiện' : 'Đang ẩn'}
-                </Badge>
-              </td>
-              <td className="text-end">
-                <Button variant="outline-primary" size="sm" className="me-2" onClick={() => openEdit(faq)}>
-                  <Pencil size={14} />
-                </Button>
-                <Button variant="outline-danger" size="sm" onClick={() => handleDelete(faq._id)}>
-                  <Trash2 size={14} />
-                </Button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </Table>
+      <AdminDataTable
+        columns={columns}
+        data={faqs}
+        loading={loading}
+        error={error}
+        onRetry={() => setReloadKey((k) => k + 1)}
+        emptyText="Chưa có câu hỏi thường gặp nào."
+        hideStt
+      />
 
-      <Modal show={showModal} onHide={() => setShowModal(false)} size="lg" centered>
-        <Form onSubmit={handleSave}>
-          <Modal.Header closeButton>
-            <Modal.Title>{editingId ? 'Chỉnh sửa câu hỏi' : 'Thêm câu hỏi thường gặp'}</Modal.Title>
-          </Modal.Header>
-          <Modal.Body>
-            <Form.Group className="mb-3">
-              <Form.Label>Câu hỏi</Form.Label>
-              <Form.Control value={form.question} onChange={(e) => setForm({ ...form, question: e.target.value })} required />
-            </Form.Group>
-            <Form.Group className="mb-3">
-              <Form.Label>Câu trả lời</Form.Label>
-              <Form.Control as="textarea" rows={4} value={form.answer} onChange={(e) => setForm({ ...form, answer: e.target.value })} required />
-            </Form.Group>
-            <div className="row g-3">
-              <div className="col-md-5">
-                <Form.Label>Nhóm</Form.Label>
-                <Form.Select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
-                  {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
-                    <option key={k} value={k}>{label}</option>
-                  ))}
-                </Form.Select>
-              </div>
-              <div className="col-md-3">
-                <Form.Label>Thứ tự</Form.Label>
-                <Form.Control type="number" min={0} value={form.order} onChange={(e) => setForm({ ...form, order: Number(e.target.value) })} />
-              </div>
-              <div className="col-md-4 d-flex align-items-end">
-                <Form.Check
-                  type="switch"
-                  id="faq-active-switch"
-                  label="Hiển thị"
-                  checked={form.is_active}
-                  onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
-                />
-              </div>
+      <AdminModal
+        show={showModal}
+        onClose={() => !saving && setShowModal(false)}
+        size="lg"
+        loading={saving}
+        title={editingId ? 'Chỉnh sửa câu hỏi' : 'Thêm câu hỏi thường gặp'}
+      >
+        <form onSubmit={handleSave} className="admin-stack-sm">
+          {formError && (
+            <GlobalAlert variant="error" message={formError} onDismiss={() => setFormError('')} />
+          )}
+
+          <div>
+            <label className="form-label">
+              Câu hỏi <span className="admin-text-danger">*</span>
+            </label>
+            <input
+              type="text"
+              className="form-control"
+              value={form.question}
+              onChange={(e) => setForm({ ...form, question: e.target.value })}
+              required
+            />
+          </div>
+
+          <div>
+            <label className="form-label">
+              Câu trả lời <span className="admin-text-danger">*</span>
+            </label>
+            <textarea
+              rows={4}
+              className="form-control"
+              value={form.answer}
+              onChange={(e) => setForm({ ...form, answer: e.target.value })}
+              required
+            />
+          </div>
+
+          <div className="admin-grid-2">
+            <div>
+              <label className="form-label">Nhóm</label>
+              <select
+                className="form-control"
+                value={form.category}
+                onChange={(e) => setForm({ ...form, category: e.target.value })}
+              >
+                {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
+                  <option key={k} value={k}>
+                    {label}
+                  </option>
+                ))}
+              </select>
             </div>
-          </Modal.Body>
-          <Modal.Footer>
-            <Button variant="secondary" onClick={() => setShowModal(false)}>Đóng</Button>
-            <Button type="submit" variant="primary" disabled={saving}>{saving ? 'Đang lưu...' : 'Lưu'}</Button>
-          </Modal.Footer>
-        </Form>
-      </Modal>
+
+            <div>
+              <label className="form-label">Thứ tự</label>
+              <input
+                type="number"
+                min={0}
+                className="form-control"
+                value={form.order}
+                onChange={(e) => setForm({ ...form, order: Number(e.target.value) })}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={form.is_active}
+                onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
+              />
+              <span>Hiển thị công khai</span>
+            </label>
+          </div>
+
+          <div
+            className="admin-row-gap-sm"
+            style={{ justifyContent: 'flex-end', marginTop: '8px' }}
+          >
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setShowModal(false)}
+              disabled={saving}
+            >
+              Đóng
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? 'Đang lưu...' : 'Lưu'}
+            </button>
+          </div>
+        </form>
+      </AdminModal>
+
+      <ConfirmDialog
+        show={Boolean(deleteTarget)}
+        title="Xóa câu hỏi thường gặp"
+        message={
+          deleteTarget ? `Bạn có chắc muốn xóa câu hỏi "${deleteTarget.question}"?` : ''
+        }
+        confirmText="Xóa câu hỏi"
+        variant="danger"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => !deleting && setDeleteTarget(null)}
+      />
     </div>
   );
 };

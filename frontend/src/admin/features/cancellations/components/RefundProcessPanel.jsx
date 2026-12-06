@@ -1,15 +1,18 @@
 import { useState } from 'react';
 import { Wallet, CheckCircle2, XCircle, PlayCircle, Zap } from 'lucide-react';
 import adminCancellationsApi from '../api/cancellations.api';
+import { REFUND_STATUS_BADGE } from '../constants/cancellationsConstants';
 import Can from '../../../shared/components/Can';
 import { PERMISSIONS } from '../../../shared/constants/permission-keys';
-
-export const REFUND_STATUS_BADGE = {
-  PENDING: { label: 'Chờ xử lý', bg: '#fef3c7', color: '#92400e' },
-  PROCESSING: { label: 'Đang hoàn tiền', bg: '#e0f2fe', color: '#0369a1' },
-  COMPLETED: { label: 'Đã hoàn thành', bg: '#dcfce7', color: '#166534' },
-  FAILED: { label: 'Thất bại', bg: '#fee2e2', color: '#991b1b' },
-};
+import {
+  StatusBadge,
+  EmptyState,
+  ConfirmDialog,
+  PromptDialog,
+  ReasonDialog,
+} from '../../../shared/components';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError } from '../../../shared/lib/error-handler';
 
 const formatCurrency = (val) => `${Number(val || 0).toLocaleString('vi-VN')} đ`;
 
@@ -17,173 +20,106 @@ const formatCurrency = (val) => `${Number(val || 0).toLocaleString('vi-VN')} đ`
  * Panel Bước 3: Xử lý & theo dõi hoàn tiền (PENDING → PROCESSING → COMPLETED / FAILED + ZaloPay Refund) (II.5 #6–7)
  */
 export default function RefundProcessPanel({ refunds = [], onUpdated }) {
+  const { showSuccess, showError } = useAdminFeedback();
+
   const [busyId, setBusyId] = useState(null);
+  const [zaloTargetId, setZaloTargetId] = useState(null);
+  const [completeTargetId, setCompleteTargetId] = useState(null);
+  const [failTargetId, setFailTargetId] = useState(null);
 
   const runAction = async (refundId, fn, successText) => {
     try {
       setBusyId(refundId);
       await fn();
-      if (successText) window.alert(successText);
+      if (successText) showSuccess(successText);
+      setZaloTargetId(null);
+      setCompleteTargetId(null);
+      setFailTargetId(null);
       if (onUpdated) await onUpdated();
     } catch (err) {
-      window.alert(err?.message || 'Thao tác hoàn tiền thất bại');
+      showError(parseAdminError(err, 'Thao tác hoàn tiền thất bại').message);
     } finally {
       setBusyId(null);
     }
   };
 
   return (
-    <div
-      style={{
-        background: '#ffffff',
-        borderRadius: '12px',
-        border: '1px solid #e2e8f0',
-        padding: '20px',
-      }}
-    >
-      <h3
-        style={{
-          margin: '0 0 14px 0',
-          fontSize: '15.5px',
-          fontWeight: 700,
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '6px',
-        }}
-      >
-        <Wallet size={17} color="#2563eb" /> Bước 3: Theo dõi &amp; Xử lý Hoàn tiền ({refunds.length})
+    <div className="card">
+      <h3 className="admin-card-title" style={{ marginBottom: '14px' }}>
+        <Wallet size={17} className="admin-text-primary" /> Bước 3: Theo dõi &amp; Xử lý Hoàn tiền (
+        {refunds.length})
       </h3>
 
       {refunds.length === 0 ? (
-        <div style={{ fontSize: '13.5px', color: '#64748b' }}>
-          Chưa phát sinh bản ghi hoàn tiền (bản ghi sẽ được tạo tự động sau khi phê duyệt hủy và số tiền hoàn &gt; 0).
-        </div>
+        <EmptyState
+          compact
+          title="Chưa phát sinh bản ghi hoàn tiền"
+          description="Bản ghi sẽ được tạo tự động sau khi phê duyệt hủy và số tiền hoàn > 0."
+        />
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className="admin-stack-sm">
           {refunds.map((rf) => {
-            const meta = REFUND_STATUS_BADGE[rf.status] || {
-              label: rf.status,
-              bg: '#f1f5f9',
-              color: '#475569',
-            };
             const isBusy = busyId === rf._id;
 
             return (
-              <div
-                key={rf._id}
-                style={{
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '10px',
-                  padding: '14px',
-                  background: '#f8fafc',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: '8px',
-                    marginBottom: '8px',
-                  }}
-                >
+              <div key={rf._id} className="admin-subcard admin-subcard--muted">
+                <div className="admin-kv-row" style={{ flexWrap: 'wrap', marginBottom: '8px' }}>
                   <div>
-                    <strong style={{ fontSize: '15px', color: '#15803d' }}>
+                    <strong className="admin-text-success" style={{ fontSize: '0.95rem' }}>
                       {formatCurrency(rf.refund_amount)}
                     </strong>{' '}
-                    <span style={{ fontSize: '13px', color: '#475569' }}>
-                      ({rf.refund_method})
-                    </span>
+                    <span className="admin-cell-sub">({rf.refund_method})</span>
                   </div>
-                  <span
-                    style={{
-                      padding: '3px 10px',
-                      borderRadius: '999px',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      background: meta.bg,
-                      color: meta.color,
-                    }}
-                  >
-                    {meta.label}
-                  </span>
+                  <StatusBadge status={rf.status} statusMap={REFUND_STATUS_BADGE} />
                 </div>
 
                 {rf.note && (
-                  <div style={{ fontSize: '12.5px', color: '#475569', marginBottom: '6px' }}>
+                  <div className="admin-cell-sub" style={{ marginBottom: '6px' }}>
                     Ghi chú: {rf.note}
                   </div>
                 )}
 
                 {(rf.zp_refund_id || rf.transaction_id) && (
-                  <div style={{ fontSize: '12.5px', color: '#334155', marginBottom: '6px' }}>
-                    Mã giao dịch hoàn: <code>{rf.zp_refund_id || rf.transaction_id}</code>
+                  <div className="admin-cell-sub" style={{ marginBottom: '6px' }}>
+                    Mã giao dịch hoàn:{' '}
+                    <code className="admin-code-text">{rf.zp_refund_id || rf.transaction_id}</code>
                   </div>
                 )}
 
                 {rf.completed_at && (
-                  <div style={{ fontSize: '12px', color: '#166534', marginBottom: '8px' }}>
+                  <div className="admin-cell-sub admin-text-success" style={{ marginBottom: '8px' }}>
                     Hoàn tất lúc: {new Date(rf.completed_at).toLocaleString('vi-VN')}
                   </div>
                 )}
 
                 <Can perform={PERMISSIONS.REFUND_PROCESS}>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' }}>
+                  <div
+                    className="admin-row-gap-sm"
+                    style={{ flexWrap: 'wrap', marginTop: '8px' }}
+                  >
                     {rf.status === 'PENDING' && (
                       <>
                         {rf.refund_method === 'ZALOPAY' && (
                           <button
                             type="button"
+                            className="btn btn-primary btn-sm"
                             disabled={isBusy}
-                            onClick={() => {
-                              if (!window.confirm('Thực hiện hoàn tiền tự động qua ZaloPay API?')) return;
-                              runAction(
-                                rf._id,
-                                () => adminCancellationsApi.zaloPayRefund(rf._id),
-                                'Hoàn tiền tự động qua ZaloPay thành công!'
-                              );
-                            }}
-                            style={{
-                              padding: '6px 12px',
-                              borderRadius: '6px',
-                              border: 'none',
-                              background: '#0068ff',
-                              color: '#ffffff',
-                              fontSize: '12.5px',
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                            }}
+                            onClick={() => setZaloTargetId(rf._id)}
                           >
                             <Zap size={14} /> Hoàn tự động ZaloPay
                           </button>
                         )}
                         <button
                           type="button"
+                          className="btn btn-outline-primary btn-sm"
                           disabled={isBusy}
                           onClick={() =>
                             runAction(
                               rf._id,
                               () => adminCancellationsApi.processRefund(rf._id),
-                              'Đã chuyển trạng thái hoàn tiền sang Đang xử lý (PROCESSING).'
+                              'Đã chuyển trạng thái hoàn tiền sang Đang xử lý (PROCESSING).',
                             )
                           }
-                          style={{
-                            padding: '6px 12px',
-                            borderRadius: '6px',
-                            border: '1px solid #bfdbfe',
-                            background: '#eff6ff',
-                            color: '#1d4ed8',
-                            fontSize: '12.5px',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                          }}
                         >
                           <PlayCircle size={14} /> Bắt đầu xử lý
                         </button>
@@ -193,28 +129,9 @@ export default function RefundProcessPanel({ refunds = [], onUpdated }) {
                     {rf.status === 'PROCESSING' && (
                       <button
                         type="button"
+                        className="btn btn-success btn-sm"
                         disabled={isBusy}
-                        onClick={() => {
-                          const txId = window.prompt('Nhập mã giao dịch hoàn tiền (tùy chọn):', '') || '';
-                          runAction(
-                            rf._id,
-                            () => adminCancellationsApi.completeRefund(rf._id, { transaction_id: txId }),
-                            'Đã xác nhận hoàn tiền thành công và gửi thông báo cho khách!'
-                          );
-                        }}
-                        style={{
-                          padding: '6px 12px',
-                          borderRadius: '6px',
-                          border: 'none',
-                          background: '#16a34a',
-                          color: '#ffffff',
-                          fontSize: '12.5px',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                        }}
+                        onClick={() => setCompleteTargetId(rf._id)}
                       >
                         <CheckCircle2 size={14} /> Xác nhận đã hoàn tiền
                       </button>
@@ -223,29 +140,9 @@ export default function RefundProcessPanel({ refunds = [], onUpdated }) {
                     {['PENDING', 'PROCESSING'].includes(rf.status) && (
                       <button
                         type="button"
+                        className="btn btn-outline-danger btn-sm"
                         disabled={isBusy}
-                        onClick={() => {
-                          const note = window.prompt('Nhập lý do hoàn tiền thất bại:', '');
-                          if (note === null) return;
-                          runAction(
-                            rf._id,
-                            () => adminCancellationsApi.failRefund(rf._id, { note }),
-                            'Đã ghi nhận hoàn tiền thất bại.'
-                          );
-                        }}
-                        style={{
-                          padding: '6px 12px',
-                          borderRadius: '6px',
-                          border: '1px solid #fecaca',
-                          background: '#fef2f2',
-                          color: '#dc2626',
-                          fontSize: '12.5px',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                        }}
+                        onClick={() => setFailTargetId(rf._id)}
                       >
                         <XCircle size={14} /> Đánh dấu thất bại
                       </button>
@@ -257,6 +154,69 @@ export default function RefundProcessPanel({ refunds = [], onUpdated }) {
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        show={Boolean(zaloTargetId)}
+        title="Hoàn tiền tự động ZaloPay"
+        message="Thực hiện hoàn tiền tự động qua ZaloPay API cho giao dịch này?"
+        confirmText="Hoàn tiền ZaloPay"
+        variant="primary"
+        loading={Boolean(busyId)}
+        onConfirm={() =>
+          zaloTargetId &&
+          runAction(
+            zaloTargetId,
+            () => adminCancellationsApi.zaloPayRefund(zaloTargetId),
+            'Hoàn tiền tự động qua ZaloPay thành công!',
+          )
+        }
+        onCancel={() => !busyId && setZaloTargetId(null)}
+      />
+
+      <PromptDialog
+        show={Boolean(completeTargetId)}
+        title="Xác nhận đã hoàn tiền"
+        description="Nhập mã giao dịch hoàn tiền (tùy chọn) để lưu đối soát."
+        label="Mã giao dịch hoàn tiền"
+        placeholder="Để trống nếu không có..."
+        inputType="text"
+        required={false}
+        confirmText="Xác nhận hoàn tiền"
+        variant="primary"
+        loading={Boolean(busyId)}
+        onConfirm={(txId) =>
+          completeTargetId &&
+          runAction(
+            completeTargetId,
+            () =>
+              adminCancellationsApi.completeRefund(completeTargetId, {
+                transaction_id: txId || '',
+              }),
+            'Đã xác nhận hoàn tiền thành công và gửi thông báo cho khách!',
+          )
+        }
+        onClose={() => !busyId && setCompleteTargetId(null)}
+      />
+
+      <ReasonDialog
+        show={Boolean(failTargetId)}
+        title="Đánh dấu hoàn tiền thất bại"
+        label="Lý do hoàn tiền thất bại"
+        placeholder="Nhập lý do hoàn tiền thất bại..."
+        confirmText="Xác nhận thất bại"
+        variant="danger"
+        minLength={1}
+        loading={Boolean(busyId)}
+        onConfirm={(note) =>
+          failTargetId &&
+          runAction(
+            failTargetId,
+            () => adminCancellationsApi.failRefund(failTargetId, { note }),
+            'Đã ghi nhận hoàn tiền thất bại.',
+          )
+        }
+        onClose={() => !busyId && setFailTargetId(null)}
+      />
     </div>
   );
 }

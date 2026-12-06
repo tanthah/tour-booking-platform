@@ -1,5 +1,14 @@
-import { useState, useEffect, useCallback } from 'react';
-import { UserPlus, Building2, Key, Lock, Unlock, RefreshCw, Users, Crown } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import {
+  UserPlus,
+  Building2,
+  Key,
+  Lock,
+  Unlock,
+  RefreshCw,
+  Users,
+  Crown,
+} from 'lucide-react';
 import staffApi from '../api/staff.api';
 import rbacApi from '../../rbac/api/rbac.api';
 import CreateStaffModal from '../components/CreateStaffModal';
@@ -8,16 +17,35 @@ import AssignDepartmentModal from '../components/AssignDepartmentModal';
 import Can from '../../../shared/components/Can';
 import { PERMISSIONS } from '../../../shared/constants/permission-keys';
 import { usePermission } from '../../../shared/hooks/usePermission';
-import { AdminPageHeader, AdminFilterBar, AdminDataTable } from '../../../shared/components';
+import {
+  AdminPageHeader,
+  AdminFilterBar,
+  AdminDataTable,
+  StatusBadge,
+  ReasonDialog,
+} from '../../../shared/components';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
+import { normalizePagination } from '../../../shared/lib/pagination';
+
+const STAFF_STATUS_MAP = {
+  ACTIVE: { tone: 'success', label: 'ACTIVE' },
+  LOCKED: { tone: 'danger', label: 'LOCKED' },
+  INACTIVE: { tone: 'neutral', label: 'INACTIVE' },
+};
 
 export default function StaffListPage() {
   const { hasPerm } = usePermission();
+  const { showSuccess, showError } = useAdminFeedback();
+
   const [items, setItems] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [catalog, setCatalog] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [pagination, setPagination] = useState({ page: 1, limit: 15, total: 0, total_pages: 1 });
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, limit: 15, total: 0, totalPages: 1 });
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Filters
   const [search, setSearch] = useState('');
@@ -25,69 +53,83 @@ export default function StaffListPage() {
   const [positionFilter, setPositionFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
-  // Modals
+  // Modals & Dialogs
   const [showCreate, setShowCreate] = useState(false);
   const [permTarget, setPermTarget] = useState(null);
   const [assignTarget, setAssignTarget] = useState(null);
+  const [lockTarget, setLockTarget] = useState(null);
+  const [locking, setLocking] = useState(false);
 
   useEffect(() => {
-    const loadInit = async () => {
+    let active = true;
+    async function loadInit() {
       try {
         const [deptRes, catRes] = await Promise.all([
           rbacApi.listDepartments({ limit: 50 }).catch(() => ({ data: { items: [] } })),
           rbacApi.getPermissionCatalog().catch(() => ({ data: null })),
         ]);
+        if (!active) return;
         setDepartments(deptRes?.data?.items || []);
         setCatalog(catRes?.data || null);
       } catch {
-        // ignore
+        // ignore secondary init error
       }
-    };
+    }
     loadInit();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const fetchStaff = useCallback(
-    async (page = 1) => {
+  useEffect(() => {
+    let active = true;
+    const t = setTimeout(async () => {
       try {
         setLoading(true);
         setError('');
-        const params = { page, limit: pagination.limit };
+        const params = { page, limit: 15 };
         if (search.trim()) params.search = search.trim();
         if (deptFilter) params.department_id = deptFilter;
         if (positionFilter) params.position = positionFilter;
         if (statusFilter) params.status = statusFilter;
 
         const res = await staffApi.listStaff(params);
+        if (!active) return;
         setItems(res?.data?.items || []);
-        setPagination(res?.data?.pagination || { page, limit: 15, total: 0, total_pages: 1 });
+        setPagination(normalizePagination(res?.data?.pagination, { page, limit: 15 }));
       } catch (err) {
-        setError(err?.message || 'Không thể tải danh sách nhân viên');
+        if (!active || isCanceledError(err)) return;
+        setError(parseAdminError(err, 'Không thể tải danh sách nhân viên').message);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
-    },
-    [search, deptFilter, positionFilter, statusFilter, pagination.limit]
-  );
+    }, 200);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+  }, [page, search, deptFilter, positionFilter, statusFilter, reloadKey]);
 
-  useEffect(() => {
-    const t = setTimeout(() => fetchStaff(1), 200);
-    return () => clearTimeout(t);
-  }, [fetchStaff]);
-
-  const handleToggleLock = async (staff) => {
-    const nextStatus = staff.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE';
-    const reason = window.prompt(
-      nextStatus === 'LOCKED'
-        ? `Nhập lý do khóa tài khoản ${staff.full_name}:`
-        : `Nhập lý do mở khóa tài khoản ${staff.full_name}:`,
-      nextStatus === 'LOCKED' ? 'Tạm khóa theo yêu cầu quản trị' : 'Mở khóa hoạt động lại'
-    );
-    if (reason === null) return;
+  const handleConfirmToggleLock = async (reason) => {
+    if (!lockTarget) return;
+    const nextStatus = lockTarget.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE';
     try {
-      await staffApi.changeStaffStatus(staff._id, { status: nextStatus, reason });
-      fetchStaff(pagination.page);
+      setLocking(true);
+      await staffApi.changeStaffStatus(lockTarget._id, {
+        status: nextStatus,
+        reason: reason.trim(),
+      });
+      showSuccess(
+        nextStatus === 'LOCKED'
+          ? `Đã khóa tài khoản ${lockTarget.full_name}`
+          : `Đã mở khóa tài khoản ${lockTarget.full_name}`,
+      );
+      setLockTarget(null);
+      setReloadKey((k) => k + 1);
     } catch (err) {
-      window.alert(err?.message || 'Không thể đổi trạng thái tài khoản');
+      showError(parseAdminError(err, 'Không thể đổi trạng thái tài khoản').message);
+    } finally {
+      setLocking(false);
     }
   };
 
@@ -97,12 +139,14 @@ export default function StaffListPage() {
       title: 'Nhân viên',
       render: (u) => (
         <div>
-          <div style={{ fontWeight: 700, color: '#0f172a' }}>{u.full_name}</div>
-          <div style={{ fontSize: '12px', color: '#64748b' }}>{u.email} • {u.phone}</div>
+          <div className="admin-cell-strong">{u.full_name}</div>
+          <div className="admin-cell-sub">
+            {u.email} • {u.phone}
+          </div>
           {u.must_change_password && (
-            <span style={{ fontSize: '10px', background: '#fef3c7', color: '#92400e', padding: '1px 6px', borderRadius: '999px', fontWeight: 600 }}>
-              Chưa đổi MK tạm
-            </span>
+            <div style={{ marginTop: '4px' }}>
+              <StatusBadge tone="warning" label="Chưa đổi MK tạm" />
+            </div>
           )}
         </div>
       ),
@@ -112,16 +156,16 @@ export default function StaffListPage() {
       title: 'Phòng ban',
       render: (u) =>
         u.role_id?.code === 'admin' ? (
-          <span style={{ background: '#ede9fe', color: '#6d28d9', padding: '3px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 700 }}>
-            Ban Quản trị (Admin)
-          </span>
+          <StatusBadge tone="purple" label="Ban Quản trị (Admin)" />
         ) : u.department_id ? (
           <div>
-            <div style={{ fontWeight: 600, fontSize: '13px' }}>{u.department_id.name}</div>
-            <div style={{ fontSize: '11px', color: '#64748b', fontFamily: 'monospace' }}>{u.department_id.code}</div>
+            <div className="admin-cell-strong">{u.department_id.name}</div>
+            <div className="admin-cell-sub admin-mono">{u.department_id.code}</div>
           </div>
         ) : (
-          <span style={{ color: '#94a3b8', fontSize: '12px', fontStyle: 'italic' }}>Chưa gán phòng</span>
+          <span className="admin-cell-sub" style={{ fontStyle: 'italic' }}>
+            Chưa gán phòng
+          </span>
         ),
     },
     {
@@ -130,55 +174,48 @@ export default function StaffListPage() {
       align: 'center',
       render: (u) =>
         u.role_id?.code === 'admin' ? (
-          <span style={{ fontWeight: 700, fontSize: '12px', color: '#6d28d9' }}>Admin</span>
+          <StatusBadge tone="purple" label="Admin" />
         ) : u.position === 'HEAD' ? (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#fef3c7', color: '#92400e', padding: '3px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 700 }}>
-            <Crown size={12} /> Trưởng phòng
-          </span>
+          <StatusBadge
+            tone="warning"
+            label={
+              <span className="admin-row-gap-sm" style={{ gap: '4px' }}>
+                <Crown size={12} /> Trưởng phòng
+              </span>
+            }
+          />
         ) : (
-          <span style={{ background: '#f1f5f9', color: '#334155', padding: '3px 10px', borderRadius: '999px', fontSize: '12px' }}>Nhân viên</span>
+          <StatusBadge tone="neutral" label="Nhân viên" />
         ),
     },
     {
       key: 'created_by',
       title: 'Người tạo',
       render: (u) => (
-        <span style={{ fontSize: '12px', color: '#475569' }}>
-          {u.created_by?.full_name || 'Hệ thống / Tự ĐK'}
-        </span>
+        <span className="admin-cell-sub">{u.created_by?.full_name || 'Hệ thống / Tự ĐK'}</span>
       ),
     },
     {
       key: 'status',
       title: 'Trạng thái',
       align: 'center',
-      render: (u) => (
-        <span
-          style={{
-            padding: '3px 10px',
-            borderRadius: '999px',
-            fontSize: '12px',
-            fontWeight: 600,
-            background: u.status === 'ACTIVE' ? '#dcfce7' : '#fee2e2',
-            color: u.status === 'ACTIVE' ? '#166534' : '#991b1b',
-          }}
-        >
-          {u.status}
-        </span>
-      ),
+      render: (u) => <StatusBadge status={u.status} statusMap={STAFF_STATUS_MAP} />,
     },
     {
       key: 'actions',
       title: 'Hành động',
       align: 'center',
       render: (u) => (
-        <div style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' }}>
+        <div
+          className="admin-row-gap-sm"
+          style={{ flexWrap: 'wrap', justifyContent: 'center', gap: '6px' }}
+        >
           {hasPerm(PERMISSIONS.DEPARTMENT_MANAGE) && u.role_id?.code !== 'admin' && (
             <button
               type="button"
+              className="btn btn-secondary btn-sm"
               onClick={() => setAssignTarget(u)}
               title="Gán / Chuyển phòng ban"
-              style={{ padding: '5px 8px', borderRadius: '6px', background: '#f1f5f9', color: '#334155', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
             >
               <Building2 size={14} /> Phòng
             </button>
@@ -186,9 +223,9 @@ export default function StaffListPage() {
           {hasPerm(PERMISSIONS.DEPARTMENT_MANAGE) && (
             <button
               type="button"
+              className="btn btn-outline-primary btn-sm"
               onClick={() => setPermTarget(u)}
               title="Xem quyền hiệu lực & Cấu hình ngoại lệ"
-              style={{ padding: '5px 8px', borderRadius: '6px', background: '#eff6ff', color: '#2563eb', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
             >
               <Key size={14} /> Quyền
             </button>
@@ -196,9 +233,12 @@ export default function StaffListPage() {
           {hasPerm(PERMISSIONS.USER_MANAGE) && (
             <button
               type="button"
-              onClick={() => handleToggleLock(u)}
+              className={`btn btn-sm ${
+                u.status === 'ACTIVE' ? 'btn-outline-danger' : 'btn-outline-success'
+              }`}
+              onClick={() => setLockTarget(u)}
               title={u.status === 'ACTIVE' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
-              style={{ padding: '5px 8px', borderRadius: '6px', background: u.status === 'ACTIVE' ? '#fef2f2' : '#ecfdf5', color: u.status === 'ACTIVE' ? '#dc2626' : '#059669', fontSize: '12px' }}
+              aria-label={u.status === 'ACTIVE' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
             >
               {u.status === 'ACTIVE' ? <Lock size={14} /> : <Unlock size={14} />}
             </button>
@@ -208,22 +248,32 @@ export default function StaffListPage() {
     },
   ];
 
+  const isLockingAction = lockTarget?.status === 'ACTIVE';
+
   return (
     <div>
       <AdminPageHeader
         title={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-            <Users size={24} color="var(--primary-color)" /> Quản lý Tài khoản Nhân viên
+          <span className="admin-row-gap-sm">
+            <Users size={24} className="admin-text-primary" /> Quản lý Tài khoản Nhân viên
           </span>
         }
         subtitle="Tạo tài khoản email đăng nhập nhân viên, phân bổ phòng ban, chức vụ và cấu hình ngoại lệ quyền (tách biệt khỏi Khách hàng)"
         actions={
           <>
-            <button className="btn btn-secondary" onClick={() => fetchStaff(pagination.page)}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setReloadKey((k) => k + 1)}
+            >
               <RefreshCw size={16} className={loading ? 'spinning' : ''} /> Làm mới
             </button>
             <Can perform={PERMISSIONS.USER_MANAGE}>
-              <button className="btn btn-primary" onClick={() => setShowCreate(true)}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setShowCreate(true)}
+              >
                 <UserPlus size={18} /> Tạo nhân viên
               </button>
             </Can>
@@ -233,15 +283,24 @@ export default function StaffListPage() {
 
       <AdminFilterBar
         searchValue={search}
-        onSearchChange={setSearch}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setPage(1);
+        }}
         searchPlaceholder="Tìm theo tên, email, SĐT nhân viên..."
-        onSearchSubmit={() => fetchStaff(1)}
+        onSearchSubmit={() => {
+          setPage(1);
+          setReloadKey((k) => k + 1);
+        }}
         filters={[
           {
             key: 'dept',
             label: 'Phòng ban',
             value: deptFilter,
-            onChange: setDeptFilter,
+            onChange: (val) => {
+              setDeptFilter(val);
+              setPage(1);
+            },
             options: [
               { value: '', label: 'Tất cả phòng ban' },
               ...departments.map((d) => ({ value: d._id, label: d.name })),
@@ -251,7 +310,10 @@ export default function StaffListPage() {
             key: 'position',
             label: 'Chức vụ',
             value: positionFilter,
-            onChange: setPositionFilter,
+            onChange: (val) => {
+              setPositionFilter(val);
+              setPage(1);
+            },
             options: [
               { value: '', label: 'Tất cả' },
               { value: 'HEAD', label: 'Trưởng phòng' },
@@ -262,7 +324,10 @@ export default function StaffListPage() {
             key: 'status',
             label: 'Trạng thái',
             value: statusFilter,
-            onChange: setStatusFilter,
+            onChange: (val) => {
+              setStatusFilter(val);
+              setPage(1);
+            },
             options: [
               { value: '', label: 'Tất cả' },
               { value: 'ACTIVE', label: 'Hoạt động' },
@@ -276,46 +341,78 @@ export default function StaffListPage() {
           setDeptFilter('');
           setPositionFilter('');
           setStatusFilter('');
+          setPage(1);
         }}
       />
-
-      {error && <div style={{ color: '#dc2626', marginBottom: '12px' }}>{error}</div>}
 
       <AdminDataTable
         columns={columns}
         data={items}
         loading={loading}
+        error={error}
+        onRetry={() => setReloadKey((k) => k + 1)}
         pagination={pagination}
-        onPageChange={(p) => fetchStaff(p)}
+        onPageChange={(p) => setPage(p)}
         emptyMessage="Không tìm thấy nhân viên nào"
       />
 
       {showCreate && (
         <CreateStaffModal
+          show
           mode="admin"
           departments={departments}
           onClose={() => setShowCreate(false)}
-          onSuccess={() => fetchStaff(1)}
+          onSuccess={() => {
+            setPage(1);
+            setReloadKey((k) => k + 1);
+          }}
         />
       )}
 
       {permTarget && (
         <EffectivePermissionsModal
+          show
           staff={permTarget}
           catalog={catalog}
           onClose={() => setPermTarget(null)}
-          onSaved={() => fetchStaff(pagination.page)}
+          onSaved={() => setReloadKey((k) => k + 1)}
         />
       )}
 
       {assignTarget && (
         <AssignDepartmentModal
+          show
           user={assignTarget}
           departments={departments}
           onClose={() => setAssignTarget(null)}
-          onSaved={() => fetchStaff(pagination.page)}
+          onSaved={() => setReloadKey((k) => k + 1)}
         />
       )}
+
+      <ReasonDialog
+        show={Boolean(lockTarget)}
+        title={isLockingAction ? 'Khóa tài khoản nhân viên' : 'Mở khóa tài khoản nhân viên'}
+        description={
+          lockTarget
+            ? isLockingAction
+              ? `Nhập lý do khóa tài khoản ${lockTarget.full_name} (tối thiểu 10 ký tự theo BR-12).`
+              : `Nhập lý do mở khóa tài khoản ${lockTarget.full_name} (tối thiểu 10 ký tự theo BR-12).`
+            : ''
+        }
+        label="Lý do thực hiện"
+        defaultValue={
+          isLockingAction
+            ? 'Tạm khóa tài khoản theo yêu cầu quản trị'
+            : 'Mở khóa tài khoản hoạt động trở lại'
+        }
+        minLength={10}
+        required
+        confirmText={isLockingAction ? 'Khóa tài khoản' : 'Mở khóa'}
+        variant={isLockingAction ? 'danger' : 'primary'}
+        loading={locking}
+        onConfirm={handleConfirmToggleLock}
+        onClose={() => !locking && setLockTarget(null)}
+      />
     </div>
   );
 }

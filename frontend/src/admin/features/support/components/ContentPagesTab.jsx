@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Row, Col, ListGroup, Form, Button, Card, Alert, Spinner } from 'react-bootstrap';
 import { Save } from 'lucide-react';
 import supportAdminService from '../api/support.api';
+import { LoadingState, ErrorState, GlobalAlert } from '../../../shared/components';
+import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
+import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
 
 const SLUG_LABELS = {
   about: 'Giới thiệu (Về TourGo)',
@@ -22,43 +24,58 @@ const extractDocumentText = (page) => {
 };
 
 const ContentPagesTab = () => {
+  const { showSuccess, showError } = useAdminFeedback();
+
   const [pages, setPages] = useState([]);
   const [selectedSlug, setSelectedSlug] = useState('about');
-  const [formState, setFormState] = useState({ title: '', subtitle: '', content: '', is_active: true });
+  const [formState, setFormState] = useState({
+    title: '',
+    subtitle: '',
+    content: '',
+    is_active: true,
+  });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [feedback, setFeedback] = useState({ type: '', text: '' });
-
-  const loadPages = async () => {
-    setLoading(true);
-    try {
-      const res = await supportAdminService.getPages();
-      const list = res.data || [];
-      setPages(list);
-      const current = list.find((p) => p.slug === selectedSlug) || list[0];
-      if (current) {
-        setSelectedSlug(current.slug);
-        setFormState({
-          title: current.title || '',
-          subtitle: current.subtitle || '',
-          content: extractDocumentText(current),
-          is_active: current.is_active !== false,
-        });
-      }
-    } catch (err) {
-      setFeedback({ type: 'danger', text: err.message || 'Không thể tải danh sách trang.' });
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
+    let active = true;
+    async function loadPages() {
+      setLoading(true);
+      setLoadError('');
+      try {
+        const res = await supportAdminService.getPages();
+        if (!active) return;
+        const list = res.data || [];
+        setPages(list);
+        const current = list.find((p) => p.slug === 'about') || list[0];
+        if (current) {
+          setSelectedSlug(current.slug);
+          setFormState({
+            title: current.title || '',
+            subtitle: current.subtitle || '',
+            content: extractDocumentText(current),
+            is_active: current.is_active !== false,
+          });
+        }
+      } catch (err) {
+        if (!active || isCanceledError(err)) return;
+        setLoadError(parseAdminError(err, 'Không thể tải danh sách trang.').message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
     loadPages();
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
 
   const handleSelectPage = (page) => {
     setSelectedSlug(page.slug);
-    setFeedback({ type: '', text: '' });
+    setSaveError('');
     setFormState({
       title: page.title || '',
       subtitle: page.subtitle || '',
@@ -70,7 +87,7 @@ const ContentPagesTab = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setFeedback({ type: '', text: '' });
+    setSaveError('');
     try {
       const res = await supportAdminService.updatePage(selectedSlug, {
         title: formState.title,
@@ -80,108 +97,120 @@ const ContentPagesTab = () => {
       });
       const updated = res.data;
       setPages((prev) => prev.map((p) => (p.slug === selectedSlug ? updated : p)));
-      setFeedback({ type: 'success', text: 'Đã lưu cập nhật nội dung văn bản thành công!' });
+      showSuccess('Đã lưu cập nhật nội dung văn bản thành công!');
     } catch (err) {
-      setFeedback({ type: 'danger', text: err.message || 'Cập nhật thất bại.' });
+      const msg = parseAdminError(err, 'Cập nhật thất bại.').message;
+      setSaveError(msg);
+      showError(msg);
     } finally {
       setSaving(false);
     }
   };
 
   if (loading) {
+    return <LoadingState message="Đang tải danh sách trang nội dung..." />;
+  }
+
+  if (loadError) {
     return (
-      <div className="text-center py-5">
-        <Spinner animation="border" variant="primary" />
-      </div>
+      <ErrorState
+        title="Không thể tải trang nội dung"
+        message={loadError}
+        onRetry={() => setReloadKey((k) => k + 1)}
+      />
     );
   }
 
   return (
-    <Row className="g-4">
-      <Col md={4} lg={3}>
-        <Card className="border-0 shadow-sm">
-          <Card.Header className="bg-white fw-semibold">Chọn trang cần sửa</Card.Header>
-          <ListGroup variant="flush">
-            {pages.map((page) => (
-              <ListGroup.Item
-                key={page.slug}
-                action
-                active={page.slug === selectedSlug}
-                onClick={() => handleSelectPage(page)}
-              >
+    <div className="admin-grid-sidebar">
+      <div className="card admin-card-flush">
+        <div className="admin-perm-group-header">Chọn trang cần sửa</div>
+        <div>
+          {pages.map((page) => (
+            <button
+              key={page.slug}
+              type="button"
+              onClick={() => handleSelectPage(page)}
+              className={`admin-team-member-btn ${page.slug === selectedSlug ? 'is-selected' : ''}`}
+            >
+              <span className="admin-cell-strong" style={{ fontSize: '0.85rem' }}>
                 {SLUG_LABELS[page.slug] || page.title}
-              </ListGroup.Item>
-            ))}
-          </ListGroup>
-        </Card>
-      </Col>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
 
-      <Col md={8} lg={9}>
-        <Card className="border-0 shadow-sm">
-          <Card.Body>
-            {feedback.text && (
-              <Alert variant={feedback.type} dismissible onClose={() => setFeedback({ type: '', text: '' })}>
-                {feedback.text}
-              </Alert>
-            )}
-            <Form onSubmit={handleSubmit}>
-              <Row className="g-3 mb-3">
-                <Col md={8}>
-                  <Form.Group>
-                    <Form.Label className="fw-semibold">Tiêu đề trang</Form.Label>
-                    <Form.Control
-                      value={formState.title}
-                      onChange={(e) => setFormState({ ...formState, title: e.target.value })}
-                      required
-                    />
-                  </Form.Group>
-                </Col>
-                <Col md={4} className="d-flex align-items-end">
-                  <Form.Check
-                    type="switch"
-                    id="page-active-switch"
-                    label="Hiển thị công khai"
-                    checked={formState.is_active}
-                    onChange={(e) => setFormState({ ...formState, is_active: e.target.checked })}
-                  />
-                </Col>
-              </Row>
+      <div className="card">
+        {saveError && (
+          <GlobalAlert variant="error" message={saveError} onDismiss={() => setSaveError('')} />
+        )}
 
-              <Form.Group className="mb-3">
-                <Form.Label className="fw-semibold">Mô tả ngắn</Form.Label>
-                <Form.Control
-                  value={formState.subtitle}
-                  onChange={(e) => setFormState({ ...formState, subtitle: e.target.value })}
+        <form onSubmit={handleSubmit} className="admin-stack-sm">
+          <div className="admin-grid-2">
+            <div>
+              <label className="form-label">
+                Tiêu đề trang <span className="admin-text-danger">*</span>
+              </label>
+              <input
+                type="text"
+                className="form-control"
+                value={formState.title}
+                onChange={(e) => setFormState({ ...formState, title: e.target.value })}
+                required
+              />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'flex-end', paddingBottom: '8px' }}>
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={formState.is_active}
+                  onChange={(e) => setFormState({ ...formState, is_active: e.target.checked })}
                 />
-              </Form.Group>
+                <span>Hiển thị công khai</span>
+              </label>
+            </div>
+          </div>
 
-              <Form.Group className="mb-3">
-                <Form.Label className="fw-semibold">Nội dung văn bản</Form.Label>
-                <Form.Text className="d-block text-muted mb-2">
-                  Bạn có thể dán trực tiếp toàn bộ văn bản vào đây. Các dòng bắt đầu bằng I), II), 1., 2. sẽ tự động in đậm thành đề mục, dòng bắt đầu bằng • hoặc - sẽ hiển thị dạng gạch đầu dòng.
-                </Form.Text>
-                <Form.Control
-                  as="textarea"
-                  rows={18}
-                  value={formState.content}
-                  onChange={(e) => setFormState({ ...formState, content: e.target.value })}
-                  placeholder="Nhập hoặc dán nội dung văn bản tại đây..."
-                  style={{ lineHeight: 1.65 }}
-                  required
-                />
-              </Form.Group>
+          <div>
+            <label className="form-label">Mô tả ngắn</label>
+            <input
+              type="text"
+              className="form-control"
+              value={formState.subtitle}
+              onChange={(e) => setFormState({ ...formState, subtitle: e.target.value })}
+            />
+          </div>
 
-              <div className="text-end">
-                <Button type="submit" variant="primary" disabled={saving}>
-                  <Save size={16} className="me-1" />
-                  {saving ? 'Đang lưu...' : 'Lưu văn bản'}
-                </Button>
-              </div>
-            </Form>
-          </Card.Body>
-        </Card>
-      </Col>
-    </Row>
+          <div>
+            <label className="form-label">
+              Nội dung văn bản <span className="admin-text-danger">*</span>
+            </label>
+            <small className="admin-field-help" style={{ marginBottom: '8px' }}>
+              Bạn có thể dán trực tiếp toàn bộ văn bản vào đây. Các dòng bắt đầu bằng I), II), 1.,
+              2. sẽ tự động in đậm thành đề mục, dòng bắt đầu bằng • hoặc - sẽ hiển thị dạng gạch
+              đầu dòng.
+            </small>
+            <textarea
+              rows={18}
+              className="form-control"
+              value={formState.content}
+              onChange={(e) => setFormState({ ...formState, content: e.target.value })}
+              placeholder="Nhập hoặc dán nội dung văn bản tại đây..."
+              style={{ lineHeight: 1.65 }}
+              required
+            />
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '6px' }}>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              <Save size={16} />
+              <span>{saving ? 'Đang lưu...' : 'Lưu văn bản'}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   );
 };
 
