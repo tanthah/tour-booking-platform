@@ -11,7 +11,7 @@ import AvatarUploader from '../components/AvatarUploader';
 import ProfileTabsNav from '../components/ProfileTabsNav';
 import ProfileForm from '../components/ProfileForm';
 import ChangePasswordPage from './ChangePasswordPage';
-import UserOrdersList from '../../../modules/order/components/UserOrdersList';
+import UserOrdersList from '../../orders/components/UserOrdersList';
 import MySouvenirCardsList from '../../album/components/MySouvenirCardsList';
 import MyJourneys from '../../journey/pages/MyJourneys';
 import UserNotificationsList from '../../notifications/components/UserNotificationsList';

@@ -1,13 +1,13 @@
 const Payment = require('./payment.model');
-const Order = require('../order/order.model');
-const OrderLog = require('../order/orderLog.model');
+const Order = require('../bookings/models/order.model');
+const OrderLog = require('../bookings/models/orderLog.model');
 const {
   createZaloPayTransaction,
   queryZaloPayTransaction,
   getConfig,
 } = require('../../infrastructure/zalopay/zalopay.client');
 const { verifyCallbackMac } = require('../../infrastructure/zalopay/zalopay-signature.util');
-const { confirmSlotsForOrder } = require('../order/order.helper');
+const { confirmSlotsForOrder } = require('../bookings/services/booking.helper');
 const couponService = require('../promotions/services/coupon.service');
 const { processZaloPayRefund, expirePendingPayments } = require('./paymentRefund.service');
 const notificationService = require('../notifications/services/notification.service');

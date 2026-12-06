@@ -1,12 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Container, Row, Col, Spinner, Alert, Badge } from 'react-bootstrap';
 import { useParams, useLocation, Link, useNavigate } from 'react-router-dom';
-import axiosClient from '../shared/lib/api-client';
-import { createZaloPayPayment, getPaymentsByOrder } from '../modules/payment/paymentService';
-import ZaloPayQRModal from '../modules/checkout/components/ZaloPayQRModal';
-import OrderCancelModal from '../modules/order/components/OrderCancelModal';
-import OrderPaymentHistory from '../modules/order/components/OrderPaymentHistory';
-import OrderItemsList from '../modules/order/components/OrderItemsList';
+import ordersApi from '../api/orders.api';
+import { createZaloPayPayment, getPaymentsByOrder } from '../../../modules/payment/paymentService';
+import ZaloPayQRModal from '../../../modules/checkout/components/ZaloPayQRModal';
+import OrderCancelModal from '../../../modules/order/components/OrderCancelModal';
+import OrderPaymentHistory from '../components/OrderPaymentHistory';
+import OrderItemsList from '../components/OrderItemsList';
 
 const OrderDetailPage = () => {
   const { id } = useParams();
@@ -30,8 +30,8 @@ const OrderDetailPage = () => {
     try {
       setLoading(true);
       const [orderRes, refundRes, paymentRes] = await Promise.all([
-        axiosClient.get(`/orders/${id}`),
-        axiosClient.get(`/orders/${id}/refunds`).catch(() => ({ data: [] })),
+        ordersApi.getOrderDetail(id),
+        ordersApi.getOrderRefunds(id).catch(() => ({ data: [] })),
         getPaymentsByOrder(id).catch(() => []),
       ]);
       setOrder(orderRes?.data || null);
@@ -74,7 +74,7 @@ const OrderDetailPage = () => {
       return !earliest || d < earliest ? d : earliest;
     }, null);
     if (!earliestDate) return { feePercent: 100, feeAmount: order.total_amount, refundAmount: 0, diffDays: 0 };
-    const diffDays = Math.round((new Date(earliestDate).setHours(0,0,0,0) - new Date().setHours(0,0,0,0)) / 86400000);
+    const diffDays = Math.round((new Date(earliestDate).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
     const fee = diffDays > 20 ? 3 : diffDays >= 16 ? 25 : diffDays >= 11 ? 50 : diffDays >= 6 ? 75 : 100;
     const feeAmount = Math.round((order.total_amount * fee) / 100);
     const refundAmount = Math.max(0, (order.paid_amount || 0) - feeAmount);
@@ -84,7 +84,7 @@ const OrderDetailPage = () => {
   const handleConfirmCancel = async () => {
     try {
       setCancelling(true);
-      await axiosClient.patch(`/orders/${id}/cancel`, {
+      await ordersApi.cancelOrder(id, {
         cancel_reason: cancelReasonInput.trim() || 'Khách hàng tự hủy trên hệ thống',
       });
       setSuccessMsg('Đã hủy đơn hàng thành công.');

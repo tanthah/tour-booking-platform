@@ -1,14 +1,27 @@
+const mongoose = require('mongoose');
+const { flagOverdueOrders } = require('../../../modules/bookings/services/booking.helper');
+
 /**
- * Khung chờ Job định kỳ: tự động hết hạn đơn hàng chờ thanh toán quá hạn (thay cho side-effect trong GET).
- * Sẽ được kích hoạt đầy đủ khi tái cấu trúc module `bookings` ở Phase 22.
+ * Job định kỳ: tự động chuyển các đơn hàng quá hạn thanh toán sang `AWAITING_STAFF`
+ * (thay cho side-effect trong HTTP GET — MED-04).
  */
 async function run() {
-  // TODO(Phase 22): Gọi bookingService.expirePendingOrders() thay vì xử lý trong HTTP GET
+  if (mongoose.connection.readyState !== 1) return { skipped: true };
+  try {
+    const result = await flagOverdueOrders();
+    if (result?.flaggedCount > 0) {
+      console.log(`[Scheduler][expire-order] Đã chuyển ${result.flaggedCount} đơn quá hạn sang AWAITING_STAFF.`);
+    }
+    return result;
+  } catch (err) {
+    console.error('[Scheduler][expire-order] Lỗi xử lý đơn quá hạn:', err.message);
+    return { flaggedCount: 0, error: err.message };
+  }
 }
 
 module.exports = {
   name: 'expire-order',
   intervalMs: 5 * 60 * 1000,
-  enabled: false,
+  enabled: true,
   run,
 };

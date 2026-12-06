@@ -1,11 +1,12 @@
-const Order = require('./order.model');
-const OrderLog = require('./orderLog.model');
-const couponService = require('../promotions/services/coupon.service');
-const refundService = require('./refund.service');
-const { confirmSlotsForOrder, releaseSlotsForOrder } = require('./order.helper');
+const Order = require('../models/order.model');
+const OrderLog = require('../models/orderLog.model');
+const couponService = require('../../promotions/services/coupon.service');
+const refundService = require('../../order/refund.service');
+const { confirmSlotsForOrder, releaseSlotsForOrder } = require('./booking.helper');
 const { getCancelFeePercent, calculateRefundAmount } = require('./booking.policy');
-const notificationService = require('../notifications/services/notification.service');
-const EVENTS = require('../notifications/events/notification.events');
+const notificationService = require('../../notifications/services/notification.service');
+const EVENTS = require('../../notifications/events/notification.events');
+const { buildMongoRegexFilter } = require('../../../common/utils/regex.util');
 
 const getAllOrdersAdmin = async (queryParams) => {
   const page = parseInt(queryParams.page, 10) || 1;
@@ -15,11 +16,14 @@ const getAllOrdersAdmin = async (queryParams) => {
   const filter = {};
   if (queryParams.order_status) filter.order_status = queryParams.order_status;
   if (queryParams.payment_status) filter.payment_status = queryParams.payment_status;
-  if (queryParams.search) {
+
+  // MED-04: Escape $regex để chống lỗi cú pháp MongoDB và ReDoS
+  const safeSearch = buildMongoRegexFilter(queryParams.search, 'i');
+  if (safeSearch) {
     filter.$or = [
-      { order_code: { $regex: queryParams.search, $options: 'i' } },
-      { 'customer_info.full_name': { $regex: queryParams.search, $options: 'i' } },
-      { 'customer_info.phone': { $regex: queryParams.search, $options: 'i' } },
+      { order_code: safeSearch },
+      { 'customer_info.full_name': safeSearch },
+      { 'customer_info.phone': safeSearch },
     ];
   }
 
@@ -28,6 +32,16 @@ const getAllOrdersAdmin = async (queryParams) => {
     Order.countDocuments(filter),
   ]);
   return { orders, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+};
+
+const getOrderDetailAdmin = async (orderId) => {
+  const order = await Order.findById(orderId).lean();
+  if (!order) {
+    const err = new Error('Đơn hàng không tồn tại.');
+    err.statusCode = 404;
+    throw err;
+  }
+  return order;
 };
 
 const updateOrderStatus = async (orderId, statusData, staffId = null) => {
@@ -71,7 +85,6 @@ const updateOrderStatus = async (orderId, statusData, staffId = null) => {
       description: `Đơn hàng đã bị hủy bởi nhân viên: ${order.cancel_reason}`,
     });
 
-    // Thông báo cho khách: đơn bị hủy phía công ty (coi là cancel được phê duyệt)
     const firstTourName = order.items?.[0]?.tour_name || 'Tour du lịch';
     notificationService.sendCustomerNotification(EVENTS.CANCEL_APPROVED, order.user_id, {
       orderId: order._id.toString(),
@@ -120,7 +133,6 @@ const confirmDeposit = async (orderId, staffId = null) => {
   order.payment_status = 'DEPOSIT_PAID';
   order.order_status = 'DEPOSIT_CONFIRMED';
   await order.save();
-  // Chuyển chỗ từ reserved_slots sang booked_slots khi xác nhận cọc thủ công (CRIT-06)
   await confirmSlotsForOrder(order);
 
   await OrderLog.create({
@@ -159,7 +171,10 @@ const companyCancelOrder = async (orderId, staffId = null, reason = 'Công ty th
   let refund = null;
   if (paidAmount > 0) {
     refund = await refundService.createRefund(
-      order._id, order.user_id, paidAmount, order.payment_method,
+      order._id,
+      order.user_id,
+      paidAmount,
+      order.payment_method,
       `Công ty hủy tour: hoàn 100% số tiền đã đóng (${paidAmount.toLocaleString('vi-VN')} đ)`
     );
   }
@@ -172,7 +187,6 @@ const companyCancelOrder = async (orderId, staffId = null, reason = 'Công ty th
     metadata: { refund_amount: paidAmount },
   });
 
-  // Thông báo cho khách: công ty hủy chuyến đi
   const firstTourName = order.items?.[0]?.tour_name || 'Tour du lịch';
   notificationService.sendCustomerNotification(EVENTS.DEPARTURE_CANCELLED, order.user_id, {
     orderId: order._id.toString(),
@@ -236,7 +250,10 @@ const resolveOverdueOrder = async (orderId, staffId, payload) => {
     let refund = null;
     if (refundAmount > 0) {
       refund = await refundService.createRefund(
-        order._id, order.user_id, refundAmount, order.payment_method,
+        order._id,
+        order.user_id,
+        refundAmount,
+        order.payment_method,
         `Nhân viên hủy đơn quá hạn: hoàn ${refundAmount.toLocaleString('vi-VN')} đ (phí ${feePercent}%)`
       );
     }
@@ -249,7 +266,6 @@ const resolveOverdueOrder = async (orderId, staffId, payload) => {
       metadata: { feePercent, cancelFeeAmount, refundAmount },
     });
 
-    // Thông báo cho khách: yêu cầu hủy được duyệt
     const firstTourName = order.items?.[0]?.tour_name || 'Tour du lịch';
     notificationService.sendCustomerNotification(EVENTS.CANCEL_APPROVED, order.user_id, {
       orderId: order._id.toString(),
@@ -333,6 +349,7 @@ const getOrderLogs = async (orderId, options = {}) => {
 
 module.exports = {
   getAllOrdersAdmin,
+  getOrderDetailAdmin,
   updateOrderStatus,
   confirmDeposit,
   companyCancelOrder,

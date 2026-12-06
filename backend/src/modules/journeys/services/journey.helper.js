@@ -1,4 +1,4 @@
-const Order = require('../../order/order.model');
+const Order = require('../../bookings/models/order.model');
 const TourJourney = require('../models/tourJourney.model');
 const JourneyStop = require('../models/journeyStop.model');
 const permissionService = require('../../rbac/services/permission.service');

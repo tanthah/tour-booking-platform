@@ -2,13 +2,10 @@
  * Booking Policy — Quản lý chính sách đặt tour, đặt cọc, hạn thanh toán và phí hủy
  */
 
-/**
- * Tính số ngày còn lại từ hôm nay đến ngày khởi hành (tính theo ngày tròn)
- */
 const getDaysBeforeDeparture = (departureDate) => {
   if (!departureDate) return 0;
   const dep = new Date(departureDate);
-  if (isNaN(dep.getTime())) return 0;
+  if (Number.isNaN(dep.getTime())) return 0;
   const now = new Date();
 
   const depMidnight = new Date(dep.getFullYear(), dep.getMonth(), dep.getDate()).getTime();
@@ -16,17 +13,12 @@ const getDaysBeforeDeparture = (departureDate) => {
   return Math.round((depMidnight - nowMidnight) / (24 * 60 * 60 * 1000));
 };
 
-/**
- * Tính ngày D - X (ví dụ D-16 là 16 ngày trước ngày khởi hành)
- * Đặt thời gian cuối ngày 23:59:59 để khách có trọn vẹn ngày đó thanh toán
- */
 const getDateDMinus = (departureDate, days) => {
   if (!departureDate) return null;
   const dep = new Date(departureDate);
-  if (isNaN(dep.getTime())) return null;
+  if (Number.isNaN(dep.getTime())) return null;
 
-  const targetDate = new Date(dep.getFullYear(), dep.getMonth(), dep.getDate() - days, 23, 59, 59, 999);
-  return targetDate;
+  return new Date(dep.getFullYear(), dep.getMonth(), dep.getDate() - days, 23, 59, 59, 999);
 };
 
 /**
@@ -60,7 +52,6 @@ const getBookingPolicy = (departureDate) => {
     };
   }
 
-  // daysLeft >= 16
   const deadline = getDateDMinus(departureDate, 16);
   return {
     canBook: true,
@@ -72,14 +63,6 @@ const getBookingPolicy = (departureDate) => {
   };
 };
 
-/**
- * Trả về tỷ lệ % phí hủy tour theo mốc ngày khởi hành
- * - Trước D-20 (còn > 20 ngày): 3%
- * - D-20 -> D-16 (16 <= daysLeft <= 20): 25%
- * - D-15 -> D-11 (11 <= daysLeft <= 15): 50%
- * - D-10 -> D-6 (6 <= daysLeft <= 10): 75%
- * - D-5 -> D-1 hoặc trong ngày (daysLeft <= 5): 100%
- */
 const getCancelFeePercent = (departureDate) => {
   const daysLeft = getDaysBeforeDeparture(departureDate);
 
@@ -90,10 +73,6 @@ const getCancelFeePercent = (departureDate) => {
   return 100;
 };
 
-/**
- * Tính số tiền phí hủy và số tiền hoàn lại
- * Số tiền hoàn = max(0, paid_amount - cancel_fee_amount)
- */
 const calculateRefundAmount = (paidAmount, totalAmount, cancelFeePercent) => {
   const safePaid = Number(paidAmount) || 0;
   const safeTotal = Number(totalAmount) || 0;
@@ -107,12 +86,7 @@ const calculateRefundAmount = (paidAmount, totalAmount, cancelFeePercent) => {
   };
 };
 
-/**
- * Tính hạn thanh toán D-16
- */
-const calculatePaymentDeadline = (departureDate) => {
-  return getDateDMinus(departureDate, 16);
-};
+const calculatePaymentDeadline = (departureDate) => getDateDMinus(departureDate, 16);
 
 module.exports = {
   getDaysBeforeDeparture,
@@ -122,4 +96,3 @@ module.exports = {
   calculateRefundAmount,
   calculatePaymentDeadline,
 };
-

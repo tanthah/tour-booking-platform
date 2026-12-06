@@ -15,7 +15,7 @@ class DepartureNotificationService {
       const tour = await Tour.findById(departure.product_id).select('title').lean();
       const tourTitle = tour?.title || 'Tour du lịch';
 
-      const OrderModel = mongoose.models.Order || require('../../order/order.model');
+      const OrderModel = mongoose.models.Order || require('../../bookings/models/order.model');
       const activeOrders = await OrderModel.find({
         'items.departure_id': departure._id,
         order_status: { $in: ['PENDING_PAYMENT', 'DEPOSIT_CONFIRMED', 'CONFIRMED'] },

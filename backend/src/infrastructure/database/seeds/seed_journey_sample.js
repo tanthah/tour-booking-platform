@@ -11,7 +11,7 @@ const { MONGO_URI } = require('../../../config/env');
 require('../../../modules/rbac/models/role.model');
 const Tour = require('../../../modules/tour/tour.model');
 const TourDeparture = require('../../../modules/departures/models/tourDeparture.model');
-const Order = require('../../../modules/order/order.model');
+const Order = require('../../../modules/bookings/models/order.model');
 const TourJourney = require('../../../modules/journeys/models/tourJourney.model');
 const JourneyStop = require('../../../modules/journeys/models/journeyStop.model');
 const JourneyLog = require('../../../modules/journeys/models/journeyLog.model');

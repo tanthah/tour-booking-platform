@@ -1,13 +1,13 @@
 const Payment = require('./payment.model');
-const Order = require('../order/order.model');
-const OrderLog = require('../order/orderLog.model');
+const Order = require('../bookings/models/order.model');
+const OrderLog = require('../bookings/models/orderLog.model');
 const Refund = require('../order/refund.model');
 const {
   refundZaloPayTransaction,
   getYYMMDD,
   getConfig,
 } = require('../../infrastructure/zalopay/zalopay.client');
-const { releaseSlotsForOrder } = require('../order/order.helper');
+const { releaseSlotsForOrder } = require('../bookings/services/booking.helper');
 const couponService = require('../promotions/services/coupon.service');
 
 /**

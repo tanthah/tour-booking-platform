@@ -1,4 +1,4 @@
-const Order = require('../../order/order.model');
+const Order = require('../../bookings/models/order.model');
 const Refund = require('../../order/refund.model');
 const Tour = require('../../tour/tour.model');
 const User = require('../../user/user.model');

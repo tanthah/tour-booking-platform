@@ -5,7 +5,7 @@ const CardTemplate = require('../models/cardTemplate.model');
 const TourDeparture = require('../../departures/models/tourDeparture.model');
 const Tour = require('../../tours/models/tour.model');
 const TourJourney = require('../../journeys/models/tourJourney.model');
-const Order = require('../../order/order.model');
+const Order = require('../../bookings/models/order.model');
 const auditLogService = require('../../audit/services/auditLog.service');
 const { resolvePublicId, safeDeleteFromCloudinary } = require('../../../infrastructure/storage/cloudinary.service');
 const {

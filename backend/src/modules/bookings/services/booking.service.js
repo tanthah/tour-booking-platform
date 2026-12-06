@@ -1,18 +1,23 @@
 const mongoose = require('mongoose');
-const Order = require('./order.model');
-const OrderLog = require('./orderLog.model');
-const cartService = require('../cart/services/cart.service');
-const couponService = require('../promotions/services/coupon.service');
-const refundService = require('./refund.service');
-const orderAdminService = require('./orderAdmin.service');
+const Order = require('../models/order.model');
+const OrderLog = require('../models/orderLog.model');
+const cartService = require('../../cart/services/cart.service');
+const couponService = require('../../promotions/services/coupon.service');
+const refundService = require('../../order/refund.service');
+const bookingAdminService = require('./booking-admin.service');
 const { getBookingPolicy, getCancelFeePercent, calculateRefundAmount } = require('./booking.policy');
 const {
-  generateOrderCode, buildOrderItems, reserveSlotsForOrderItems,
-  mapBookingCustomers, releaseSlotsForOrder, flagOverdueOrders, expirePendingOrders,
-} = require('./order.helper');
-const notificationService = require('../notifications/services/notification.service');
-const EVENTS = require('../notifications/events/notification.events');
-const { PERMISSIONS } = require('../../common/constants/permission-keys');
+  generateOrderCode,
+  buildOrderItems,
+  reserveSlotsForOrderItems,
+  mapBookingCustomers,
+  releaseSlotsForOrder,
+  flagOverdueOrders,
+  expirePendingOrders,
+} = require('./booking.helper');
+const notificationService = require('../../notifications/services/notification.service');
+const EVENTS = require('../../notifications/events/notification.events');
+const { PERMISSIONS } = require('../../../common/constants/permission-keys');
 
 const supportsTransaction = () => {
   const desc = mongoose.connection?.client?.topology?.description;
@@ -20,9 +25,28 @@ const supportsTransaction = () => {
 };
 
 const createOrderFromCart = async (userId, payload) => {
-  const { customer_info, selected_items, booking_customers, payment_method, departures = {}, payment_type = 'FULL' } = payload;
+  const {
+    customer_info,
+    selected_items,
+    booking_customers,
+    payment_method,
+    departures = {},
+    payment_type = 'FULL',
+  } = payload;
+
+  // Q2 / HIGH-02: Khóa bất biến nghiệp vụ — mỗi đơn đặt tour chỉ chứa duy nhất 1 tour
+  if (!Array.isArray(selected_items) || selected_items.length !== 1) {
+    const err = new Error('Mỗi đơn đặt tour chỉ được chọn duy nhất 1 tour.');
+    err.statusCode = 400;
+    throw err;
+  }
 
   const cartItems = await cartService.getSelectedCartItems(userId, selected_items);
+  if (!Array.isArray(cartItems) || cartItems.length !== 1) {
+    const err = new Error('Mỗi đơn đặt tour chỉ được chứa duy nhất 1 tour hợp lệ.');
+    err.statusCode = 400;
+    throw err;
+  }
 
   const { orderItems, subtotal } = await buildOrderItems(cartItems, departures);
 
@@ -75,6 +99,7 @@ const createOrderFromCart = async (userId, payload) => {
 
   let slotsReserved = false;
   let couponReserved = false;
+  let createdOrder = null;
   try {
     await reserveSlotsForOrderItems(orderItems, session);
     slotsReserved = true;
@@ -106,15 +131,17 @@ const createOrderFromCart = async (userId, payload) => {
       payment_expires_at: null,
     };
 
-    const createdList = await Order.create(
-      session ? [orderData] : [orderData],
-      session ? { session } : {}
-    );
+    const createdList = await Order.create([orderData], session ? { session } : {});
     const order = Array.isArray(createdList) ? createdList[0] : createdList;
+    createdOrder = order;
 
     if (couponData) {
       await couponService.reserveCoupon(
-        couponData.coupon._id, userId, order._id, discountAmount, session
+        couponData.coupon._id,
+        userId,
+        order._id,
+        discountAmount,
+        session
       );
       couponReserved = true;
     }
@@ -131,10 +158,14 @@ const createOrderFromCart = async (userId, payload) => {
       performed_by: userId,
       action: 'CREATED',
       description: `Đơn hàng tạo thành công (${normalizedPaymentType === 'DEPOSIT_30' ? 'Cọc 30%' : 'Thanh toán 100%'}). Tổng tiền: ${totalAmount.toLocaleString('vi-VN')} đ.`,
-      metadata: { total_amount: totalAmount, deposit_amount: depositAmount },
+      metadata: {
+        total_amount: totalAmount,
+        deposit_amount: depositAmount,
+        payment_deadline: order.payment_deadline,
+      },
     });
 
-    // Gửi thông báo realtime cho khách hàng
+    // Gửi thông báo realtime & email cho khách hàng kèm paymentDeadline & paymentType (MED-04)
     const firstTourName = orderItems[0]?.tour_name || 'Tour du lịch';
     notificationService.sendCustomerNotification(EVENTS.ORDER_CREATED, userId, {
       orderId: order._id.toString(),
@@ -142,6 +173,9 @@ const createOrderFromCart = async (userId, payload) => {
       tourName: firstTourName,
       departureDate: orderItems[0]?.departure_date,
       totalAmount,
+      paymentType: normalizedPaymentType,
+      depositAmount,
+      paymentDeadline: order.payment_deadline,
       recipientName: order.customer_info?.full_name,
       recipientEmail: order.customer_info?.email,
     });
@@ -168,8 +202,12 @@ const createOrderFromCart = async (userId, payload) => {
       if (slotsReserved) {
         await releaseSlotsForOrder({ items: orderItems, payment_status: 'PENDING' });
       }
-      if (couponReserved && couponData) {
-        await couponService.releaseCouponReservation(null);
+      // MED-04: Truyền đúng createdOrder._id khi rollback coupon thay vì null
+      if (couponReserved && couponData && createdOrder?._id) {
+        await couponService.releaseCouponReservation(createdOrder._id);
+      }
+      if (createdOrder?._id) {
+        await Order.deleteOne({ _id: createdOrder._id }).catch(() => {});
       }
     }
     throw error;
@@ -281,7 +319,6 @@ const cancelOrder = async (userId, orderId, cancelReason) => {
     metadata: { feePercent, cancelFeeAmount, refundAmount },
   });
 
-  // Thông báo xác nhận cho khách: hệ thống đã nhận yêu cầu hủy
   const firstTourName = order.items?.[0]?.tour_name || 'Tour du lịch';
   notificationService.sendCustomerNotification(EVENTS.CANCEL_REQUESTED, userId, {
     orderId: order._id.toString(),
@@ -292,7 +329,6 @@ const cancelOrder = async (userId, orderId, cancelReason) => {
     recipientEmail: order.customer_info?.email,
   });
 
-  // Thông báo realtime cho Admin / Nhân viên xử lý hủy đơn (HIGH-06)
   notificationService
     .notifyAdminsByPermission([PERMISSIONS.BOOKING_CANCEL_REVIEW, PERMISSIONS.BOOKING_MANAGE], {
       eventType: EVENTS.ADMIN_CANCEL_REQUEST,
@@ -310,8 +346,7 @@ const cancelOrder = async (userId, orderId, cancelReason) => {
 };
 
 /**
- * Đếm số đơn hàng đang hiệu lực / đã hoàn tất của một khách hàng
- * Dùng cho giao tiếp chéo tầng service (VD: module promotions kiểm tra điều kiện khách mới — MED-01)
+ * Đếm số đơn hàng đang hiệu lực / đã hoàn tất của một khách hàng (giao tiếp chéo module promotions — MED-01)
  */
 const countActiveOrdersForUser = async (userId) => {
   if (!userId) return 0;
@@ -329,11 +364,12 @@ module.exports = {
   countActiveOrdersForUser,
   flagOverdueOrders,
   expirePendingOrders,
-  getAllOrdersAdmin: orderAdminService.getAllOrdersAdmin,
-  updateOrderStatus: orderAdminService.updateOrderStatus,
-  confirmDeposit: orderAdminService.confirmDeposit,
-  companyCancelOrder: orderAdminService.companyCancelOrder,
-  resolveOverdueOrder: orderAdminService.resolveOverdueOrder,
-  addOrderNote: orderAdminService.addOrderNote,
-  getOrderLogs: orderAdminService.getOrderLogs,
+  getAllOrdersAdmin: bookingAdminService.getAllOrdersAdmin,
+  getOrderDetailAdmin: bookingAdminService.getOrderDetailAdmin,
+  updateOrderStatus: bookingAdminService.updateOrderStatus,
+  confirmDeposit: bookingAdminService.confirmDeposit,
+  companyCancelOrder: bookingAdminService.companyCancelOrder,
+  resolveOverdueOrder: bookingAdminService.resolveOverdueOrder,
+  addOrderNote: bookingAdminService.addOrderNote,
+  getOrderLogs: bookingAdminService.getOrderLogs,
 };

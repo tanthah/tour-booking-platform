@@ -26,6 +26,7 @@ const notificationSchema = new mongoose.Schema(
         // === CUSTOMER EVENTS ===
         'ORDER_CREATED',
         'PAYMENT_SUCCESS',
+        'PAYMENT_REMINDER',
         'CANCEL_REQUESTED',
         'CANCEL_APPROVED',
         'CANCEL_REJECTED',

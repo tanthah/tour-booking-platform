@@ -19,8 +19,10 @@ const checkoutValidation = [
     .isString().withMessage('Ghi chú phải là chuỗi')
     .isLength({ max: 1000 }).withMessage('Ghi chú không quá 1000 ký tự'),
 
+  // Q2 / HIGH-02: Bất biến nghiệp vụ — mỗi đơn đặt tour chỉ chứa duy nhất 1 tour
   body('selected_items')
-    .isArray({ min: 1 }).withMessage('Phải chọn ít nhất 1 tour để đặt'),
+    .isArray({ min: 1, max: 1 })
+    .withMessage('Mỗi đơn đặt tour chỉ được chọn duy nhất 1 tour'),
   body('selected_items.*')
     .isMongoId().withMessage('Cart item ID không hợp lệ'),
 

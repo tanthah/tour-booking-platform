@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Eye, RefreshCw } from 'lucide-react';
-import axiosAdmin from '../../../shared/lib/api-client';
-import OrderDetailModal from '../components/OrderDetailModal';
+import { useNavigate } from 'react-router-dom';
+import { Eye, ExternalLink, RefreshCw } from 'lucide-react';
+import adminOrdersApi from '../api/orders.api';
+import OrderDetailModal, { ORDER_STATUS_MAP, PAYMENT_STATUS_MAP } from '../components/OrderDetailModal';
 import {
   AdminPageHeader,
   AdminFilterBar,
@@ -9,23 +10,6 @@ import {
   StatusBadge,
   ActionButtons,
 } from '../../../shared/components';
-
-const ORDER_STATUS_MAP = {
-  PENDING_PAYMENT: { bg: '#fef3c7', color: '#92400e', label: 'Chờ thanh toán' },
-  DEPOSIT_CONFIRMED: { bg: '#e0f2fe', color: '#0369a1', label: 'Đã cọc 30%' },
-  CONFIRMED: { bg: '#dbeafe', color: '#1e40af', label: 'Đã xác nhận' },
-  AWAITING_STAFF: { bg: '#fee2e2', color: '#b91c1c', label: '⚠️ Chờ xử lý' },
-  COMPLETED: { bg: '#dcfce7', color: '#166534', label: 'Hoàn thành' },
-  CANCELLED: { bg: '#f1f5f9', color: '#64748b', label: 'Đã hủy' },
-};
-
-const PAYMENT_STATUS_MAP = {
-  PENDING: { bg: '#f1f5f9', color: '#475569', label: 'Chưa TT' },
-  DEPOSIT_PAID: { bg: '#e0f2fe', color: '#0369a1', label: 'Đã cọc 30%' },
-  PAID: { bg: '#dcfce7', color: '#166534', label: 'Đã TT đủ' },
-  FAILED: { bg: '#fee2e2', color: '#991b1b', label: 'Thất bại' },
-  REFUNDED: { bg: '#e0e7ff', color: '#3730a3', label: 'Hoàn tiền' },
-};
 
 const STATUS_OPTIONS = [
   { value: 'PENDING_PAYMENT', label: 'Chờ thanh toán' },
@@ -45,9 +29,10 @@ const PAYMENT_OPTIONS = [
 ];
 
 /**
- * Orders - Trang quản lý Đơn hàng cho Admin/Staff
+ * OrderManagementPage - Trang quản lý Đơn hàng cho Admin/Staff
  */
-function Orders() {
+function OrderManagementPage() {
+  const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -67,11 +52,9 @@ function Orders() {
       if (filterPayment) params.payment_status = filterPayment;
       if (searchTerm.trim()) params.search = searchTerm.trim();
 
-      const res = await axiosAdmin.get('/orders/admin/list', { params });
+      const res = await adminOrdersApi.listOrders(params);
       setOrders(res.data?.orders || []);
-      setPagination(
-        res.data?.pagination || { page, limit, total: 0, totalPages: 1 }
-      );
+      setPagination(res.data?.pagination || { page, limit, total: 0, totalPages: 1 });
     } catch (err) {
       setError(err?.message || 'Không thể tải danh sách đơn hàng');
     } finally {
@@ -93,9 +76,9 @@ function Orders() {
     fetchOrders(1);
   };
 
-  const handleViewDetail = async (orderId) => {
+  const handleViewDetailModal = async (orderId) => {
     try {
-      const res = await axiosAdmin.get(`/orders/${orderId}`);
+      const res = await adminOrdersApi.getOrderDetail(orderId);
       setSelectedOrder(res.data);
     } catch (err) {
       alert(err.message || 'Không thể tải chi tiết đơn hàng');
@@ -106,7 +89,7 @@ function Orders() {
     if (!window.confirm('Bạn có chắc chắn muốn cập nhật trạng thái đơn hàng này?')) return;
     try {
       setUpdating(true);
-      await axiosAdmin.patch(`/orders/admin/${orderId}`, statusData);
+      await adminOrdersApi.updateOrderStatus(orderId, statusData);
       alert('Cập nhật trạng thái thành công!');
       setSelectedOrder(null);
       fetchOrders(pagination.page);
@@ -121,11 +104,15 @@ function Orders() {
     {
       key: 'order_code',
       title: 'Mã đơn',
-      width: '130px',
+      width: '140px',
       render: (order) => (
-        <span style={{ fontWeight: 700, color: '#1e293b' }}>
+        <button
+          type="button"
+          onClick={() => navigate(`/admin/orders/${order._id}`)}
+          style={{ background: 'none', border: 'none', padding: 0, fontWeight: 700, color: '#2563eb', cursor: 'pointer' }}
+        >
           {order.order_code}
-        </span>
+        </button>
       ),
     },
     {
@@ -153,17 +140,13 @@ function Orders() {
       key: 'order_status',
       title: 'Đơn hàng',
       width: '150px',
-      render: (order) => (
-        <StatusBadge status={order.order_status} statusMap={ORDER_STATUS_MAP} />
-      ),
+      render: (order) => <StatusBadge status={order.order_status} statusMap={ORDER_STATUS_MAP} />,
     },
     {
       key: 'payment_status',
       title: 'Thanh toán',
       width: '140px',
-      render: (order) => (
-        <StatusBadge status={order.payment_status} statusMap={PAYMENT_STATUS_MAP} />
-      ),
+      render: (order) => <StatusBadge status={order.payment_status} statusMap={PAYMENT_STATUS_MAP} />,
     },
     {
       key: 'created_at',
@@ -178,7 +161,7 @@ function Orders() {
     {
       key: 'actions',
       title: 'Hành động',
-      width: '100px',
+      width: '120px',
       align: 'center',
       render: (order) => (
         <ActionButtons
@@ -186,9 +169,16 @@ function Orders() {
             {
               key: 'view',
               icon: Eye,
-              title: 'Xem chi tiết đơn hàng',
-              onClick: () => handleViewDetail(order._id),
+              title: 'Xem nhanh đơn hàng',
+              onClick: () => handleViewDetailModal(order._id),
               variant: 'view',
+            },
+            {
+              key: 'detail',
+              icon: ExternalLink,
+              title: 'Mở trang chi tiết đơn hàng',
+              onClick: () => navigate(`/admin/orders/${order._id}`),
+              variant: 'edit',
             },
           ]}
         />
@@ -249,13 +239,15 @@ function Orders() {
         onPageSizeChange={(newLimit) => fetchOrders(1, newLimit)}
       />
 
-      {/* Modal Chi tiết Đơn hàng (Giữ nguyên toàn bộ logic & component) */}
       {selectedOrder && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <OrderDetailModal
             order={selectedOrder}
             updating={updating}
-            onClose={() => setSelectedOrder(null)}
+            onClose={() => {
+              setSelectedOrder(null);
+              fetchOrders(pagination.page);
+            }}
             onUpdateStatus={handleUpdateStatus}
           />
         </div>
@@ -264,4 +256,4 @@ function Orders() {
   );
 }
 
-export default Orders;
+export default OrderManagementPage;

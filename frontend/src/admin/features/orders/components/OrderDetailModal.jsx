@@ -1,10 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
-import { X, CheckCircle, AlertTriangle, MessageSquare, Clock } from 'lucide-react';
-import axiosAdmin from '../../../shared/lib/api-client';
+import { useNavigate } from 'react-router-dom';
+import { X, CheckCircle, MessageSquare, Clock, ExternalLink } from 'lucide-react';
+import adminOrdersApi from '../api/orders.api';
 import { StatusBadge } from '../../../shared/components';
 import Can from '../../../shared/components/Can';
+import { PERMISSIONS } from '../../../shared/constants/permission-keys';
 
-const ORDER_STATUS_MAP = {
+export const ORDER_STATUS_MAP = {
   PENDING_PAYMENT: { bg: '#fef3c7', color: '#92400e', label: 'Chờ thanh toán' },
   DEPOSIT_CONFIRMED: { bg: '#e0f2fe', color: '#0369a1', label: 'Đã cọc 30%' },
   CONFIRMED: { bg: '#dbeafe', color: '#1e40af', label: 'Đã xác nhận' },
@@ -13,7 +15,7 @@ const ORDER_STATUS_MAP = {
   CANCELLED: { bg: '#f1f5f9', color: '#64748b', label: 'Đã hủy' },
 };
 
-const PAYMENT_STATUS_MAP = {
+export const PAYMENT_STATUS_MAP = {
   PENDING: { bg: '#f1f5f9', color: '#475569', label: 'Chưa TT' },
   DEPOSIT_PAID: { bg: '#e0f2fe', color: '#0369a1', label: 'Đã cọc 30%' },
   PAID: { bg: '#dcfce7', color: '#166534', label: 'Đã TT đủ' },
@@ -22,6 +24,7 @@ const PAYMENT_STATUS_MAP = {
 };
 
 function OrderDetailModal({ order, updating, onClose, onUpdateStatus }) {
+  const navigate = useNavigate();
   const [refunds, setRefunds] = useState([]);
   const [logs, setLogs] = useState([]);
   const [noteContent, setNoteContent] = useState('');
@@ -31,8 +34,8 @@ function OrderDetailModal({ order, updating, onClose, onUpdateStatus }) {
   const fetchExtraData = useCallback(async () => {
     try {
       const [refRes, logRes] = await Promise.all([
-        axiosAdmin.get(`/orders/${order._id}/refunds`).catch(() => ({ data: [] })),
-        axiosAdmin.get(`/orders/${order._id}/logs`).catch(() => ({ data: [] })),
+        adminOrdersApi.getOrderRefunds(order._id).catch(() => ({ data: [] })),
+        adminOrdersApi.getOrderLogs(order._id).catch(() => ({ data: [] })),
       ]);
       setRefunds(refRes.data || []);
       setLogs(logRes.data || []);
@@ -50,7 +53,7 @@ function OrderDetailModal({ order, updating, onClose, onUpdateStatus }) {
     if (!window.confirm('Xác nhận đã nhận tiền đặt cọc 30% cho đơn này?')) return;
     try {
       setLocalUpdating(true);
-      await axiosAdmin.patch(`/orders/admin/${order._id}/confirm-deposit`);
+      await adminOrdersApi.confirmDeposit(order._id);
       alert('Đã xác nhận đặt cọc thành công!');
       onClose();
     } catch (err) {
@@ -65,7 +68,7 @@ function OrderDetailModal({ order, updating, onClose, onUpdateStatus }) {
     if (!reason) return;
     try {
       setLocalUpdating(true);
-      await axiosAdmin.patch(`/orders/admin/${order._id}/company-cancel`, { cancel_reason: reason });
+      await adminOrdersApi.companyCancel(order._id, { cancel_reason: reason });
       alert('Đã hủy tour và tạo yêu cầu hoàn 100% thành công!');
       onClose();
     } catch (err) {
@@ -76,7 +79,7 @@ function OrderDetailModal({ order, updating, onClose, onUpdateStatus }) {
   };
 
   const handleResolve = async (action) => {
-    let payload = { action };
+    const payload = { action };
     if (action === 'EXTEND') {
       const newDeadline = window.prompt('Nhập hạn thanh toán mới (YYYY-MM-DD):');
       if (!newDeadline) return;
@@ -87,7 +90,7 @@ function OrderDetailModal({ order, updating, onClose, onUpdateStatus }) {
     }
     try {
       setLocalUpdating(true);
-      await axiosAdmin.patch(`/orders/admin/${order._id}/resolve`, payload);
+      await adminOrdersApi.resolveOverdue(order._id, payload);
       alert('Xử lý đơn quá hạn thành công!');
       onClose();
     } catch (err) {
@@ -107,7 +110,7 @@ function OrderDetailModal({ order, updating, onClose, onUpdateStatus }) {
     }
     try {
       setLocalUpdating(true);
-      await axiosAdmin.patch(`/orders/admin/refunds/${refundId}/${action}`, { transaction_id: transactionId, note });
+      await adminOrdersApi.refundAction(refundId, action, { transaction_id: transactionId, note });
       alert('Cập nhật hoàn tiền thành công!');
       fetchExtraData();
     } catch (err) {
@@ -121,7 +124,7 @@ function OrderDetailModal({ order, updating, onClose, onUpdateStatus }) {
     if (!window.confirm('Xác nhận thực hiện hoàn tiền tự động qua cổng ZaloPay API?')) return;
     try {
       setLocalUpdating(true);
-      const res = await axiosAdmin.post(`/payments/admin/refunds/${refundId}`);
+      const res = await adminOrdersApi.zaloPayRefund(refundId);
       alert(`Hoàn tiền ZaloPay thành công! Mã ZaloPay: ${res?.data?.zp_refund_id || 'Đã ghi nhận'}`);
       fetchExtraData();
     } catch (err) {
@@ -136,7 +139,7 @@ function OrderDetailModal({ order, updating, onClose, onUpdateStatus }) {
     if (!noteContent.trim()) return;
     try {
       setLocalUpdating(true);
-      await axiosAdmin.post(`/orders/admin/${order._id}/notes`, { content: noteContent.trim() });
+      await adminOrdersApi.addOrderNote(order._id, { content: noteContent.trim() });
       setNoteContent('');
       fetchExtraData();
     } catch (err) {
@@ -151,9 +154,21 @@ function OrderDetailModal({ order, updating, onClose, onUpdateStatus }) {
 
   return (
     <div style={{ background: '#ffffff', borderRadius: '16px', maxWidth: '780px', width: '95%', maxHeight: '90vh', overflow: 'auto', padding: '28px', position: 'relative' }}>
-      <button onClick={onClose} style={{ position: 'absolute', top: '16px', right: '16px', background: 'none', border: 'none', cursor: 'pointer' }}>
-        <X size={22} color="#64748b" />
-      </button>
+      <div style={{ position: 'absolute', top: '16px', right: '16px', display: 'flex', gap: '8px', alignItems: 'center' }}>
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            navigate(`/admin/orders/${order._id}`);
+          }}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '5px 10px', borderRadius: '6px', background: '#eff6ff', color: '#2563eb', fontSize: '12px', fontWeight: 600 }}
+        >
+          <ExternalLink size={14} /> Mở trang chi tiết
+        </button>
+        <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
+          <X size={22} color="#64748b" />
+        </button>
+      </div>
 
       <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#1e293b', marginBottom: '4px' }}>
         Đơn hàng: <span style={{ color: '#ea580c' }}>{order.order_code}</span>
@@ -192,9 +207,8 @@ function OrderDetailModal({ order, updating, onClose, onUpdateStatus }) {
             {order.payment_deadline && <div style={{ color: '#ea580c', fontSize: '12.5px', marginTop: '4px' }}>Hạn thanh toán 100%: {new Date(order.payment_deadline).toLocaleDateString('vi-VN')} (D-16)</div>}
           </div>
 
-          {/* Action buttons */}
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <Can perform="booking.manage">
+            <Can perform={PERMISSIONS.BOOKING_MANAGE}>
               {isPending && (
                 <>
                   <button className="btn btn-warning btn-sm" disabled={updating || localUpdating} onClick={handleConfirmDeposit}>Xác nhận cọc 30%</button>
@@ -208,7 +222,7 @@ function OrderDetailModal({ order, updating, onClose, onUpdateStatus }) {
                 <button className="btn btn-success btn-sm" disabled={updating || localUpdating} onClick={() => onUpdateStatus(order._id, { order_status: 'COMPLETED' })}>Hoàn thành</button>
               )}
             </Can>
-            <Can perform={['booking.manage', 'booking.cancel_review']}>
+            <Can perform={[PERMISSIONS.BOOKING_MANAGE, PERMISSIONS.BOOKING_CANCEL_REVIEW]}>
               {isAwaitingStaff && (
                 <div style={{ display: 'flex', gap: '6px', background: '#fef2f2', padding: '8px', borderRadius: '8px', width: '100%' }}>
                   <span style={{ fontSize: '13px', fontWeight: 700, color: '#b91c1c' }}>Xử lý quá hạn:</span>
@@ -218,7 +232,7 @@ function OrderDetailModal({ order, updating, onClose, onUpdateStatus }) {
                 </div>
               )}
             </Can>
-            <Can perform="refund.approve">
+            <Can perform={PERMISSIONS.REFUND_APPROVE}>
               {['PENDING_PAYMENT', 'DEPOSIT_CONFIRMED', 'CONFIRMED'].includes(order.order_status) && (
                 <button className="btn btn-outline-danger btn-sm" disabled={updating || localUpdating} onClick={handleCompanyCancel}>Công ty hủy tour (Hoàn 100%)</button>
               )}
@@ -236,7 +250,7 @@ function OrderDetailModal({ order, updating, onClose, onUpdateStatus }) {
                 <span style={{ fontWeight: 700 }}>{rf.status}</span>
               </div>
               <div style={{ color: '#64748b', fontSize: '12px' }}>Phương thức: {rf.refund_method} | Tạo: {new Date(rf.created_at).toLocaleString('vi-VN')}</div>
-              <Can perform="refund.process">
+              <Can perform={PERMISSIONS.REFUND_PROCESS}>
                 <div style={{ display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
                   {rf.status === 'PENDING' && (
                     <>
@@ -260,7 +274,7 @@ function OrderDetailModal({ order, updating, onClose, onUpdateStatus }) {
 
       {activeTab === 'LOGS' && (
         <div style={{ fontSize: '13px' }}>
-          <Can perform="booking.manage">
+          <Can perform={PERMISSIONS.BOOKING_MANAGE}>
             <form onSubmit={handleAddNote} style={{ display: 'flex', gap: '8px', marginBottom: '14px' }}>
               <input type="text" className="form-control form-control-sm" placeholder="Thêm ghi chú nội bộ..." value={noteContent} onChange={(e) => setNoteContent(e.target.value)} />
               <button type="submit" className="btn btn-primary btn-sm" disabled={localUpdating || !noteContent.trim()}><MessageSquare size={14} /> Lưu</button>

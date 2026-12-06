@@ -12,7 +12,8 @@ import Categories from '../features/tours/pages/CategoryManagement';
 import CategoryForm from '../features/tours/pages/CategoryForm';
 import Tours from '../features/tours/pages/TourManagement';
 import TourForm from '../features/tours/pages/TourForm';
-import Orders from '../modules/orders/pages/OrderManagement';
+import OrderManagementPage from '../features/orders/pages/OrderManagementPage';
+import OrderDetailPage from '../features/orders/pages/OrderDetailPage';
 import SettingsPage from '../features/settings/pages/SettingsPage';
 import Coupons from '../features/promotions/pages/CouponManagement';
 import CouponForm from '../features/promotions/pages/CouponForm';
@@ -73,7 +74,8 @@ export default function AdminRouter() {
           <Route path="dashboard" element={guard(ROUTE_PERMISSIONS.dashboard, <DashboardPage />)} />
 
           {/* Quản lý Đơn hàng */}
-          <Route path="orders" element={guard(ROUTE_PERMISSIONS.orders, <Orders />)} />
+          <Route path="orders" element={guard(ROUTE_PERMISSIONS.orders, <OrderManagementPage />)} />
+          <Route path="orders/:id" element={guard(ROUTE_PERMISSIONS.orders, <OrderDetailPage />)} />
 
           {/* Quản lý Đánh giá Tour */}
           <Route path="reviews" element={guard(ROUTE_PERMISSIONS.reviews, <ReviewManagementPage />)} />

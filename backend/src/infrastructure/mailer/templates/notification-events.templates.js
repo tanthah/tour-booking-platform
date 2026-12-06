@@ -8,22 +8,55 @@ const orderPath = (data) =>
   data.orderId ? `/don-hang/${encodeURIComponent(data.orderId)}` : '/ho-so-ca-nhan?tab=orders';
 
 const customerNotificationTemplates = {
-  ORDER_CREATED: (data, user) => ({
-    subject: `🎉 Đặt tour thành công${data.orderCode ? ` - ${data.orderCode}` : ''} | TourGo`,
+  ORDER_CREATED: (data, user) => {
+    const isDeposit = data.paymentType === 'DEPOSIT_30' || data.paymentType === 'DEPOSIT';
+    const details = [
+      ['Mã đơn', data.orderCode],
+      ['Tour', data.tourName],
+      ['Khởi hành', formatDate(data.departureDate)],
+      ['Hình thức thanh toán', isDeposit ? 'Đặt cọc 30%' : 'Thanh toán toàn bộ 100%'],
+      ['Tổng tiền', formatMoney(data.totalAmount)],
+    ];
+    if (isDeposit && data.depositAmount) {
+      details.push(['Tiền cọc đợt 1 (30%)', formatMoney(data.depositAmount)]);
+    }
+    if (data.paymentDeadline) {
+      details.push(['Hạn thanh toán phần còn lại', formatDate(data.paymentDeadline)]);
+    }
+    return {
+      subject: `🎉 Đặt tour thành công${data.orderCode ? ` - ${data.orderCode}` : ''} | TourGo`,
+      html: renderNotificationEmailLayout({
+        title: 'TourGo đã nhận đơn đặt tour của bạn',
+        intro: {
+          name: user.full_name,
+          message: isDeposit && data.paymentDeadline
+            ? `Đơn đặt tour của bạn đã được tạo theo hình thức đặt cọc 30%. Vui lòng thanh toán phần còn lại trước ngày ${formatDate(data.paymentDeadline)} để giữ chỗ.`
+            : 'Đơn đặt tour của bạn đã được tạo. Vui lòng kiểm tra thông tin và hoàn tất thanh toán để giữ chỗ.',
+        },
+        details,
+        ctaLabel: 'Xem đơn hàng',
+        ctaPath: orderPath(data),
+      }),
+    };
+  },
+
+  PAYMENT_REMINDER: (data, user) => ({
+    subject: `⏰ Nhắc hạn thanh toán phần còn lại${data.orderCode ? ` - ${data.orderCode}` : ''} | TourGo`,
     html: renderNotificationEmailLayout({
-      title: 'TourGo đã nhận đơn đặt tour của bạn',
+      title: 'Sắp đến hạn thanh toán phần còn lại',
       intro: {
         name: user.full_name,
-        message: 'Đơn đặt tour của bạn đã được tạo. Vui lòng kiểm tra thông tin và hoàn tất thanh toán để giữ chỗ.',
+        message: 'Đơn đặt tour đã cọc 30% của bạn sắp đến hạn thanh toán số dư còn lại. Vui lòng hoàn tất đúng hạn để đảm bảo giữ chỗ.',
       },
       details: [
         ['Mã đơn', data.orderCode],
         ['Tour', data.tourName],
-        ['Khởi hành', formatDate(data.departureDate)],
-        ['Tổng tiền', formatMoney(data.totalAmount)],
+        ['Số dư cần thanh toán', formatMoney(data.remainingAmount)],
+        ['Hạn thanh toán', formatDate(data.paymentDeadline)],
       ],
-      ctaLabel: 'Xem đơn hàng',
+      ctaLabel: 'Thanh toán ngay',
       ctaPath: orderPath(data),
+      accent: '#d97706',
     }),
   }),
 

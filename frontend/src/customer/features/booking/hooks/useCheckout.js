@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import axiosClient from '../shared/lib/api-client';
-import { getCustomerToken } from '../shared/constants/storageKeys';
-import { validateCustomerInfo, validateAllPassengers } from '../modules/checkout/components/checkoutValidation';
+import axiosClient from '../../../shared/lib/api-client';
+import { getCustomerToken } from '../../../shared/constants/storageKeys';
+import bookingApi from '../api/booking.api';
+import { validateCustomerInfo, validateAllPassengers } from '../components/checkoutValidation';
 import {
   createInitialPassengers,
   buildOrderPayload,
@@ -10,8 +11,8 @@ import {
   validateAndApplyCoupon,
   fetchBestCouponRecommendation,
   checkDepositEligibility,
-} from '../modules/checkout/components/checkoutHelpers';
-import { createZaloPayPayment } from '../modules/payment/paymentService';
+} from '../components/checkoutHelpers';
+import { createZaloPayPayment } from '../../../modules/payment/paymentService';
 
 export const useCheckout = () => {
   const location = useLocation();
@@ -57,7 +58,7 @@ export const useCheckout = () => {
         const loadedCustomer = await loadInitialCustomer(axiosClient);
         setCustomerInfo(loadedCustomer);
 
-        const cartRes = await axiosClient.get('/cart');
+        const cartRes = await bookingApi.getCart();
         const items = cartRes?.data?.items || [];
         const stateSelectedIds = location.state?.selectedItems;
 
@@ -72,8 +73,11 @@ export const useCheckout = () => {
           return;
         }
 
-        setSelectedCartItems(filtered);
-        const initialPassengers = createInitialPassengers(filtered, loadedCustomer);
+        // Q2 / HIGH-02: Bảo đảm mỗi đơn đặt tour chỉ chứa duy nhất 1 tour
+        const singleTourSelection = filtered.slice(0, 1);
+
+        setSelectedCartItems(singleTourSelection);
+        const initialPassengers = createInitialPassengers(singleTourSelection, loadedCustomer);
         setPassengers(initialPassengers);
         setUseBookerInfo(true);
       } catch (err) {
@@ -186,7 +190,7 @@ export const useCheckout = () => {
         setCouponMessage(`Đã áp dụng mã tốt nhất "${b.code}" (-${b.discount_percent}%). Giảm ${(b.discount_amount || 0).toLocaleString('vi-VN')} đ`);
         setCouponError(false);
       } else {
-        setCouponMessage('Chưa có mã giảm giá phù hợp cho các tour trong đơn.');
+        setCouponMessage('Chưa có mã giảm giá phù hợp cho tour trong đơn.');
         setCouponError(true);
       }
     } catch (err) {
@@ -229,7 +233,7 @@ export const useCheckout = () => {
 
     try {
       setSubmitting(true);
-      const res = await axiosClient.post('/orders', payload);
+      const res = await bookingApi.createOrder(payload);
       const order = res?.data;
       window.dispatchEvent(new Event('cartUpdated'));
 

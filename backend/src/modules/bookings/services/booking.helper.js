@@ -1,9 +1,9 @@
-const Tour = require('../tours/models/tour.model');
-const { resolveTourPrices } = require('../tours/services/tour.pricing');
-const departureService = require('../departures/services/departure.service');
-const departureSlotService = require('../departures/services/departure-slot.service');
-const Order = require('./order.model');
-const OrderLog = require('./orderLog.model');
+const Tour = require('../../tours/models/tour.model');
+const { resolveTourPrices } = require('../../tours/services/tour.pricing');
+const departureService = require('../../departures/services/departure.service');
+const departureSlotService = require('../../departures/services/departure-slot.service');
+const Order = require('../models/order.model');
+const OrderLog = require('../models/orderLog.model');
 
 /**
  * Sinh mã đơn hàng duy nhất: ORD-YYYYMMDD-XXXX (4 ký tự hex)
@@ -21,7 +21,6 @@ const generateOrderCode = () => {
 
 /**
  * Xây dựng danh sách order items kèm snapshot giá & thông tin từ DB
- * Xử lý chính xác giá 0đ (miễn phí em bé/trẻ em/khuyến mãi) bằng toán tử ??
  */
 const buildOrderItems = async (cartItems, departuresMap = {}) => {
   const tourIds = cartItems.map((item) => item.tour_id);
@@ -49,7 +48,6 @@ const buildOrderItems = async (cartItems, departuresMap = {}) => {
       throw err;
     }
 
-    // Giá 0đ là hợp lệ: ưu tiên sale_price nếu có thiết lập, fallback original_price ?? 0
     const { priceAdult, priceChild, priceBaby } = resolveTourPrices(tour);
 
     const qtyAdult = cartItem.quantity_adult ?? cartItem.quantity ?? 1;
@@ -90,7 +88,7 @@ const buildOrderItems = async (cartItems, departuresMap = {}) => {
 };
 
 /**
- * Giữ chỗ tạm trên TourDeparture (ủy quyền sang departure-slot.service.js — MED-02)
+ * Giữ chỗ tạm trên TourDeparture (ủy quyền sang departure-slot.service.js — MED-01/MED-02)
  */
 const reserveSlotsForOrderItems = async (orderItems, session) => {
   await departureSlotService.reserveSlotsForItems(orderItems, session);
@@ -98,7 +96,6 @@ const reserveSlotsForOrderItems = async (orderItems, session) => {
 
 /**
  * Gắn danh sách booking_customers vào order_item_id tương ứng
- * Kiểm tra chặt chẽ số lượng khách gửi lên phải khớp chính xác với số vé đặt
  */
 const mapBookingCustomers = (bookingCustomers, cartItems, order) => {
   const itemIdMap = {};
@@ -149,25 +146,23 @@ const mapBookingCustomers = (bookingCustomers, cartItems, order) => {
 };
 
 /**
- * Chuyển reserved → booked cho toàn bộ items trong đơn khi thanh toán thành công (MED-02)
+ * Chuyển reserved → booked cho toàn bộ items trong đơn khi thanh toán thành công (MED-01/MED-02)
  */
 const confirmSlotsForOrder = async (order) => {
   await departureSlotService.confirmSlotsForItems(order?.items || []);
 };
 
 /**
- * Giải phóng chỗ khi hủy đơn, đồng bộ mở lại trạng thái OPEN nếu có chỗ trống (MED-02)
+ * Giải phóng chỗ khi hủy đơn (MED-01/MED-02)
  */
 const releaseSlotsForOrder = async (order) => {
-  // Nếu đơn chưa thanh toán (chưa PAID và chưa DEPOSIT_PAID) thì giải phóng reserved_slots;
-  // nếu đã cọc (DEPOSIT_PAID) hoặc thanh toán đủ (PAID) thì confirmSlotsForOrder đã chuyển sang booked_slots (CRIT-06)
   const isReserved = !['PAID', 'DEPOSIT_PAID'].includes(order?.payment_status);
   await departureSlotService.releaseSlotsForItems(order?.items || [], { isReserved });
 };
 
 /**
  * Chuyển đơn quá hạn thanh toán sang "Chờ nhân viên xử lý" (AWAITING_STAFF)
- * Không tự động hủy, không tự động giải phóng slot (giữ chỗ chờ nhân viên quyết định)
+ * Chạy định kỳ qua expire-order.job.js (không chạy đồng bộ trong HTTP GET — MED-04)
  */
 const flagOverdueOrders = async () => {
   const now = new Date();

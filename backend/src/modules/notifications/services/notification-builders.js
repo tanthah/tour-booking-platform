@@ -8,15 +8,27 @@ const contentBuilders = {
   // ============================================================
   // CUSTOMER EVENTS
   // ============================================================
-  [EVENTS.ORDER_CREATED]: (data) => ({
-    title: 'Đặt tour thành công!',
-    body: `Đơn hàng #${data.orderCode} cho tour "${data.tourName}" đã được tạo thành công. Vui lòng hoàn tất thanh toán để xác nhận chỗ.`,
-    link: `/don-hang/${data.orderId}`,
-  }),
+  [EVENTS.ORDER_CREATED]: (data) => {
+    const isDeposit = data.paymentType === 'DEPOSIT_30' || data.paymentType === 'DEPOSIT';
+    const deadlineText = data.paymentDeadline
+      ? ` Hạn thanh toán phần còn lại: ${new Date(data.paymentDeadline).toLocaleDateString('vi-VN')}.`
+      : '';
+    return {
+      title: 'Đặt tour thành công!',
+      body: `Đơn hàng #${data.orderCode} cho tour "${data.tourName}" (${isDeposit ? 'Đặt cọc 30%' : 'Thanh toán 100%'}) đã được tạo thành công.${deadlineText} Vui lòng hoàn tất thanh toán để xác nhận chỗ.`,
+      link: `/don-hang/${data.orderId}`,
+    };
+  },
 
   [EVENTS.PAYMENT_SUCCESS]: (data) => ({
     title: 'Thanh toán thành công!',
     body: `Thanh toán ${data.paidAmount?.toLocaleString('vi-VN')}đ cho đơn #${data.orderCode} đã được xác nhận. Chúc bạn có chuyến đi vui vẻ!`,
+    link: `/don-hang/${data.orderId}`,
+  }),
+
+  [EVENTS.PAYMENT_REMINDER]: (data) => ({
+    title: 'Nhắc hạn thanh toán phần còn lại',
+    body: `Đơn hàng #${data.orderCode} cho tour "${data.tourName}" còn số dư ${data.remainingAmount?.toLocaleString('vi-VN')}đ cần thanh toán trước ngày ${data.paymentDeadline ? new Date(data.paymentDeadline).toLocaleDateString('vi-VN') : ''}.`,
     link: `/don-hang/${data.orderId}`,
   }),
 

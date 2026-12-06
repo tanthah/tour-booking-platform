@@ -1,18 +1,14 @@
 import { Container, Row, Col, Form, Spinner, Alert } from 'react-bootstrap';
-import PassengerItemForm from '../modules/checkout/components/PassengerItemForm';
-import CustomerInfoSection from '../modules/checkout/components/CustomerInfoSection';
-import PaymentMethodSection from '../modules/checkout/components/PaymentMethodSection';
-import CheckoutSummaryCard from '../modules/checkout/components/CheckoutSummaryCard';
-import ZaloPayQRModal from '../modules/checkout/components/ZaloPayQRModal';
+import PassengerItemForm from '../components/PassengerItemForm';
+import CustomerInfoSection from '../components/CustomerInfoSection';
+import PaymentMethodSection from '../components/PaymentMethodSection';
+import CheckoutSummaryCard from '../components/CheckoutSummaryCard';
+import ZaloPayQRModal from '../../../modules/checkout/components/ZaloPayQRModal';
 import useCheckout from '../hooks/useCheckout';
-import '../styles/checkout.css';
+import '../../../styles/checkout.css';
 
 /**
- * CheckoutPage - Trang Đặt Tour & Thanh Toán
- * - Tự động điền ngày sinh, CCCD của người đặt
- * - Duy nhất Khách 1 có thể dùng thông tin người đặt hoặc nhập thông tin mới
- * - Các khách 2, 3, 4,... mặc định nhập thông tin riêng
- * - Tóm tắt tour chứa ô nhập mã giảm giá và hiển thị đầy đủ thông tin
+ * CheckoutPage - Trang Đặt Tour & Thanh Toán (1 tour / đơn — Q2)
  */
 const CheckoutPage = () => {
   const {
@@ -51,7 +47,6 @@ const CheckoutPage = () => {
     handlePaymentSuccess,
     handleCloseZaloPayModal,
   } = useCheckout();
-
 
   if (loading) {
     return (

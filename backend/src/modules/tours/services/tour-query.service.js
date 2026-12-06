@@ -1,7 +1,7 @@
 const Tour = require('../models/tour.model');
 const Category = require('../models/category.model');
 const TourDeparture = require('../../departures/models/tourDeparture.model');
-const Order = require('../../order/order.model');
+const Order = require('../../bookings/models/order.model');
 const { buildMongoRegexFilter } = require('../../../common/utils/regex.util');
 
 const buildLocationRegex = (locationInput) => {

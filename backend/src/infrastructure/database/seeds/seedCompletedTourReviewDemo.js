@@ -17,7 +17,7 @@ const Role = require('../../../modules/rbac/models/role.model');
 const Category = require('../../../modules/category/category.model');
 const Tour = require('../../../modules/tour/tour.model');
 const TourDeparture = require('../../../modules/departures/models/tourDeparture.model');
-const Order = require('../../../modules/order/order.model');
+const Order = require('../../../modules/bookings/models/order.model');
 
 const DEMO_CUSTOMER = {
   email: 'khachhang.test@tourbooking.com',

@@ -5,7 +5,7 @@ const tourService = require('../../tours/services/tour-query.service');
  * Lấy orderService theo dạng lazy require để tránh phụ thuộc vòng lặp
  * giữa `order.service` -> `promotions/services/coupon.service` -> `coupon.helper`.
  */
-const getOrderService = () => require('../../order/order.service');
+const getOrderService = () => require('../../bookings/services/booking.service');
 
 /**
  * Xác định mùa du lịch từ ngày khởi hành (hoặc ngày hiện tại)

@@ -3,7 +3,7 @@ const JourneyStop = require('../models/journeyStop.model');
 const JourneyLog = require('../models/journeyLog.model');
 const Tour = require('../../tours/models/tour.model');
 const TourDeparture = require('../../departures/models/tourDeparture.model');
-const Order = require('../../order/order.model');
+const Order = require('../../bookings/models/order.model');
 const journeyNotificationService = require('./journey-notification.service');
 const {
   VALID_CUSTOMER_ORDER_STATUSES,

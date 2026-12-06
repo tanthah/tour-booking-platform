@@ -3,13 +3,13 @@ const dotenv = require('dotenv');
 dotenv.config();
 
 const { MONGO_URI } = require('../src/config/env');
-const Order = require('../src/modules/order/order.model');
+const Order = require('../src/modules/bookings/models/order.model');
 const Cart = require('../src/modules/cart/models/cart.model');
 const Tour = require('../src/modules/tour/tour.model');
 const TourDeparture = require('../src/modules/departures/models/tourDeparture.model');
 const User = require('../src/modules/user/user.model');
-const orderService = require('../src/modules/order/order.service');
-const orderHelper = require('../src/modules/order/order.helper');
+const orderService = require('../src/modules/bookings/services/booking.service');
+const orderHelper = require('../src/modules/bookings/services/booking.helper');
 
 async function testEdgeCases() {
   console.log('=== KIỂM THỬ 5 VẤN ĐỀ VÀ TRƯỜNG HỢP BIÊN ===\n');

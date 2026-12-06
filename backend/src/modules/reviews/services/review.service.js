@@ -1,5 +1,5 @@
 const Review = require('../models/review.model');
-const Order = require('../../order/order.model');
+const Order = require('../../bookings/models/order.model');
 const mongoose = require('mongoose');
 const { uploadToCloudinary } = require('../../../infrastructure/storage/upload.middleware');
 const { CLOUDINARY_FOLDERS } = require('../../../config/cloudinary.config');

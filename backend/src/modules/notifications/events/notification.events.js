@@ -14,6 +14,9 @@ const NOTIFICATION_EVENTS = {
   /** Thanh toán thành công */
   PAYMENT_SUCCESS: 'PAYMENT_SUCCESS',
 
+  /** Nhắc thanh toán phần còn lại trước mốc hạn D-16 (MED-04) */
+  PAYMENT_REMINDER: 'PAYMENT_REMINDER',
+
   /** Khách gửi yêu cầu hủy – xác nhận hệ thống đã nhận */
   CANCEL_REQUESTED: 'CANCEL_REQUESTED',
 

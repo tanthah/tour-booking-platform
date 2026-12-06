@@ -1,5 +1,5 @@
 import { getCustomerUser } from '../../../shared/constants/storageKeys';
-import { validateCouponCode, recommendBestCoupon } from '../../../features/promotions/api/promotions.api';
+import { validateCouponCode, recommendBestCoupon } from '../../promotions/api/promotions.api';
 
 /**
  * Helper functions cho Checkout flow
