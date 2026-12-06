@@ -1,4 +1,4 @@
-import axiosClient from '../../shared/lib/api-client';
+import axiosClient from '../../../shared/lib/api-client';
 
 /**
  * Gọi API Backend tạo giao dịch thanh toán ZaloPay (QR động / redirect)
@@ -32,8 +32,10 @@ export const getPaymentsByOrder = async (orderId) => {
   return res.data;
 };
 
-export default {
+const paymentApi = {
   createZaloPayPayment,
   getPaymentStatus,
   getPaymentsByOrder,
 };
+
+export default paymentApi;

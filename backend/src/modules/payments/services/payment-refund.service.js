@@ -1,17 +1,20 @@
-const Payment = require('./payment.model');
-const Order = require('../bookings/models/order.model');
-const OrderLog = require('../bookings/models/orderLog.model');
-const Refund = require('../order/refund.model');
+const Payment = require('../models/payment.model');
+const Order = require('../../bookings/models/order.model');
+const OrderLog = require('../../bookings/models/orderLog.model');
+const Refund = require('../../order/refund.model');
 const {
   refundZaloPayTransaction,
   getYYMMDD,
   getConfig,
-} = require('../../infrastructure/zalopay/zalopay.client');
-const { releaseSlotsForOrder } = require('../bookings/services/booking.helper');
-const couponService = require('../promotions/services/coupon.service');
+} = require('../../../infrastructure/zalopay/zalopay.client');
+const { releaseSlotsForOrder } = require('../../bookings/services/booking.helper');
+const couponService = require('../../promotions/services/coupon.service');
+const notificationService = require('../../notifications/services/notification.service');
+const EVENTS = require('../../notifications/events/notification.events');
 
 /**
- * Xử lý hoàn tiền qua ZaloPay API (chỉ Admin)
+ * Xử lý hoàn tiền qua ZaloPay Gateway API (HEAD_ONLY opt-in refund.process hoặc Admin)
+ * Bổ sung phát thông báo Web + Email EVENTS.REFUND_SUCCESS khi hoàn tiền thành công (MED-04)
  */
 async function processZaloPayRefund({ cancellationId, adminId, notes }) {
   let refund = await Refund.findById(cancellationId);
@@ -55,25 +58,47 @@ async function processZaloPayRefund({ cancellationId, adminId, notes }) {
   });
 
   if (refundRes.return_code === 1 || refundRes.return_code === 3) {
-    refund.status = refundRes.return_code === 1 ? 'COMPLETED' : 'PROCESSING';
+    const isCompleted = refundRes.return_code === 1;
+    refund.status = isCompleted ? 'COMPLETED' : 'PROCESSING';
     refund.transaction_id = refundRes.zp_refund_id ? String(refundRes.zp_refund_id) : m_refund_id;
     refund.approved_by = adminId;
     refund.approved_at = new Date();
-    if (refundRes.return_code === 1) refund.completed_at = new Date();
+    if (isCompleted) refund.completed_at = new Date();
     if (notes) refund.note = notes;
     await refund.save();
 
-    await Order.findByIdAndUpdate(refund.order_id, {
-      $set: { payment_status: 'REFUNDED' },
-    });
+    const updatedOrder = await Order.findByIdAndUpdate(
+      refund.order_id,
+      { $set: { payment_status: 'REFUNDED' } },
+      { new: true }
+    ).lean();
+
+    if (isCompleted) {
+      await Payment.findByIdAndUpdate(successfulPayment._id, {
+        $set: { status: 'refunded' },
+      }).catch(() => {});
+    }
 
     await OrderLog.create({
       order_id: refund.order_id,
       performed_by: adminId,
-      action: refundRes.return_code === 1 ? 'REFUND_COMPLETED' : 'REFUND_PROCESSING',
-      description: `Hoàn tiền ZaloPay ${refundRes.return_code === 1 ? 'thành công' : 'đang xử lý'}: ${refund.refund_amount.toLocaleString('vi-VN')} đ.`,
+      action: isCompleted ? 'REFUND_COMPLETED' : 'REFUND_PROCESSING',
+      description: `Hoàn tiền ZaloPay ${isCompleted ? 'thành công' : 'đang xử lý'}: ${refund.refund_amount.toLocaleString('vi-VN')} đ.`,
       metadata: { m_refund_id, zp_refund_id: refundRes.zp_refund_id, amount: refund.refund_amount },
     });
+
+    // MED-04: Phát thông báo Web + Email hoàn tiền thành công cho khách hàng
+    if (isCompleted && updatedOrder?.user_id) {
+      notificationService.sendCustomerNotification(EVENTS.REFUND_SUCCESS, updatedOrder.user_id, {
+        orderId: updatedOrder._id.toString(),
+        orderCode: updatedOrder.order_code,
+        refundAmount: refund.refund_amount,
+        paymentMethod: 'ZaloPay',
+        transactionId: refund.transaction_id,
+        recipientName: updatedOrder.customer_info?.full_name,
+        recipientEmail: updatedOrder.customer_info?.email,
+      });
+    }
 
     return {
       refund,
@@ -89,7 +114,7 @@ async function processZaloPayRefund({ cancellationId, adminId, notes }) {
 }
 
 /**
- * Quét và giải phóng các giao dịch pending đã hết hạn 15 phút
+ * Quét và giải phóng các giao dịch pending đã hết hạn 15 phút (CRIT-06)
  */
 async function expirePendingPayments() {
   const now = new Date();
@@ -101,29 +126,18 @@ async function expirePendingPayments() {
 
   for (const p of expiredPayments) {
     try {
-      // Chỉ cập nhật nếu giao dịch vẫn pending và đã hết hạn.
-      // Không dùng document.save() để tránh validate lại
-      // các trường bắt buộc của dữ liệu cũ.
       const updatedPayment = await Payment.findOneAndUpdate(
         {
           _id: p._id,
           status: 'pending',
           expires_at: { $lte: now },
         },
-        {
-          $set: { status: 'expired' },
-        },
-        {
-          new: true,
-          runValidators: false,
-        }
+        { $set: { status: 'expired' } },
+        { new: true, runValidators: false }
       );
 
-      // Giao dịch đã được xử lý bởi tiến trình khác.
       if (!updatedPayment) continue;
 
-      // Đồng bộ nguyên tử trạng thái đơn PENDING_PAYMENT (chưa thanh toán) sang CANCELLED
-      // khi mã QR hết hạn 15 phút để đảm bảo giải phóng chỗ & coupon đúng 1 lần, tránh rò rỉ slot (CRIT-06)
       const expiredOrder = await Order.findOneAndUpdate(
         {
           _id: p.order_id,
@@ -153,8 +167,7 @@ async function expirePendingPayments() {
           // Bỏ qua lỗi hoàn lượt coupon nếu đơn không dùng coupon
         }
 
-        const transactionId =
-          p.app_trans_id || `PAYMENT_ID:${p._id}`;
+        const transactionId = p.app_trans_id || `PAYMENT_ID:${p._id}`;
 
         await OrderLog.create({
           order_id: expiredOrder._id,
@@ -169,10 +182,7 @@ async function expirePendingPayments() {
         });
       }
     } catch (error) {
-      console.error(
-        `[Payment Expire Error] Payment ID: ${p._id}`,
-        error
-      );
+      console.error(`[Payment Expire Error] Payment ID: ${p._id}`, error);
     }
   }
 }
@@ -181,4 +191,3 @@ module.exports = {
   processZaloPayRefund,
   expirePendingPayments,
 };
-

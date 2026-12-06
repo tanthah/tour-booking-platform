@@ -1,4 +1,5 @@
 import axiosAdmin from '../../../shared/lib/api-client';
+import adminPaymentsApi from '../../payments/api/payments.api';
 
 const adminOrdersApi = {
   listOrders: (params) => axiosAdmin.get('/orders/admin/list', { params }),
@@ -12,7 +13,7 @@ const adminOrdersApi = {
   addOrderNote: (orderId, payload) => axiosAdmin.post(`/orders/admin/${orderId}/notes`, payload),
   refundAction: (refundId, action, payload) =>
     axiosAdmin.patch(`/orders/admin/refunds/${refundId}/${action}`, payload),
-  zaloPayRefund: (refundId) => axiosAdmin.post(`/payments/admin/refunds/${refundId}`),
+  zaloPayRefund: (refundId, payload) => adminPaymentsApi.processZaloPayRefund(refundId, payload),
 };
 
 export default adminOrdersApi;

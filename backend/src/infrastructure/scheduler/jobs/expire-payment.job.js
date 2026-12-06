@@ -1,5 +1,5 @@
 const { PAYMENT } = require('../../../config/business.config');
-const { expirePendingPayments } = require('../../../modules/payment/paymentRefund.service');
+const { expirePendingPayments } = require('../../../modules/payments/services/payment-refund.service');
 
 let isRunning = false;
 

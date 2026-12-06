@@ -3,7 +3,7 @@ import PassengerItemForm from '../components/PassengerItemForm';
 import CustomerInfoSection from '../components/CustomerInfoSection';
 import PaymentMethodSection from '../components/PaymentMethodSection';
 import CheckoutSummaryCard from '../components/CheckoutSummaryCard';
-import ZaloPayQRModal from '../../../modules/checkout/components/ZaloPayQRModal';
+import ZaloPayQRModal from '../../payment/components/ZaloPayQRModal';
 import useCheckout from '../hooks/useCheckout';
 import '../../../styles/checkout.css';
 

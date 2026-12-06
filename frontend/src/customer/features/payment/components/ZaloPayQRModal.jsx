@@ -1,12 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Modal, Button, Spinner, Alert, Badge } from 'react-bootstrap';
-import { getPaymentStatus } from '../../payment/paymentService';
-
-const formatSeconds = (sec) => {
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-};
+import { getPaymentStatus } from '../api/payment.api';
+import CountdownTimer from './CountdownTimer';
 
 const ZaloPayQRModal = ({
   show,
@@ -24,13 +19,15 @@ const ZaloPayQRModal = ({
   const amount = paymentData?.payment?.amount || 0;
   const paymentType = paymentData?.payment?.payment_type;
 
-  // Khởi tạo thời gian đếm ngược
+  // Khởi tạo thời gian đếm ngược & polling trạng thái thanh toán
   useEffect(() => {
     if (!show || !paymentData) return;
 
     setStatus('pending');
 
-    const expireTime = paymentData.expires_at ? new Date(paymentData.expires_at).getTime() : Date.now() + 15 * 60 * 1000;
+    const expireTime = paymentData.expires_at
+      ? new Date(paymentData.expires_at).getTime()
+      : Date.now() + 15 * 60 * 1000;
     const initialSeconds = Math.max(0, Math.floor((expireTime - Date.now()) / 1000));
     setRemainingSeconds(initialSeconds);
 
@@ -64,7 +61,7 @@ const ZaloPayQRModal = ({
           setStatus('expired');
         }
       } catch {
-        // Tiếp tục polling
+        // Tiếp tục polling nếu tạm mất mạng
       }
     }, 3000);
 
@@ -74,7 +71,7 @@ const ZaloPayQRModal = ({
     };
   }, [show, paymentId, paymentData, onPaymentSuccess]);
 
-  // Sinh QR Code Image từ URL ZaloPay (sử dụng QuickChart API hoặc API sinh QR chuẩn)
+  // Sinh QR Code Image từ URL ZaloPay
   const qrImageSrc = orderUrl
     ? `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(orderUrl)}`
     : null;
@@ -115,7 +112,9 @@ const ZaloPayQRModal = ({
         {status === 'expired' && (
           <div className="py-3">
             <Alert variant="warning" className="text-start">
-              <Alert.Heading style={{ fontSize: '1rem', fontWeight: 700 }}>Mã QR đã hết hạn (15 phút)</Alert.Heading>
+              <Alert.Heading style={{ fontSize: '1rem', fontWeight: 700 }}>
+                Mã QR đã hết hạn (15 phút)
+              </Alert.Heading>
               <p className="mb-0" style={{ fontSize: '0.9rem' }}>
                 Thời gian giữ chỗ tạm thời đã kết thúc. Vui lòng đóng cửa sổ này và tạo lượt thanh toán mới để hoàn tất đơn hàng.
               </p>
@@ -145,25 +144,16 @@ const ZaloPayQRModal = ({
                   style={{ width: '220px', height: '220px', display: 'block' }}
                 />
               ) : (
-                <div style={{ width: '220px', height: '220px' }} className="d-flex align-items-center justify-content-center">
+                <div
+                  style={{ width: '220px', height: '220px' }}
+                  className="d-flex align-items-center justify-content-center"
+                >
                   <Spinner animation="border" variant="primary" />
                 </div>
               )}
             </div>
 
-            <div className="mb-3">
-              <div style={{ fontSize: '0.85rem', color: '#64748b' }}>Mã QR sẽ hết hạn sau:</div>
-              <div
-                style={{
-                  fontSize: '1.5rem',
-                  fontWeight: 700,
-                  color: remainingSeconds < 180 ? '#dc2626' : '#2563eb',
-                  fontFamily: 'monospace',
-                }}
-              >
-                {formatSeconds(remainingSeconds)}
-              </div>
-            </div>
+            <CountdownTimer remainingSeconds={remainingSeconds} />
 
             <p style={{ fontSize: '0.875rem', color: '#475569' }} className="mb-3">
               Mở ứng dụng <strong>ZaloPay</strong> hoặc ứng dụng <strong>Ngân hàng</strong> bất kỳ để quét mã thanh toán.

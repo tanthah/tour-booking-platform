@@ -12,7 +12,7 @@ import {
   fetchBestCouponRecommendation,
   checkDepositEligibility,
 } from '../components/checkoutHelpers';
-import { createZaloPayPayment } from '../../../modules/payment/paymentService';
+import { createZaloPayPayment } from '../../payment/api/payment.api';
 
 export const useCheckout = () => {
   const location = useLocation();

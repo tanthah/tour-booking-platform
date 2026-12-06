@@ -16,6 +16,7 @@ export const ROUTE_PERMISSIONS = {
     PERMISSIONS.BOOKING_CANCEL_REVIEW,
     PERMISSIONS.REFUND_VIEW,
   ],
+  payments: PERMISSIONS.PAYMENT_VIEW,
   reviews: PERMISSIONS.REVIEW_MANAGE,
   articles: [PERMISSIONS.ARTICLE_VIEW, PERMISSIONS.ARTICLE_CREATE, PERMISSIONS.ARTICLE_UPDATE],
   articlesCreate: PERMISSIONS.ARTICLE_CREATE,
@@ -92,6 +93,13 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/orders',
     icon: 'ShoppingBag',
     required: ROUTE_PERMISSIONS.orders,
+  },
+  {
+    key: 'payments',
+    label: 'Quản lý Thanh toán',
+    to: '/admin/payments',
+    icon: 'CreditCard',
+    required: ROUTE_PERMISSIONS.payments,
   },
   {
     key: 'customers',
