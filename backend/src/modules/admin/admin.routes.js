@@ -12,6 +12,7 @@ const journeyAdminRoutes = require('../journeys/routes/admin-journeys.routes');
 const guideRoutes = require('../journeys/routes/admin-guides.routes');
 const adminDashboardRoutes = require('../dashboard/routes/admin-dashboard.routes');
 const adminPaymentsRoutes = require('../payments/routes/admin-payments.routes');
+const adminCancellationsRoutes = require('../cancellations/routes/admin-cancellations.routes');
 
 // Thống kê tổng quan & doanh thu: /api/admin/dashboard
 router.use('/dashboard', adminDashboardRoutes);
@@ -42,6 +43,9 @@ router.use('/journeys', journeyAdminRoutes);
 
 // Quản lý giao dịch thanh toán ZaloPay: /api/admin/payments
 router.use('/payments', adminPaymentsRoutes);
+
+// Quản lý Hủy tour 2 bước & Hoàn tiền: /api/admin/cancellations
+router.use('/cancellations', adminCancellationsRoutes);
 
 // Quản lý Hướng dẫn viên & Phân công nhiều HDV / Trưởng đoàn tạm thời (GĐ10): /api/admin/guides, /api/admin/departures/:id/guides
 router.use('/', guideRoutes);

@@ -1,19 +1,28 @@
-const Refund = require('./refund.model');
-const Order = require('./order.model');
-const OrderLog = require('./orderLog.model');
-const notificationService = require('../notifications/services/notification.service');
-const EVENTS = require('../notifications/events/notification.events');
+const Refund = require('../models/refund.model');
+const Order = require('../../bookings/models/order.model');
+const OrderLog = require('../../bookings/models/orderLog.model');
+const notificationService = require('../../notifications/services/notification.service');
+const EVENTS = require('../../notifications/events/notification.events');
+const { PERMISSIONS } = require('../../../common/constants/permission-keys');
 
 /**
- * Refund Service — Quản lý quy trình hoàn tiền theo 4 trạng thái
+ * Refund Service — Quản lý quy trình hoàn tiền theo 4 trạng thái (Phase 24)
  * PENDING → PROCESSING → COMPLETED / FAILED
  */
 
-const createRefund = async (orderId, userId, refundAmount, refundMethod, note = '') => {
+const createRefund = async (
+  orderId,
+  userId,
+  refundAmount,
+  refundMethod,
+  note = '',
+  extra = {}
+) => {
   if (refundAmount <= 0) return null;
 
   const refund = await Refund.create({
     order_id: orderId,
+    cancellation_request_id: extra.cancellation_request_id || null,
     user_id: userId,
     refund_amount: refundAmount,
     refund_method: refundMethod || 'COUNTER',
@@ -25,7 +34,11 @@ const createRefund = async (orderId, userId, refundAmount, refundMethod, note = 
     order_id: orderId,
     action: 'REFUND_CREATED',
     description: `Tạo yêu cầu hoàn tiền: ${refundAmount.toLocaleString('vi-VN')} đ qua ${refundMethod || 'COUNTER'}.`,
-    metadata: { refund_id: refund._id, refund_amount: refundAmount },
+    metadata: {
+      refund_id: refund._id,
+      refund_amount: refundAmount,
+      cancellation_request_id: extra.cancellation_request_id || null,
+    },
   });
 
   return refund;
@@ -80,7 +93,6 @@ const completeRefund = async (refundId, staffId, transactionId = null) => {
   if (transactionId) refund.transaction_id = transactionId;
   await refund.save();
 
-  // Đổi trạng thái thanh toán của đơn thành REFUNDED
   const order = await Order.findByIdAndUpdate(
     refund.order_id,
     { $set: { payment_status: 'REFUNDED' } },
@@ -95,7 +107,7 @@ const completeRefund = async (refundId, staffId, transactionId = null) => {
     metadata: { refund_id: refund._id, transaction_id: transactionId },
   });
 
-  // Thông báo hoàn tiền thành công cho khách
+  // Thông báo hoàn tiền thành công (Web + Email) cho khách hàng
   notificationService.sendCustomerNotification(EVENTS.REFUND_SUCCESS, refund.user_id, {
     orderId: refund.order_id.toString(),
     orderCode: order?.order_code || '',
@@ -122,6 +134,8 @@ const failRefund = async (refundId, staffId, note = '') => {
   if (note) refund.note = note;
   await refund.save();
 
+  const order = await Order.findById(refund.order_id).select('order_code').lean();
+
   await OrderLog.create({
     order_id: refund.order_id,
     performed_by: staffId,
@@ -129,6 +143,23 @@ const failRefund = async (refundId, staffId, note = '') => {
     description: `Hoàn tiền thất bại: ${note || 'Không xác định'}`,
     metadata: { refund_id: refund._id, note },
   });
+
+  notificationService.notifyAdminsByPermission(
+    [PERMISSIONS.REFUND_APPROVE, PERMISSIONS.REFUND_PROCESS],
+    {
+      eventType: EVENTS.ADMIN_REFUND_FAILED,
+      link: refund.cancellation_request_id
+        ? `/admin/cancellations/${refund.cancellation_request_id}`
+        : '/admin/cancellations',
+      metadata: {
+        orderId: refund.order_id.toString(),
+        orderCode: order?.order_code || '',
+        refundId: refund._id.toString(),
+        body: `Hoàn tiền cho đơn #${order?.order_code || ''} thất bại: ${note || 'Cần kiểm tra lại.'}`,
+      },
+      excludeUserId: staffId,
+    }
+  );
 
   return refund;
 };
@@ -140,9 +171,32 @@ const getRefundsByOrder = async (orderId) => {
     .lean();
 };
 
+/**
+ * Lấy lịch sử hoàn tiền của 1 đơn hàng có kiểm tra quyền sở hữu trong service (gỡ MED-01 khỏi controller)
+ */
+const getOrderRefundsForUser = async (orderId, userId, isStaffOrAdmin = false) => {
+  const order = await Order.findById(orderId).select('user_id').lean();
+  if (!order) {
+    const err = new Error('Đơn hàng không tồn tại.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const isOwner = Boolean(
+    userId && order.user_id && order.user_id.toString() === userId.toString()
+  );
+  if (!isOwner && !isStaffOrAdmin) {
+    const err = new Error('Bạn không có quyền xem thông tin hoàn tiền của đơn này.');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  return getRefundsByOrder(orderId);
+};
+
 const getAllRefundsAdmin = async (queryParams = {}) => {
-  const page = parseInt(queryParams.page, 10) || 1;
-  const limit = parseInt(queryParams.limit, 10) || 10;
+  const page = Math.max(1, parseInt(queryParams.page, 10) || 1);
+  const limit = Math.max(1, Math.min(100, parseInt(queryParams.limit, 10) || 10));
   const skip = (page - 1) * limit;
 
   const filter = {};
@@ -150,7 +204,8 @@ const getAllRefundsAdmin = async (queryParams = {}) => {
 
   const [refunds, total] = await Promise.all([
     Refund.find(filter)
-      .populate('order_id', 'order_code total_amount paid_amount customer_info')
+      .populate('order_id', 'order_code order_status total_amount paid_amount customer_info')
+      .populate('cancellation_request_id', 'status reason cancel_fee_percent')
       .populate('user_id', 'full_name email phone')
       .populate('approved_by', 'full_name email')
       .sort({ created_at: -1 })
@@ -160,7 +215,10 @@ const getAllRefundsAdmin = async (queryParams = {}) => {
     Refund.countDocuments(filter),
   ]);
 
-  return { refunds, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+  return {
+    refunds,
+    pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+  };
 };
 
 module.exports = {
@@ -169,6 +227,6 @@ module.exports = {
   completeRefund,
   failRefund,
   getRefundsByOrder,
+  getOrderRefundsForUser,
   getAllRefundsAdmin,
 };
-

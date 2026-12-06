@@ -112,20 +112,20 @@ const contentBuilders = {
 
   [EVENTS.ADMIN_CANCEL_REQUEST]: (data) => ({
     title: `Yêu cầu hủy đơn #${data.orderCode || ''}`.trim(),
-    body: `Khách hàng ${data.customerName || ''} đã hủy/yêu cầu hủy tour "${data.tourName || ''}". ${data.reason ? `Lý do: ${data.reason}` : ''}`.trim(),
-    link: '/admin/orders',
+    body: `Khách hàng ${data.customerName || ''} đã gửi yêu cầu hủy tour "${data.tourName || ''}". ${data.reason ? `Lý do: ${data.reason}` : ''}`.trim(),
+    link: data.cancellationRequestId ? `/admin/cancellations/${data.cancellationRequestId}` : '/admin/cancellations',
   }),
 
   [EVENTS.ADMIN_CANCEL_PENDING_APPROVAL]: (data) => ({
     title: `Chờ duyệt hủy đơn #${data.orderCode || ''}`.trim(),
     body: data.body || `Đơn hàng #${data.orderCode || ''} đang chờ phê duyệt hủy và hoàn tiền.`,
-    link: '/admin/orders',
+    link: data.cancellationRequestId ? `/admin/cancellations/${data.cancellationRequestId}` : '/admin/cancellations',
   }),
 
   [EVENTS.ADMIN_REFUND_FAILED]: (data) => ({
     title: `Hoàn tiền thất bại #${data.orderCode || ''}`.trim(),
     body: data.body || `Giao dịch hoàn tiền cho đơn #${data.orderCode || ''} gặp lỗi cần kiểm tra.`,
-    link: '/admin/orders',
+    link: data.cancellationRequestId ? `/admin/cancellations/${data.cancellationRequestId}` : '/admin/cancellations',
   }),
 
   [EVENTS.ADMIN_DEPARTURE_ALERT]: (data) => ({

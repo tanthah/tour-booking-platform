@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 
 /**
- * Refund Schema — Giao dịch hoàn tiền, liên kết đơn hàng gốc
+ * Refund Schema — Giao dịch hoàn tiền, liên kết đơn hàng gốc & yêu cầu hủy tour (Phase 24)
  * Trạng thái: PENDING → PROCESSING → COMPLETED | FAILED
  * Thời hạn xử lý: 7 ngày làm việc kể từ ngày duyệt
  */
@@ -11,6 +11,11 @@ const refundSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Order',
       required: [true, 'Order ID là bắt buộc'],
+    },
+    cancellation_request_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'CancellationRequest',
+      default: null,
     },
     user_id: {
       type: mongoose.Schema.Types.ObjectId,
@@ -82,7 +87,8 @@ const refundSchema = new mongoose.Schema(
 );
 
 refundSchema.index({ order_id: 1 });
+refundSchema.index({ cancellation_request_id: 1 });
 refundSchema.index({ status: 1 });
 
-const Refund = mongoose.model('Refund', refundSchema);
+const Refund = mongoose.models.Refund || mongoose.model('Refund', refundSchema);
 module.exports = Refund;

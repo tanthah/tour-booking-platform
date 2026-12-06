@@ -32,6 +32,8 @@ const adminBookingsRoutes = require('./modules/bookings/routes/admin-bookings.ro
 const webhookPaymentsRoutes = require('./modules/payments/routes/webhook-payments.routes');
 const customerPaymentsRoutes = require('./modules/payments/routes/customer-payments.routes');
 const adminPaymentsRoutes = require('./modules/payments/routes/admin-payments.routes');
+const customerCancellationsRoutes = require('./modules/cancellations/routes/customer-cancellations.routes');
+const adminCancellationsRoutes = require('./modules/cancellations/routes/admin-cancellations.routes');
 const errorHandlerMiddleware = require('./common/middlewares/error-handler.middleware');
 
 const app = express();
@@ -75,6 +77,8 @@ app.use('/api/v1/admin/bookings', adminBookingsRoutes);
 app.use('/api/v1/webhooks/zalopay', webhookPaymentsRoutes);
 app.use('/api/v1/customer/payments', customerPaymentsRoutes);
 app.use('/api/v1/admin/payments', adminPaymentsRoutes);
+app.use('/api/v1/customer/cancellations', customerCancellationsRoutes);
+app.use('/api/v1/admin/cancellations', adminCancellationsRoutes);
 
 // Route Health Check để kiểm tra trạng thái hoạt động của Server
 app.get('/health', (req, res) => {

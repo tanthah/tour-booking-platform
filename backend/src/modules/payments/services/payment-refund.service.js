@@ -1,7 +1,7 @@
 const Payment = require('../models/payment.model');
 const Order = require('../../bookings/models/order.model');
 const OrderLog = require('../../bookings/models/orderLog.model');
-const Refund = require('../../order/refund.model');
+const Refund = require('../../cancellations/models/refund.model');
 const {
   refundZaloPayTransaction,
   getYYMMDD,

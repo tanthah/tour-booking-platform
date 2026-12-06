@@ -1,5 +1,5 @@
 const Order = require('../../bookings/models/order.model');
-const Refund = require('../../order/refund.model');
+const Refund = require('../../cancellations/models/refund.model');
 const Tour = require('../../tour/tour.model');
 const User = require('../../user/user.model');
 const Role = require('../../rbac/models/role.model');

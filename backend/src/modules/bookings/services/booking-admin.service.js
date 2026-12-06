@@ -1,7 +1,7 @@
 const Order = require('../models/order.model');
 const OrderLog = require('../models/orderLog.model');
 const couponService = require('../../promotions/services/coupon.service');
-const refundService = require('../../order/refund.service');
+const refundService = require('../../cancellations/services/refund.service');
 const { confirmSlotsForOrder, releaseSlotsForOrder } = require('./booking.helper');
 const { getCancelFeePercent, calculateRefundAmount } = require('./booking.policy');
 const notificationService = require('../../notifications/services/notification.service');

@@ -3,9 +3,9 @@ const Order = require('../models/order.model');
 const OrderLog = require('../models/orderLog.model');
 const cartService = require('../../cart/services/cart.service');
 const couponService = require('../../promotions/services/coupon.service');
-const refundService = require('../../order/refund.service');
+const cancellationService = require('../../cancellations/services/cancellation.service');
 const bookingAdminService = require('./booking-admin.service');
-const { getBookingPolicy, getCancelFeePercent, calculateRefundAmount } = require('./booking.policy');
+const { getBookingPolicy } = require('./booking.policy');
 const {
   generateOrderCode,
   buildOrderItems,
@@ -255,94 +255,11 @@ const getOrderDetail = async (userId, orderId, userRoles) => {
   return order;
 };
 
+/**
+ * Ủy quyền hủy đơn sang module cancellations theo quy trình 2 bước (Phase 24 - Q3)
+ */
 const cancelOrder = async (userId, orderId, cancelReason) => {
-  const order = await Order.findById(orderId);
-  if (!order) {
-    const err = new Error('Đơn hàng không tồn tại.');
-    err.statusCode = 404;
-    throw err;
-  }
-
-  if (order.user_id.toString() !== userId.toString()) {
-    const err = new Error('Bạn không có quyền hủy đơn hàng này.');
-    err.statusCode = 403;
-    throw err;
-  }
-
-  if (order.order_status === 'AWAITING_STAFF') {
-    const err = new Error('Đơn hàng đang chờ nhân viên xử lý, vui lòng liên hệ bộ phận hỗ trợ.');
-    err.statusCode = 400;
-    throw err;
-  }
-
-  if (['CANCELLED', 'COMPLETED'].includes(order.order_status)) {
-    const err = new Error('Đơn hàng đã hoàn thành hoặc đã bị hủy trước đó.');
-    err.statusCode = 400;
-    throw err;
-  }
-
-  const earliestDate = order.items?.reduce((earliest, it) => {
-    if (!it.departure_date) return earliest;
-    const d = new Date(it.departure_date);
-    return !earliest || d < earliest ? d : earliest;
-  }, null);
-
-  const feePercent = earliestDate ? getCancelFeePercent(earliestDate) : 100;
-  const { cancelFeeAmount, refundAmount } = calculateRefundAmount(order.paid_amount, order.total_amount, feePercent);
-
-  order.order_status = 'CANCELLED';
-  order.cancel_type = 'CUSTOMER';
-  order.cancel_reason = cancelReason || 'Khách hàng tự hủy';
-  order.cancel_fee_percent = feePercent;
-  order.cancel_fee_amount = cancelFeeAmount;
-  await order.save();
-
-  await releaseSlotsForOrder(order);
-  await couponService.releaseCouponReservation(order._id);
-
-  let refund = null;
-  if (refundAmount > 0) {
-    refund = await refundService.createRefund(
-      order._id,
-      userId,
-      refundAmount,
-      order.payment_method,
-      `Khách tự hủy: hoàn ${refundAmount.toLocaleString('vi-VN')} đ (phí hủy ${feePercent}%)`
-    );
-  }
-
-  await OrderLog.create({
-    order_id: order._id,
-    performed_by: userId,
-    action: 'CANCEL_REQUESTED',
-    description: `Khách hủy đơn hàng. Phí hủy ${feePercent}% (${cancelFeeAmount.toLocaleString('vi-VN')} đ), Hoàn lại ${refundAmount.toLocaleString('vi-VN')} đ.`,
-    metadata: { feePercent, cancelFeeAmount, refundAmount },
-  });
-
-  const firstTourName = order.items?.[0]?.tour_name || 'Tour du lịch';
-  notificationService.sendCustomerNotification(EVENTS.CANCEL_REQUESTED, userId, {
-    orderId: order._id.toString(),
-    orderCode: order.order_code,
-    tourName: firstTourName,
-    reason: order.cancel_reason,
-    recipientName: order.customer_info?.full_name,
-    recipientEmail: order.customer_info?.email,
-  });
-
-  notificationService
-    .notifyAdminsByPermission([PERMISSIONS.BOOKING_CANCEL_REVIEW, PERMISSIONS.BOOKING_MANAGE], {
-      eventType: EVENTS.ADMIN_CANCEL_REQUEST,
-      metadata: {
-        orderId: order._id.toString(),
-        orderCode: order.order_code,
-        tourName: firstTourName,
-        customerName: order.customer_info?.full_name || 'Khách hàng',
-        reason: order.cancel_reason,
-      },
-    })
-    .catch(() => {});
-
-  return { order, refundAmount, cancelFeeAmount, refund };
+  return cancellationService.requestCancellation(userId, orderId, cancelReason);
 };
 
 /**

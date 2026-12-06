@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const adminBookingsController = require('../controllers/admin-bookings.controller');
-const refundController = require('../../order/refund.controller');
+const adminCancellationsController = require('../../cancellations/controllers/admin-cancellations.controller');
 const { authenticate } = require('../../../common/middlewares/auth.middleware');
 const { requireStaffOrAdmin } = require('../../../common/middlewares/role.middleware');
 const requirePermission = require('../../../common/middlewares/permission.middleware');
@@ -25,26 +25,26 @@ router.get(
   adminBookingsController.getAllOrdersAdmin
 );
 
-// Danh sách & xử lý hoàn tiền (sẽ tách sang module cancellations ở Phase 24)
+// Alias tương thích ngược danh sách & xử lý hoàn tiền (ủy quyền sang module cancellations — Phase 24)
 router.get(
   '/refunds',
   requirePermission(PERMISSIONS.REFUND_VIEW),
-  refundController.getAllRefundsAdmin
+  adminCancellationsController.getAllRefundsAdmin
 );
 router.patch(
   '/refunds/:refundId/process',
   requirePermission(PERMISSIONS.REFUND_PROCESS),
-  refundController.processRefund
+  adminCancellationsController.processRefund
 );
 router.patch(
   '/refunds/:refundId/complete',
   requirePermission(PERMISSIONS.REFUND_PROCESS),
-  refundController.completeRefund
+  adminCancellationsController.completeRefund
 );
 router.patch(
   '/refunds/:refundId/fail',
   requirePermission(PERMISSIONS.REFUND_PROCESS),
-  refundController.failRefund
+  adminCancellationsController.failRefund
 );
 
 // Chi tiết 1 đơn hàng cho Admin

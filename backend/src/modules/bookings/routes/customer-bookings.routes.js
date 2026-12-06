@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const customerBookingsController = require('../controllers/customer-bookings.controller');
-const refundController = require('../../order/refund.controller');
+const customerCancellationsController = require('../../cancellations/controllers/customer-cancellations.controller');
 const { authenticate } = require('../../../common/middlewares/auth.middleware');
 const validate = require('../../../common/middlewares/validate.middleware');
 const {
@@ -17,8 +17,9 @@ router.post('/', authenticate, checkoutValidation, validate, customerBookingsCon
 // Lịch sử đơn hàng của tôi
 router.get('/', authenticate, listOrdersQueryValidation, validate, customerBookingsController.getMyOrders);
 
-// Lịch sử hoàn tiền của một đơn (sẽ tách sang Phase 24)
-router.get('/:id/refunds', authenticate, getOrderByIdValidation, validate, refundController.getOrderRefunds);
+// Lịch sử hoàn tiền & yêu cầu hủy của một đơn (ủy quyền sang module cancellations — Phase 24)
+router.get('/:id/refunds', authenticate, getOrderByIdValidation, validate, customerCancellationsController.getOrderRefunds);
+router.get('/:id/cancellations', authenticate, getOrderByIdValidation, validate, customerCancellationsController.getOrderCancellations);
 
 // Xem nhật ký xử lý của đơn (kiểm soát IDOR & ẩn STAFF_NOTE với khách)
 router.get('/:id/logs', authenticate, getOrderByIdValidation, validate, customerBookingsController.getOrderLogs);
@@ -26,7 +27,7 @@ router.get('/:id/logs', authenticate, getOrderByIdValidation, validate, customer
 // Chi tiết đơn hàng
 router.get('/:id', authenticate, getOrderByIdValidation, validate, customerBookingsController.getOrderDetail);
 
-// Khách tự hủy đơn
-router.patch('/:id/cancel', authenticate, cancelOrderValidation, validate, customerBookingsController.cancelOrder);
+// Khách gửi yêu cầu hủy đơn (quy trình 2 bước — Phase 24, Q3)
+router.patch('/:id/cancel', authenticate, cancelOrderValidation, validate, customerCancellationsController.requestCancelOrder);
 
 module.exports = router;

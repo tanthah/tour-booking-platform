@@ -17,6 +17,12 @@ export const ROUTE_PERMISSIONS = {
     PERMISSIONS.REFUND_VIEW,
   ],
   payments: PERMISSIONS.PAYMENT_VIEW,
+  cancellations: [
+    PERMISSIONS.BOOKING_CANCEL_REVIEW,
+    PERMISSIONS.REFUND_VIEW,
+    PERMISSIONS.REFUND_APPROVE,
+    PERMISSIONS.REFUND_PROCESS,
+  ],
   reviews: PERMISSIONS.REVIEW_MANAGE,
   articles: [PERMISSIONS.ARTICLE_VIEW, PERMISSIONS.ARTICLE_CREATE, PERMISSIONS.ARTICLE_UPDATE],
   articlesCreate: PERMISSIONS.ARTICLE_CREATE,
@@ -100,6 +106,13 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/payments',
     icon: 'CreditCard',
     required: ROUTE_PERMISSIONS.payments,
+  },
+  {
+    key: 'cancellations',
+    label: 'Hủy tour & Hoàn tiền',
+    to: '/admin/cancellations',
+    icon: 'RotateCcw',
+    required: ROUTE_PERMISSIONS.cancellations,
   },
   {
     key: 'customers',

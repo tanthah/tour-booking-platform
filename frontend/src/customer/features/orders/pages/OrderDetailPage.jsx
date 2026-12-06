@@ -2,9 +2,11 @@ import { useState, useEffect, useCallback } from 'react';
 import { Container, Row, Col, Spinner, Alert, Badge } from 'react-bootstrap';
 import { useParams, useLocation, Link, useNavigate } from 'react-router-dom';
 import ordersApi from '../api/orders.api';
+import cancellationApi from '../../cancellation/api/cancellation.api';
 import { createZaloPayPayment, getPaymentsByOrder } from '../../payment/api/payment.api';
 import ZaloPayQRModal from '../../payment/components/ZaloPayQRModal';
-import OrderCancelModal from '../../../modules/order/components/OrderCancelModal';
+import CancelRequestDialog from '../../cancellation/components/CancelRequestDialog';
+import RefundTracker from '../../cancellation/components/RefundTracker';
 import OrderPaymentHistory from '../components/OrderPaymentHistory';
 import OrderItemsList from '../components/OrderItemsList';
 
@@ -15,6 +17,7 @@ const OrderDetailPage = () => {
 
   const [order, setOrder] = useState(null);
   const [refunds, setRefunds] = useState([]);
+  const [cancellationRequests, setCancellationRequests] = useState([]);
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
@@ -29,13 +32,14 @@ const OrderDetailPage = () => {
   const fetchOrder = useCallback(async () => {
     try {
       setLoading(true);
-      const [orderRes, refundRes, paymentRes] = await Promise.all([
+      const [orderRes, cancelRes, paymentRes] = await Promise.all([
         ordersApi.getOrderDetail(id),
-        ordersApi.getOrderRefunds(id).catch(() => ({ data: [] })),
+        cancellationApi.getOrderCancellations(id).catch(() => ({ data: { cancellationRequests: [], refunds: [] } })),
         getPaymentsByOrder(id).catch(() => []),
       ]);
       setOrder(orderRes?.data || null);
-      setRefunds(refundRes?.data || []);
+      setCancellationRequests(cancelRes?.data?.cancellationRequests || []);
+      setRefunds(cancelRes?.data?.refunds || []);
       setPayments(Array.isArray(paymentRes) ? paymentRes : paymentRes?.data || []);
     } catch (err) {
       setErrorMsg(err.message || 'Không thể tải thông tin đơn hàng.');
@@ -78,20 +82,21 @@ const OrderDetailPage = () => {
     const fee = diffDays > 20 ? 3 : diffDays >= 16 ? 25 : diffDays >= 11 ? 50 : diffDays >= 6 ? 75 : 100;
     const feeAmount = Math.round((order.total_amount * fee) / 100);
     const refundAmount = Math.max(0, (order.paid_amount || 0) - feeAmount);
-    return { feePercent: fee, feeAmount, refundAmount, diffDays };
+    return { feePercent: fee, feeAmount, refundAmount, diffDays, paidAmount: order.paid_amount || 0 };
   };
 
   const handleConfirmCancel = async () => {
     try {
       setCancelling(true);
-      await ordersApi.cancelOrder(id, {
-        cancel_reason: cancelReasonInput.trim() || 'Khách hàng tự hủy trên hệ thống',
+      await cancellationApi.requestCancellation(id, {
+        cancel_reason: cancelReasonInput.trim() || 'Khách hàng yêu cầu hủy tour trên hệ thống',
       });
-      setSuccessMsg('Đã hủy đơn hàng thành công.');
+      setSuccessMsg('Đã gửi yêu cầu hủy tour thành công. Nhân viên sẽ tiếp nhận kiểm tra và phản hồi sớm nhất.');
       setShowCancelModal(false);
+      setCancelReasonInput('');
       fetchOrder();
     } catch (err) {
-      setErrorMsg(err.message || 'Không thể hủy đơn hàng.');
+      setErrorMsg(err.message || 'Không thể gửi yêu cầu hủy tour.');
     } finally {
       setCancelling(false);
     }
@@ -115,7 +120,12 @@ const OrderDetailPage = () => {
   }
 
   const cancelEst = getCancelEstimate();
-  const canCancel = ['PENDING_PAYMENT', 'DEPOSIT_CONFIRMED', 'CONFIRMED'].includes(order.order_status);
+  const hasActiveCancelRequest = cancellationRequests.some((r) =>
+    ['PENDING_REVIEW', 'REVIEWED'].includes(r.status)
+  );
+  const canCancel =
+    ['PENDING_PAYMENT', 'DEPOSIT_CONFIRMED', 'CONFIRMED'].includes(order.order_status) &&
+    !hasActiveCancelRequest;
   const canPay = (order.order_status === 'PENDING_PAYMENT' || order.order_status === 'DEPOSIT_CONFIRMED') && (order.remaining_amount > 0 || order.paid_amount === 0);
 
   return (
@@ -176,6 +186,8 @@ const OrderDetailPage = () => {
               </div>
             </div>
 
+            <RefundTracker cancellationRequests={cancellationRequests} refunds={refunds} />
+
             <OrderPaymentHistory payments={payments} refunds={refunds} />
           </Col>
 
@@ -233,6 +245,21 @@ const OrderDetailPage = () => {
                 </Link>
               )}
 
+              {hasActiveCancelRequest && (
+                <div
+                  className="p-2 mb-2 rounded text-center"
+                  style={{
+                    background: '#fef3c7',
+                    border: '1px solid #fde68a',
+                    color: '#92400e',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                  }}
+                >
+                  Đơn hàng đang có yêu cầu hủy chờ duyệt
+                </div>
+              )}
+
               {canCancel && (
                 <button
                   type="button"
@@ -241,7 +268,7 @@ const OrderDetailPage = () => {
                   onClick={() => setShowCancelModal(true)}
                   disabled={cancelling}
                 >
-                  Hủy Đơn Hàng
+                  Gửi Yêu Cầu Hủy Tour
                 </button>
               )}
 
@@ -268,7 +295,7 @@ const OrderDetailPage = () => {
         }}
       />
 
-      <OrderCancelModal
+      <CancelRequestDialog
         show={showCancelModal}
         onHide={() => setShowCancelModal(false)}
         cancelEst={cancelEst}

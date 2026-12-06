@@ -16,6 +16,8 @@ import OrderManagementPage from '../features/orders/pages/OrderManagementPage';
 import OrderDetailPage from '../features/orders/pages/OrderDetailPage';
 import TransactionListPage from '../features/payments/pages/TransactionListPage';
 import TransactionDetailPage from '../features/payments/pages/TransactionDetailPage';
+import CancelRequestListPage from '../features/cancellations/pages/CancelRequestListPage';
+import CancelRequestDetailPage from '../features/cancellations/pages/CancelRequestDetailPage';
 import SettingsPage from '../features/settings/pages/SettingsPage';
 import Coupons from '../features/promotions/pages/CouponManagement';
 import CouponForm from '../features/promotions/pages/CouponForm';
@@ -82,6 +84,10 @@ export default function AdminRouter() {
           {/* Quản lý Thanh toán ZaloPay (Phase 23 - HIGH-03, II.5 #1, #2) */}
           <Route path="payments" element={guard(ROUTE_PERMISSIONS.payments, <TransactionListPage />)} />
           <Route path="payments/:id" element={guard(ROUTE_PERMISSIONS.payments, <TransactionDetailPage />)} />
+
+          {/* Quản lý Hủy tour 2 bước & Hoàn tiền (Phase 24 - HIGH-03, Q3, II.5 #3–7) */}
+          <Route path="cancellations" element={guard(ROUTE_PERMISSIONS.cancellations, <CancelRequestListPage />)} />
+          <Route path="cancellations/:id" element={guard(ROUTE_PERMISSIONS.cancellations, <CancelRequestDetailPage />)} />
 
           {/* Quản lý Đánh giá Tour */}
           <Route path="reviews" element={guard(ROUTE_PERMISSIONS.reviews, <ReviewManagementPage />)} />

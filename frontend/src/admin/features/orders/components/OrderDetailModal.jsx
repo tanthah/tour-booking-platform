@@ -243,6 +243,18 @@ function OrderDetailModal({ order, updating, onClose, onUpdateStatus }) {
 
       {activeTab === 'REFUNDS' && (
         <div style={{ fontSize: '13px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}>
+            <button
+              type="button"
+              className="btn btn-outline-primary btn-sm"
+              onClick={() => {
+                onClose();
+                navigate('/admin/cancellations');
+              }}
+            >
+              Mở trang Hủy tour &amp; Hoàn tiền →
+            </button>
+          </div>
           {refunds.length === 0 ? <p>Chưa có yêu cầu hoàn tiền nào cho đơn này.</p> : refunds.map((rf) => (
             <div key={rf._id} style={{ border: '1px solid #e2e8f0', borderRadius: '8px', padding: '12px', marginBottom: '10px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
