@@ -57,26 +57,12 @@ const HeroBanner = ({ banners = [] }) => {
   };
 
   return (
-    <>
-      {/* Floating Social Bar */}
-      <div className="floating-social-bar d-none d-md-flex">
-        <a href="https://facebook.com" target="_blank" rel="noreferrer" className="floating-social-btn" title="Facebook">
-          <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" /></svg>
-        </a>
-        <a href="https://whatsapp.com" target="_blank" rel="noreferrer" className="floating-social-btn" title="WhatsApp">
-          <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.301-.15-1.78-.878-2.056-.979-.276-.1-.476-.15-.676.15-.2.301-.776.979-.952 1.18-.176.2-.351.226-.652.075-.3-.15-1.267-.467-2.413-1.488-.893-.795-1.496-1.777-1.671-2.078-.176-.301-.019-.464.132-.614.135-.135.301-.351.451-.526.15-.176.2-.301.301-.502.1-.2.05-.376-.025-.526-.075-.15-.676-1.63-.927-2.233-.245-.587-.494-.508-.676-.517-.175-.01-.376-.01-.577-.01-.2 0-.526.075-.802.376-.276.301-1.053 1.029-1.053 2.508 0 1.479 1.078 2.908 1.229 3.109.15.2 2.122 3.24 5.14 4.544.718.31 1.279.496 1.716.634.721.23 1.378.197 1.897.12.578-.087 1.78-.727 2.03-1.43.25-.703.25-1.305.176-1.43-.075-.126-.276-.201-.577-.352z" /></svg>
-        </a>
-        <a href="https://youtube.com" target="_blank" rel="noreferrer" className="floating-social-btn" title="YouTube">
-          <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" /></svg>
-        </a>
-      </div>
-
-      {/* 01. Banner Carousel & Tìm kiếm Tour */}
-      <section
-        className="hero-section"
-        onMouseEnter={() => setIsBannerHovered(true)}
-        onMouseLeave={() => setIsBannerHovered(false)}
-      >
+    /* 01. Banner Carousel & Tìm kiếm Tour */
+    <section
+      className="hero-section customer-boxed-banner"
+      onMouseEnter={() => setIsBannerHovered(true)}
+      onMouseLeave={() => setIsBannerHovered(false)}
+    >
         <div className="hero-slides-layer" aria-hidden="true">
           {activeBanners.map((banner, index) => (
             <div
@@ -177,7 +163,6 @@ const HeroBanner = ({ banners = [] }) => {
           </div>
         </Container>
       </section>
-    </>
   );
 };
 

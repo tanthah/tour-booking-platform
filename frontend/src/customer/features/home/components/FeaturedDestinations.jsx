@@ -9,9 +9,11 @@ import {
   Compass,
   Globe,
   Landmark,
+  MapPin,
   Plane,
   Sun,
 } from 'lucide-react';
+import SectionHeader from './SectionHeader';
 
 const DESTINATION_ICONS = [Compass, Landmark, Plane, Building2, Sun, Globe];
 
@@ -96,6 +98,12 @@ const FeaturedDestinations = ({ destinations = [], loading = false }) => {
   return (
     <section className="home-section pt-4">
       <Container>
+        <SectionHeader
+          icon={<MapPin size={20} />}
+          iconTone="orange"
+          title="Khám phá điểm đến"
+        />
+
         {loading ? (
           <div className="text-center py-4">
             <Spinner animation="border" variant="warning" />

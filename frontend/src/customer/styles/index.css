@@ -94,6 +94,80 @@ a:hover {
   transform: scale(1.03);
 }
 
+/* Khung banner chuẩn đồng bộ với TourListPage (.tour-page-banner) khi zoom Ctrl + / Ctrl - */
+.customer-boxed-banner {
+  width: 100%;
+  max-width: calc(100% - 16px);
+  margin-left: auto;
+  margin-right: auto;
+  border-radius: 18px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+
+@media (min-width: 576px) {
+  .customer-boxed-banner {
+    max-width: 580px;
+  }
+}
+
+@media (min-width: 768px) {
+  .customer-boxed-banner {
+    max-width: 780px;
+  }
+}
+
+@media (min-width: 992px) {
+  .customer-boxed-banner {
+    max-width: 1040px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .customer-boxed-banner {
+    max-width: 1220px;
+  }
+}
+
+@media (min-width: 1400px) {
+  .customer-boxed-banner {
+    max-width: 1400px;
+  }
+}
+
+/* Floating Social Bar (hiển thị toàn bộ website Khách hàng) */
+.floating-social-bar {
+  position: fixed;
+  right: 12px;
+  top: 80%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background-color: #ea580c;
+  padding: 8px 6px;
+  border-radius: 12px;
+  z-index: 99;
+  box-shadow: 0 6px 18px rgba(234, 88, 12, 0.35);
+}
+
+.floating-social-btn {
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+  text-decoration: none;
+}
+
+.floating-social-btn:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
 /* Shared Tour Card Styles */
 .tour-card-item {
   background: #ffffff;

@@ -4,7 +4,7 @@ const asyncHandler = require('../../../common/utils/async-handler');
 
 /**
  * GET /api/tours/public
- * Lấy danh sách Tour đang ACTIVE (phân trang, lọc ngày/điểm đi/giá, tìm kiếm, sắp xếp)
+ * Lấy danh sách Tour đang ACTIVE (phân trang, lọc ngày khởi hành/giá, tìm kiếm, sắp xếp)
  */
 const getPublishedTours = asyncHandler(async (req, res) => {
   const result = await tourQueryService.getPublishedTours(req.query);

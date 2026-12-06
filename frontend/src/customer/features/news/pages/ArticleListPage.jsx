@@ -72,10 +72,10 @@ function ArticleListPage() {
   const heroArticle = featuredArticles.length > 0 ? featuredArticles[0] : null;
 
   return (
-    <div className="article-list-page pb-5" style={{ backgroundColor: '#f8fafc' }}>
+    <div className="article-list-page pt-3 pb-5" style={{ backgroundColor: '#f8fafc' }}>
       {/* 1. Hero Banner */}
       <div
-        className="article-hero-banner text-white py-5 mb-4 position-relative"
+        className="article-hero-banner customer-boxed-banner text-white py-5 mb-4 position-relative"
         style={{
           background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #ea580c 100%)',
           minHeight: '260px',

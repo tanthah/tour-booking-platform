@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import Header from '../layouts/Header';
 import Footer from '../layouts/Footer';
+import FloatingSocialBar from '../layouts/FloatingSocialBar';
 import AuthModal from '../features/auth/components/AuthModal';
 import useAuthModal from '../features/auth/hooks/useAuthModal';
 import apiClient from '../shared/lib/api-client';
@@ -71,6 +72,7 @@ export default function CustomerApp() {
         <div style={{ paddingTop: '102px', minHeight: 'calc(100vh - 350px)' }}>
           <CustomerRouter user={user} setUser={setUser} settings={settings} />
         </div>
+        <FloatingSocialBar settings={settings} />
         <Footer settings={settings} />
       </CustomerProviders>
 

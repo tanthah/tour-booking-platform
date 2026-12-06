@@ -20,7 +20,7 @@ import '../../../styles/tour.css';
 
 /**
  * TourListPage Component - Trang Danh sách Tour (Tour Trong Nước / Nước Ngoài / Tất cả)
- * Hỗ trợ lọc kết hợp departure_date, departure_location, khoảng giá, từ khóa an toàn và sắp xếp popular/giá/ngày.
+ * Hỗ trợ lọc kết hợp departure_date, khoảng giá, từ khóa an toàn, phân trang hiển thị thêm 12 tour và sắp xếp popular/giá/ngày.
  */
 const TourListPage = ({ categoryType }) => {
   const location = useLocation();
@@ -35,7 +35,6 @@ const TourListPage = ({ categoryType }) => {
   const categoryEnum = isAll ? undefined : (isDomestic ? 'DOMESTIC' : 'INTERNATIONAL');
   const pageTitle = isAll ? 'Tất Cả Các Tour' : (isDomestic ? 'Tour Trong Nước' : 'Tour Nước Ngoài');
 
-  const [departureFrom, setDepartureFrom] = useState('');
   const [destination, setDestination] = useState(initialSearch);
   const [departureDate, setDepartureDate] = useState(initialDate);
   const [adults, setAdults] = useState(1);
@@ -51,13 +50,16 @@ const TourListPage = ({ categoryType }) => {
 
   const [tours, setTours] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const fetchTours = useCallback(async () => {
-    try {
-      setLoading(true);
+  const buildQueryParams = useCallback(
+    (targetPage) => {
       const params = {
         sort: activeSort,
+        page: targetPage,
         limit: 12,
       };
       if (categoryIdParam) {
@@ -69,7 +71,6 @@ const TourListPage = ({ categoryType }) => {
       }
 
       if (destination) params.search = destination;
-      if (departureFrom) params.departure_location = departureFrom;
       if (departureDate) params.departure_date = departureDate;
 
       if (priceRange === 'under-5') {
@@ -80,26 +81,60 @@ const TourListPage = ({ categoryType }) => {
       } else if (priceRange === 'above-10') {
         params.min_price = 10000000;
       }
+      return params;
+    },
+    [categoryIdParam, region, categoryEnum, activeSort, destination, departureDate, priceRange]
+  );
 
-      const res = await toursApi.getPublishedTours(params);
-      if (res?.success) {
-        setTours(res.data.tours || []);
-        setTotalCount(res.data.pagination?.total || 0);
+  const fetchTours = useCallback(
+    async (targetPage = 1, append = false) => {
+      try {
+        if (append) {
+          setLoadingMore(true);
+        } else {
+          setLoading(true);
+        }
+        const res = await toursApi.getPublishedTours(buildQueryParams(targetPage));
+        if (res?.success) {
+          const incoming = res.data.tours || [];
+          if (append) {
+            setTours((prev) => {
+              const seen = new Set(prev.map((item) => String(item._id || item.id)));
+              const uniqueNew = incoming.filter((item) => !seen.has(String(item._id || item.id)));
+              return [...prev, ...uniqueNew];
+            });
+          } else {
+            setTours(incoming);
+          }
+          setTotalCount(res.data.pagination?.total || 0);
+          setTotalPages(res.data.pagination?.totalPages || 1);
+          setPage(targetPage);
+        }
+      } catch (err) {
+        console.error('Lỗi khi tải danh sách tour:', err);
+      } finally {
+        if (append) {
+          setLoadingMore(false);
+        } else {
+          setLoading(false);
+        }
       }
-    } catch (err) {
-      console.error('Lỗi khi tải danh sách tour:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [categoryIdParam, region, categoryEnum, activeSort, destination, departureFrom, departureDate, priceRange]);
+    },
+    [buildQueryParams]
+  );
 
   useEffect(() => {
-    fetchTours();
+    fetchTours(1, false);
   }, [fetchTours]);
 
   const handleApplyFilter = (e) => {
     e.preventDefault();
-    fetchTours();
+    fetchTours(1, false);
+  };
+
+  const handleLoadMore = () => {
+    if (loading || loadingMore || page >= totalPages || tours.length >= totalCount) return;
+    fetchTours(page + 1, true);
   };
 
   const bannerImage = isDomestic ? domesticBanner : worldBanner;
@@ -137,20 +172,6 @@ const TourListPage = ({ categoryType }) => {
               </div>
 
               <Form onSubmit={handleApplyFilter}>
-                <Form.Group className="mb-3">
-                  <Form.Label className="tour-filter-label">Điểm đi</Form.Label>
-                  <Form.Select
-                    value={departureFrom}
-                    onChange={(e) => setDepartureFrom(e.target.value)}
-                    className="tour-filter-select"
-                  >
-                    <option value="">Tất cả điểm đi</option>
-                    <option value="Hà Nội">Hà Nội</option>
-                    <option value="TP.HCM">TP. Hồ Chí Minh</option>
-                    <option value="Đà Nẵng">Đà Nẵng</option>
-                  </Form.Select>
-                </Form.Group>
-
                 <Form.Group className="mb-3">
                   <Form.Label className="tour-filter-label">Điểm đến</Form.Label>
                   <Form.Control
@@ -228,19 +249,6 @@ const TourListPage = ({ categoryType }) => {
                   <span>Áp Dụng</span>
                 </Button>
               </Form>
-
-              <div className="tour-filter-illustration" aria-hidden="true">
-                <svg width="200" height="82" viewBox="0 0 200 82" fill="none">
-                  <path d="M12 72 Q55 58 100 72 Q145 84 190 66" fill="#dbeafe" opacity="0.7" />
-                  <path d="M44 68 C45 50 47 36 49 26" stroke="#93c5fd" strokeWidth="3.5" strokeLinecap="round" />
-                  <path d="M49 26 C38 20 26 24 20 32 C30 29 40 29 49 26 Z" fill="#bfdbfe" />
-                  <path d="M49 26 C40 14 28 10 18 14 C28 17 39 20 49 26 Z" fill="#93c5fd" />
-                  <path d="M49 26 C56 14 68 12 78 18 C67 19 58 21 49 26 Z" fill="#bfdbfe" />
-                  <path d="M49 26 C62 22 72 26 78 35 C68 31 58 28 49 26 Z" fill="#93c5fd" />
-                  <path d="M74 56 Q118 46 154 22" stroke="#93c5fd" strokeWidth="1.8" strokeDasharray="4 4" strokeLinecap="round" />
-                  <path d="M158 16 L172 12 L166 20 L170 25 L163 22 L159 26 L160 20 Z" fill="#60a5fa" />
-                </svg>
-              </div>
             </div>
           </Col>
 
@@ -311,13 +319,40 @@ const TourListPage = ({ categoryType }) => {
                 <Spinner animation="border" variant="warning" />
               </div>
             ) : tours.length > 0 ? (
-              <Row className="gy-4">
-                {tours.map((tour) => (
-                  <Col key={tour._id || tour.id} lg={4} sm={6} xs={12}>
-                    <TourCard tour={tour} />
-                  </Col>
-                ))}
-              </Row>
+              <>
+                <Row className="gy-4">
+                  {tours.map((tour) => (
+                    <Col key={tour._id || tour.id} lg={4} sm={6} xs={12}>
+                      <TourCard tour={tour} />
+                    </Col>
+                  ))}
+                </Row>
+
+                {tours.length < totalCount && page < totalPages && (
+                  <div className="tour-load-more-wrap">
+                    <button
+                      type="button"
+                      className="tour-load-more-btn"
+                      onClick={handleLoadMore}
+                      disabled={loadingMore}
+                    >
+                      {loadingMore ? (
+                        <>
+                          <Spinner animation="border" size="sm" />
+                          <span>Đang tải thêm...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Hiển thị thêm</span>
+                          <span className="tour-load-more-count">
+                            (còn {totalCount - tours.length} tour)
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </>
             ) : (
               <div className="text-center py-5 text-muted">
                 Không tìm thấy tour phù hợp với tiêu chí lọc.

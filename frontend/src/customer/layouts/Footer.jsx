@@ -3,6 +3,7 @@ import { Container, Row, Col, Form, Button } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import { ArrowUp, Mail, MapPin, Phone } from 'lucide-react';
 import Logo from '../shared/components/Logo';
+import { getCustomerContactLinks } from '../shared/lib/contactLinks';
 import '../styles/footer.css';
 
 /**
@@ -11,6 +12,15 @@ import '../styles/footer.css';
 const Footer = ({ settings }) => {
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+  const {
+    facebookUrl,
+    youtubeUrl,
+    instagramUrl,
+    phoneDisplay,
+    telHref,
+    email: contactEmail,
+    address: contactAddress,
+  } = getCustomerContactLinks(settings);
 
   const handleSubscribe = (e) => {
     e.preventDefault();
@@ -42,10 +52,11 @@ const Footer = ({ settings }) => {
               </p>
               <div className="d-flex gap-2 align-items-center mt-3">
                 <a
-                  href={settings?.facebook_url || 'https://facebook.com'}
+                  href={facebookUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="footer-social-icon"
+                  title="Facebook"
                   aria-label="Facebook"
                 >
                   <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
@@ -53,10 +64,11 @@ const Footer = ({ settings }) => {
                   </svg>
                 </a>
                 <a
-                  href={settings?.youtube_url || 'https://youtube.com'}
+                  href={youtubeUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="footer-social-icon"
+                  title="YouTube"
                   aria-label="YouTube"
                 >
                   <svg width="17" height="17" fill="currentColor" viewBox="0 0 24 24">
@@ -64,10 +76,11 @@ const Footer = ({ settings }) => {
                   </svg>
                 </a>
                 <a
-                  href={settings?.instagram_url || 'https://instagram.com'}
+                  href={instagramUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="footer-social-icon"
+                  title="Instagram"
                   aria-label="Instagram"
                 >
                   <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
@@ -75,15 +88,12 @@ const Footer = ({ settings }) => {
                   </svg>
                 </a>
                 <a
-                  href="https://twitter.com"
-                  target="_blank"
-                  rel="noreferrer"
+                  href={telHref}
                   className="footer-social-icon"
-                  aria-label="Twitter"
+                  title={`Hotline: ${phoneDisplay}`}
+                  aria-label={`Hotline ${phoneDisplay}`}
                 >
-                  <svg width="15" height="15" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-                  </svg>
+                  <Phone size={15} />
                 </a>
               </div>
             </div>
@@ -95,19 +105,19 @@ const Footer = ({ settings }) => {
             <ul className="footer-info-list">
               <li>
                 <Phone size={15} />
-                <a href={`tel:${settings?.phone || '0867208239'}`}>
-                  {settings?.phone || '0867.208.239'}
+                <a href={telHref}>
+                  {phoneDisplay}
                 </a>
               </li>
               <li>
                 <Mail size={15} />
-                <a href={`mailto:${settings?.email || 'support@tourgo.vn'}`}>
-                  {settings?.email || 'support@tourgo.vn'}
+                <a href={`mailto:${contactEmail}`}>
+                  {contactEmail}
                 </a>
               </li>
               <li>
                 <MapPin size={15} />
-                <span>{settings?.address || 'Số 123 Nguyễn Văn Cừ, Long Biên, Hà Nội'}</span>
+                <span>{contactAddress}</span>
               </li>
             </ul>
           </Col>

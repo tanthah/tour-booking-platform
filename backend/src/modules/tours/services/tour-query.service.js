@@ -4,16 +4,6 @@ const TourDeparture = require('../../departures/models/tourDeparture.model');
 const Order = require('../../bookings/models/order.model');
 const { buildMongoRegexFilter } = require('../../../common/utils/regex.util');
 
-const buildLocationRegex = (locationInput) => {
-  const trimmed = String(locationInput || '').trim();
-  if (!trimmed) return null;
-  const normalized = trimmed.toLowerCase();
-  if (normalized === 'tp.hcm' || normalized === 'tphcm' || normalized === 'hcm' || normalized.includes('hồ chí minh')) {
-    return { $regex: 'TP\\.?\\s*HCM|Hồ Chí Minh|Ho Chi Minh', $options: 'i' };
-  }
-  return buildMongoRegexFilter(trimmed);
-};
-
 const parseVietnamDayRange = (dateStr) => {
   if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr).trim())) {
     return null;
@@ -29,7 +19,7 @@ const parseVietnamDayRange = (dateStr) => {
 
 /**
  * TourQueryService — Xử lý truy vấn, tìm kiếm, lọc, sắp xếp và gợi ý Tour tương tự.
- * Giải quyết HIGH-07 (departure_date, departure_location, sort=popular, similar tours) và MED-04 (escape regex).
+ * Giải quyết HIGH-07 (departure_date, sort=popular, similar tours) và MED-04 (escape regex).
  */
 class TourQueryService {
   async getPublishedTours(queryParams = {}) {
@@ -45,7 +35,6 @@ class TourQueryService {
       min_price,
       max_price,
       departure_date,
-      departure_location,
     } = queryParams;
 
     const safePage = Math.max(1, Number(page) || 1);
@@ -102,13 +91,18 @@ class TourQueryService {
       if (max_price) filter.sale_price.$lte = Number(max_price);
     }
 
-    // 3. Lọc theo lịch khởi hành (HIGH-07: departure_date & departure_location)
+    // 3. Lọc theo lịch khởi hành (HIGH-07: departure_date)
     const hasDepartureDate = Boolean(departure_date && String(departure_date).trim());
-    const hasDepartureLocation = Boolean(departure_location && String(departure_location).trim());
-    if (hasDepartureDate || hasDepartureLocation) {
+    if (hasDepartureDate) {
+      const range = parseVietnamDayRange(departure_date);
+      if (!range) {
+        return this._emptyPaginated(safePage, safeLimit);
+      }
+
       const depFilter = {
         status: 'OPEN',
         deleted_at: null,
+        start_datetime: { $gte: range.start, $lte: range.end },
         $expr: {
           $gt: [
             { $subtract: ['$total_slots', { $add: ['$booked_slots', '$reserved_slots'] }] },
@@ -116,23 +110,6 @@ class TourQueryService {
           ],
         },
       };
-
-      if (hasDepartureDate) {
-        const range = parseVietnamDayRange(departure_date);
-        if (!range) {
-          return this._emptyPaginated(safePage, safeLimit);
-        }
-        depFilter.start_datetime = { $gte: range.start, $lte: range.end };
-      } else {
-        depFilter.start_datetime = { $gte: new Date() };
-      }
-
-      if (hasDepartureLocation) {
-        const locRegex = buildLocationRegex(departure_location);
-        if (locRegex) {
-          depFilter.meeting_point = locRegex;
-        }
-      }
 
       const matchedTourIds = await TourDeparture.find(depFilter).distinct('product_id');
       if (!matchedTourIds.length) {
