@@ -1,9 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const departmentController = require('../controllers/department.controller');
-const { authenticate } = require('../middlewares/authenticate');
-const requirePermission = require('../middlewares/requirePermission');
-const { PERMISSIONS } = require('../constants/permissionCodes');
+const { authenticate } = require('../../../common/middlewares/auth.middleware');
+const { requireStaffOrAdmin } = require('../../../common/middlewares/role.middleware');
+const requirePermission = require('../../../common/middlewares/permission.middleware');
+const { PERMISSIONS } = require('../../../common/constants/permission-keys');
 const {
   idParamValidation,
   createDepartmentValidation,
@@ -12,9 +13,9 @@ const {
   updateDepartmentPermissionsValidation,
   updateDepartmentPresetsValidation,
   setDepartmentHeadValidation,
-} = require('../validations/authorization.validation');
+} = require('../validations/rbac.validation');
 
-router.use(authenticate);
+router.use(authenticate, requireStaffOrAdmin);
 
 router.get('/', requirePermission(PERMISSIONS.DEPARTMENT_VIEW), departmentController.listDepartments);
 router.post(

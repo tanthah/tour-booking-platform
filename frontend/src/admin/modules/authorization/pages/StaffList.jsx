@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { UserPlus, Building2, Key, Lock, Unlock, RefreshCw, Users, Crown } from 'lucide-react';
 import authorizationService from '../authorizationService';
 import CreateStaffModal from '../components/CreateStaffModal';
-import EffectivePermissionsModal from '../components/EffectivePermissionsModal';
+import EffectivePermissionsModal from '../../../features/rbac/components/EffectivePermissionsModal';
 import AssignDepartmentModal from '../components/AssignDepartmentModal';
 import Can from '../../../shared/components/Can';
 import { usePermission } from '../../../shared/hooks/usePermission';

@@ -1,10 +1,10 @@
 const User = require('../../user/user.model');
-const Role = require('../models/role.model');
-const Department = require('../models/department.model');
+const Role = require('../../rbac/models/role.model');
+const Department = require('../../rbac/models/department.model');
 const AuditLog = require('../../audit/auditLog.model');
 const auditLogService = require('../../audit/auditLog.service');
 const notificationService = require('../../notifications/services/notification.service');
-const permissionService = require('./permission.service');
+const permissionService = require('../../rbac/services/permission.service');
 const { PERMISSIONS } = require('../constants/permissionCodes');
 const { AUTH_ERROR_CODES, createAuthError } = require('../constants/errorCodes');
 

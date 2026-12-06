@@ -1,5 +1,5 @@
 const User = require('../../user/user.model');
-const Role = require('../../authorization/models/role.model');
+const Role = require('../../rbac/models/role.model');
 const TourJourney = require('../models/tourJourney.model');
 const auditLogService = require('../../audit/services/auditLog.service');
 const { AUTH_ERROR_CODES, createAuthError } = require('../../authorization/constants/errorCodes');

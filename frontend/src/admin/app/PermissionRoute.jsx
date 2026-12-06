@@ -1,6 +1,6 @@
 import { usePermission } from '../shared/hooks/usePermission';
-import NoPermission from '../modules/authorization/pages/NoPermission';
-import Forbidden from '../modules/authorization/pages/Forbidden';
+import NoPermission from '../features/rbac/pages/NoPermission';
+import Forbidden from '../features/rbac/pages/Forbidden';
 
 /**
  * PermissionRoute bảo vệ từng route quản trị (FR-UI-02, FR-UI-05, TC-01, TC-19)

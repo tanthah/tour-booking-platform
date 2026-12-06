@@ -9,13 +9,12 @@ dotenv.config();
 
 const { MONGO_URI } = require('../src/config/env');
 const User = require('../src/modules/user/user.model');
-const Role = require('../src/modules/authorization/models/role.model');
+const Role = require('../src/modules/rbac/models/role.model');
 const AuditLog = require('../src/modules/audit/auditLog.model');
-const permissionService = require('../src/modules/authorization/services/permission.service');
+const permissionService = require('../src/modules/rbac/services/permission.service');
 const adminUserService = require('../src/modules/admin/adminUser.service');
-const adminRoleService = require('../src/modules/admin/adminRole.service');
 const userService = require('../src/modules/user/user.service');
-const { PERMISSIONS } = require('../src/modules/authorization/constants/permissionCodes');
+const { PERMISSIONS } = require('../src/common/constants/permission-keys');
 
 let passedTests = 0;
 let totalTests = 0;
@@ -195,29 +194,8 @@ async function runSecurityTests() {
       assert(err.statusCode === 403, 'Staff gán role Admin bị từ chối với 403: ' + err.message);
     }
 
-    // TEST 8: Bảo vệ Role hệ thống & Admin permissions
-    console.log('\n--- TEST 8: Bảo vệ Role hệ thống & Admin Permissions ---');
-    try {
-      await adminRoleService.updateRole({
-        actor: adminUser,
-        id: customerRole._id,
-        is_active: false,
-      });
-      assert(false, 'Vô hiệu hóa system role phải bị reject');
-    } catch (err) {
-      assert(err.statusCode === 400, 'Vô hiệu hóa system role bị từ chối: ' + err.message);
-    }
-
-    try {
-      await adminRoleService.setRolePermissions({
-        actor: adminUser,
-        id: adminRole._id,
-        permissions: [PERMISSIONS.TOUR_VIEW],
-      });
-      assert(false, 'Bớt quyền của role admin phải bị reject');
-    } catch (err) {
-      assert(err.statusCode === 400, 'Giới hạn quyền của role admin bị từ chối: ' + err.message);
-    }
+    // TEST 8: Legacy adminRoleService đã được gỡ bỏ ở Phase 20 (HIGH-09 / Q7)
+    console.log('\n--- TEST 8: Bỏ qua (legacy /api/admin/roles đã gỡ bỏ ở Phase 20 — dùng npm run test:rbac) ---');
 
     // TEST 9: AuditLog được ghi nhận
     console.log('\n--- TEST 9: Kiểm tra AuditLog ---');

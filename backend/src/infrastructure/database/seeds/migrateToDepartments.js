@@ -14,8 +14,8 @@ require('dotenv').config({ path: path.resolve(__dirname, '../../../../.env') });
 
 const { MONGO_URI } = require('../../../config/env');
 const User = require('../../../modules/user/user.model');
-const Role = require('../../../modules/authorization/models/role.model');
-const Department = require('../../../modules/authorization/models/department.model');
+const Role = require('../../../modules/rbac/models/role.model');
+const Department = require('../../../modules/rbac/models/department.model');
 const { seedAuthorization } = require('./seedAuthorization');
 
 const DEFAULT_ROLE_TO_DEPT = {

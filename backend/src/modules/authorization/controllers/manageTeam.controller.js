@@ -1,6 +1,6 @@
 const staffAccountService = require('../services/staffAccount.service');
-const grantService = require('../services/grant.service');
-const permissionService = require('../services/permission.service');
+const grantService = require('../../rbac/services/grant.service');
+const permissionService = require('../../rbac/services/permission.service');
 const ApiResponse = require('../../../utils/apiResponse');
 const asyncHandler = require('../../../utils/asyncHandler');
 

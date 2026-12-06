@@ -1,6 +1,7 @@
 const departmentService = require('../services/department.service');
-const ApiResponse = require('../../../utils/apiResponse');
-const asyncHandler = require('../../../utils/asyncHandler');
+const departmentCeilingService = require('../services/department-ceiling.service');
+const ApiResponse = require('../../../common/utils/api-response');
+const asyncHandler = require('../../../common/utils/async-handler');
 const {
   ALL_PERMISSIONS,
   PERMISSION_GROUPS,
@@ -9,7 +10,7 @@ const {
   HEAD_ONLY_PERMISSIONS,
   HEAD_OPT_IN_PERMISSIONS,
   MANDATORY_DEPT_PERMISSIONS,
-} = require('../constants/permissionCodes');
+} = require('../../../common/constants/permission-keys');
 
 class DepartmentController {
   listDepartments = asyncHandler(async (req, res) => {
@@ -78,7 +79,7 @@ class DepartmentController {
 
   updateDepartmentPermissions = asyncHandler(async (req, res) => {
     const { allowed_permissions, head_permissions, version, reason } = req.body;
-    const dept = await departmentService.updateDepartmentPermissions({
+    const dept = await departmentCeilingService.updateDepartmentPermissions({
       actor: req.user,
       id: req.params.id,
       allowed_permissions,
@@ -93,7 +94,7 @@ class DepartmentController {
 
   updateDepartmentPresets = asyncHandler(async (req, res) => {
     const { presets, version } = req.body;
-    const dept = await departmentService.updateDepartmentPresets({
+    const dept = await departmentCeilingService.updateDepartmentPresets({
       actor: req.user,
       id: req.params.id,
       presets,

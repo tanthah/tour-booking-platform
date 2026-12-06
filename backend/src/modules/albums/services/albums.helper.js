@@ -2,7 +2,7 @@ const Order = require('../../order/order.model');
 const TourDeparture = require('../../departures/models/tourDeparture.model');
 const TourJourney = require('../../journeys/models/tourJourney.model');
 const SouvenirCard = require('../models/souvenirCard.model');
-const permissionService = require('../../authorization/services/permission.service');
+const permissionService = require('../../rbac/services/permission.service');
 const { PERMISSIONS } = require('../../../common/constants/permission-keys');
 const { cloudinary } = require('../../../config/cloudinary.config');
 

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { UserCog, UserPlus, Save, Package, History, Crown, RefreshCw } from 'lucide-react';
 import authorizationService from '../authorizationService';
-import PermissionMatrix from '../components/PermissionMatrix';
+import PermissionMatrix from '../../../features/rbac/components/PermissionMatrix';
 import CreateStaffModal from '../components/CreateStaffModal';
 import Can from '../../../shared/components/Can';
 import { usePermission } from '../../../shared/hooks/usePermission';

@@ -2,8 +2,8 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/user.model');
 const OtpVerification = require('../models/otp.model');
 const userQueryService = require('./user-query.service');
-const Role = require('../../authorization/models/role.model');
-const permissionService = require('../../authorization/services/permission.service');
+const Role = require('../../rbac/models/role.model');
+const permissionService = require('../../rbac/services/permission.service');
 const { JWT_SECRET, JWT_EXPIRES_IN } = require('../../../config/jwt.config');
 const { generateOTP } = require('../../../common/utils/otp-generator.util');
 const {

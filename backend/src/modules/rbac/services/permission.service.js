@@ -5,7 +5,7 @@ const {
   PERMISSION_META,
   PERMISSION_LEVELS,
   PERMISSIONS,
-} = require('../constants/permissionCodes');
+} = require('../../../common/constants/permission-keys');
 
 function isLegacyFallbackEnabled() {
   return process.env.LEGACY_STAFF_FALLBACK === 'true';

@@ -1,27 +1,30 @@
 import axiosAdmin from '../../shared/lib/api-client';
+import rbacApi from '../../features/rbac/api/rbac.api';
 
+/**
+ * Service tương thích tạm cho phần Staff & Team Management (sẽ tách sang features/staff ở Phase 21).
+ * Phần RBAC (Permission catalog, Departments, Overrides) ủy thác về features/rbac/api/rbac.api.js.
+ */
 const authorizationService = {
-  // Permission catalog
-  getPermissionCatalog: () => axiosAdmin.get('/admin/permissions'),
-
-  // Departments (Admin)
-  listDepartments: (params) => axiosAdmin.get('/admin/departments', { params }),
-  getDepartmentById: (id) => axiosAdmin.get(`/admin/departments/${id}`),
-  createDepartment: (payload) => axiosAdmin.post('/admin/departments', payload),
-  updateDepartment: (id, payload) => axiosAdmin.put(`/admin/departments/${id}`, payload),
-  changeDepartmentStatus: (id, payload) => axiosAdmin.patch(`/admin/departments/${id}/status`, payload),
-  deleteDepartment: (id) => axiosAdmin.delete(`/admin/departments/${id}`),
-  updateDepartmentPermissions: (id, payload) => axiosAdmin.put(`/admin/departments/${id}/permissions`, payload),
-  updateDepartmentPresets: (id, payload) => axiosAdmin.put(`/admin/departments/${id}/presets`, payload),
-  setDepartmentHead: (id, payload) => axiosAdmin.put(`/admin/departments/${id}/head`, payload),
+  // Permission catalog & Departments (ủy thác sang rbacApi)
+  getPermissionCatalog: rbacApi.getPermissionCatalog,
+  listDepartments: rbacApi.listDepartments,
+  getDepartmentById: rbacApi.getDepartmentById,
+  createDepartment: rbacApi.createDepartment,
+  updateDepartment: rbacApi.updateDepartment,
+  changeDepartmentStatus: rbacApi.changeDepartmentStatus,
+  deleteDepartment: rbacApi.deleteDepartment,
+  updateDepartmentPermissions: rbacApi.updateDepartmentPermissions,
+  updateDepartmentPresets: rbacApi.updateDepartmentPresets,
+  setDepartmentHead: rbacApi.setDepartmentHead,
 
   // Staff Accounts (Admin)
   listStaff: (params) => axiosAdmin.get('/admin/staff', { params }),
   createStaffByAdmin: (payload) => axiosAdmin.post('/admin/staff', payload),
   assignDepartment: (id, payload) => axiosAdmin.patch(`/admin/staff/${id}/assignment`, payload),
   changeStaffStatus: (id, payload) => axiosAdmin.patch(`/admin/staff/${id}/status`, payload),
-  getStaffPermissions: (id) => axiosAdmin.get(`/admin/staff/${id}/permissions`),
-  setAdminOverrides: (id, payload) => axiosAdmin.put(`/admin/staff/${id}/permission-overrides`, payload),
+  getStaffPermissions: rbacApi.getStaffPermissions,
+  setAdminOverrides: rbacApi.setAdminOverrides,
 
   // Customer Accounts (Admin / CSKH)
   listCustomers: (params) => axiosAdmin.get('/admin/customers', { params }),

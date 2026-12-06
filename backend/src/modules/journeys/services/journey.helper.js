@@ -1,7 +1,7 @@
 const Order = require('../../order/order.model');
 const TourJourney = require('../models/tourJourney.model');
 const JourneyStop = require('../models/journeyStop.model');
-const permissionService = require('../../authorization/services/permission.service');
+const permissionService = require('../../rbac/services/permission.service');
 const { PERMISSIONS } = require('../../../common/constants/permission-keys');
 
 const VALID_CUSTOMER_ORDER_STATUSES = ['DEPOSIT_CONFIRMED', 'CONFIRMED', 'COMPLETED'];

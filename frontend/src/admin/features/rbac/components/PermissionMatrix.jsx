@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Search, Lock } from 'lucide-react';
+import { PERMISSION_LEVELS } from '../../../shared/constants/permission-keys';
 
 /**
  * Ma trận quyền dùng chung cho:
@@ -26,7 +27,7 @@ export default function PermissionMatrix({
     return rawGroups
       .map((group) => {
         const perms = (group.permissions || []).filter((p) => {
-          if (hideAdminOnly && p.level === 'ADMIN_ONLY') return false;
+          if (hideAdminOnly && p.level === PERMISSION_LEVELS.ADMIN_ONLY) return false;
           if (!q) return true;
           return (
             p.code.toLowerCase().includes(q) ||
@@ -50,12 +51,12 @@ export default function PermissionMatrix({
     if (lockedSet.has(perm.code)) {
       return { disabled: true, reason: 'Bắt buộc trong trần phòng' };
     }
-    if (mode === 'ceiling' && perm.level === 'ADMIN_ONLY') {
+    if (mode === 'ceiling' && perm.level === PERMISSION_LEVELS.ADMIN_ONLY) {
       return { disabled: true, reason: 'Chỉ Admin' };
     }
     if (scopeSet && !scopeSet.has(perm.code)) {
       if (mode === 'head_base') return { disabled: true, reason: 'Ngoài trần phòng' };
-      if (perm.level === 'ADMIN_ONLY' || perm.level === 'HEAD_ONLY') {
+      if (perm.level === PERMISSION_LEVELS.ADMIN_ONLY || perm.level === PERMISSION_LEVELS.HEAD_ONLY) {
         return { disabled: true, reason: 'Quyền nhạy cảm / ngoài phạm vi ủy quyền' };
       }
       return { disabled: true, reason: 'Ngoài phạm vi hoặc bạn chưa có' };
@@ -163,7 +164,7 @@ export default function PermissionMatrix({
                               Opt-in TP
                             </span>
                           )}
-                          {perm.level === 'ADMIN_ONLY' && (
+                          {perm.level === PERMISSION_LEVELS.ADMIN_ONLY && (
                             <span style={{ background: '#fee2e2', color: '#991b1b', fontSize: '10px', padding: '1px 6px', borderRadius: '999px', fontWeight: 700 }}>
                               Admin
                             </span>

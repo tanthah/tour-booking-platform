@@ -10,17 +10,17 @@ require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
 const { MONGO_URI } = require('../src/config/env');
 const User = require('../src/modules/user/user.model');
-const Role = require('../src/modules/authorization/models/role.model');
-const Department = require('../src/modules/authorization/models/department.model');
+const Role = require('../src/modules/rbac/models/role.model');
+const Department = require('../src/modules/rbac/models/department.model');
 const AuditLog = require('../src/modules/audit/auditLog.model');
 const Notification = require('../src/modules/notifications/models/notification.model');
 const Article = require('../src/modules/news/models/article.model');
 require('../src/modules/news/models/articleCategory.model');
 const TourJourney = require('../src/modules/journeys/models/tourJourney.model');
 
-const permissionService = require('../src/modules/authorization/services/permission.service');
-const departmentService = require('../src/modules/authorization/services/department.service');
-const grantService = require('../src/modules/authorization/services/grant.service');
+const permissionService = require('../src/modules/rbac/services/permission.service');
+const departmentService = require('../src/modules/rbac/services/department.service');
+const grantService = require('../src/modules/rbac/services/grant.service');
 const staffAccountService = require('../src/modules/authorization/services/staffAccount.service');
 const userService = require('../src/modules/user/user.service');
 const articleAdminService = require('../src/modules/news/services/news-workflow.service');

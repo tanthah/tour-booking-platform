@@ -1,7 +1,7 @@
 const ApiResponse = require('../../../common/utils/api-response');
 const asyncHandler = require('../../../common/utils/async-handler');
 const { PERMISSIONS } = require('../../../common/constants/permission-keys');
-const permissionService = require('../../authorization/services/permission.service');
+const permissionService = require('../../rbac/services/permission.service');
 const dashboardService = require('../services/dashboard.service');
 
 /**

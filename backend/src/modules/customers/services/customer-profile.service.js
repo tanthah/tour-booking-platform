@@ -1,6 +1,6 @@
 const User = require('../../auth/models/user.model');
 const userQueryService = require('../../auth/services/user-query.service');
-const permissionService = require('../../authorization/services/permission.service');
+const permissionService = require('../../rbac/services/permission.service');
 const { extractPublicIdFromUrl, cleanupRemovedImages } = require('../../../infrastructure/storage/cloudinary.service');
 
 const PROFILE_ALLOWED_FIELDS = [

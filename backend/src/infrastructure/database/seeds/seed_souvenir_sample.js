@@ -10,7 +10,7 @@ const dotenv = require('dotenv');
 dotenv.config();
 
 const { MONGO_URI } = require('../../../config/env');
-require('../../../modules/authorization/models/role.model');
+require('../../../modules/rbac/models/role.model');
 const User = require('../../../modules/user/user.model');
 const Tour = require('../../../modules/tour/tour.model');
 const TourDeparture = require('../../../modules/departures/models/tourDeparture.model');

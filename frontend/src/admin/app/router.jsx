@@ -29,16 +29,16 @@ import BannerManagement from '../features/home/pages/BannerManagement';
 import DestinationManagement from '../features/home/pages/DestinationManagement';
 import ReviewManagementPage from '../features/reviews/pages/ReviewManagementPage';
 
-// Module Authorization v2.0 (Phòng ban, Nhân viên, Khách hàng, Nhóm của tôi, Nhật ký)
-import Departments from '../modules/authorization/pages/Departments';
-import DepartmentDetail from '../modules/authorization/pages/DepartmentDetail';
+// Module RBAC (Phase 20) & Authorization v2.0 (Nhân viên & Nhóm của tôi -> Phase 21)
+import Departments from '../features/rbac/pages/Departments';
+import DepartmentDetail from '../features/rbac/pages/DepartmentDetail';
 import StaffList from '../modules/authorization/pages/StaffList';
 import CustomerListPage from '../features/customers/pages/CustomerListPage';
 import CustomerDetailPage from '../features/customers/pages/CustomerDetailPage';
 import MyTeam from '../modules/authorization/pages/MyTeam';
 import AuditLogsPage from '../features/audit/pages/AuditLogsPage';
-import NoPermission from '../modules/authorization/pages/NoPermission';
-import Forbidden from '../modules/authorization/pages/Forbidden';
+import NoPermission from '../features/rbac/pages/NoPermission';
+import Forbidden from '../features/rbac/pages/Forbidden';
 import GuideManagement from '../features/journeys/pages/GuideManagement';
 
 import SupportManagement from '../features/support/pages/SupportManagement';

@@ -1,5 +1,5 @@
 const User = require('../../user/user.model');
-const Role = require('../../authorization/models/role.model');
+const Role = require('../../rbac/models/role.model');
 const notificationService = require('../../notifications/services/notification.service');
 const EVENTS = require('../../notifications/events/notification.events');
 

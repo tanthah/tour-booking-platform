@@ -1,5 +1,5 @@
 const User = require('../../auth/models/user.model');
-const Role = require('../../authorization/models/role.model');
+const Role = require('../../rbac/models/role.model');
 const Order = require('../../order/order.model');
 const Payment = require('../../payment/payment.model');
 const auditLogService = require('../../audit/services/auditLog.service');

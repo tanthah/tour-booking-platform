@@ -1,9 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Building2, Shield, Users, Package, ClipboardList, Save, Crown, Plus, Trash2 } from 'lucide-react';
-import authorizationService from '../authorizationService';
+import { ArrowLeft, Building2, Shield, Users, Package, ClipboardList, Save, Plus, Trash2 } from 'lucide-react';
+import rbacApi from '../api/rbac.api';
 import PermissionMatrix from '../components/PermissionMatrix';
+import DepartmentCeilingTab from '../components/DepartmentCeilingTab';
+import DepartmentMembersTab from '../components/DepartmentMembersTab';
 import Can from '../../../shared/components/Can';
+import { PERMISSIONS, PERMISSION_LEVELS } from '../../../shared/constants/permission-keys';
 
 const TABS = [
   { key: 'info', label: 'Thông tin', icon: Building2 },
@@ -28,7 +31,6 @@ export default function DepartmentDetail() {
   const [infoForm, setInfoForm] = useState({ name: '', code: '', description: '' });
   const [ceilingPerms, setCeilingPerms] = useState([]);
   const [headPerms, setHeadPerms] = useState([]);
-  const [permSubTab, setPermSubTab] = useState('ceiling');
   const [presets, setPresets] = useState([]);
   const [newPreset, setNewPreset] = useState({ name: '', description: '', permissions: [] });
 
@@ -36,9 +38,9 @@ export default function DepartmentDetail() {
     try {
       setLoading(true);
       const [deptRes, catRes, logRes] = await Promise.all([
-        authorizationService.getDepartmentById(id),
-        authorizationService.getPermissionCatalog(),
-        authorizationService.getAuditLogs({ department_id: id, limit: 30 }).catch(() => ({ data: { items: [] } })),
+        rbacApi.getDepartmentById(id),
+        rbacApi.getPermissionCatalog(),
+        rbacApi.getDepartmentAuditLogs(id, { limit: 30 }).catch(() => ({ data: { items: [] } })),
       ]);
       const d = deptRes?.data;
       setDept(d);
@@ -66,7 +68,7 @@ export default function DepartmentDetail() {
     e.preventDefault();
     setSaving(true);
     try {
-      await authorizationService.updateDepartment(id, { ...infoForm, version: dept.version });
+      await rbacApi.updateDepartment(id, { ...infoForm, version: dept.version });
       window.alert('Cập nhật thông tin phòng ban thành công!');
       loadAll();
     } catch (err) {
@@ -76,12 +78,18 @@ export default function DepartmentDetail() {
     }
   };
 
+  const handleCeilingChange = (next) => {
+    const added = next.filter((p) => !ceilingPerms.includes(p));
+    setCeilingPerms(next);
+    setHeadPerms((prev) => Array.from(new Set([...prev.filter((p) => next.includes(p)), ...added])));
+  };
+
   const handleSavePermissions = async () => {
     setSaving(true);
     try {
       const ceilingSet = new Set(ceilingPerms);
       const filteredHead = headPerms.filter((p) => ceilingSet.has(p));
-      await authorizationService.updateDepartmentPermissions(id, {
+      await rbacApi.updateDepartmentPermissions(id, {
         allowed_permissions: ceilingPerms,
         head_permissions: filteredHead,
         version: dept.version,
@@ -99,7 +107,7 @@ export default function DepartmentDetail() {
     const reason = window.prompt('Nhập lý do chỉ định/thay đổi Trưởng phòng (tối thiểu 10 ký tự):', 'Bổ nhiệm Trưởng phòng phụ trách nghiệp vụ');
     if (!reason || reason.trim().length < 10) return;
     try {
-      await authorizationService.setDepartmentHead(id, {
+      await rbacApi.setDepartmentHead(id, {
         user_id: userId,
         reason: reason.trim(),
         version: dept.version,
@@ -114,7 +122,7 @@ export default function DepartmentDetail() {
   const handleSavePresets = async (nextPresets) => {
     setSaving(true);
     try {
-      await authorizationService.updateDepartmentPresets(id, {
+      await rbacApi.updateDepartmentPresets(id, {
         presets: nextPresets,
         version: dept.version,
       });
@@ -215,7 +223,7 @@ export default function DepartmentDetail() {
               style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
             />
           </div>
-          <Can perform="department.manage">
+          <Can perform={PERMISSIONS.DEPARTMENT_MANAGE}>
             <div>
               <button type="submit" disabled={saving} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '10px 18px', borderRadius: '8px', background: '#2563eb', color: '#fff', fontWeight: 600 }}>
                 <Save size={16} /> {saving ? 'Đang lưu...' : 'Lưu thông tin'}
@@ -227,131 +235,25 @@ export default function DepartmentDetail() {
 
       {/* Tab 2: Trần quyền & Quyền nền Trưởng phòng */}
       {activeTab === 'permissions' && (
-        <div style={{ background: '#fff', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button
-                type="button"
-                onClick={() => setPermSubTab('ceiling')}
-                style={{ padding: '8px 14px', borderRadius: '8px', fontWeight: 600, fontSize: '13px', background: permSubTab === 'ceiling' ? '#2563eb' : '#f1f5f9', color: permSubTab === 'ceiling' ? '#fff' : '#334155' }}
-              >
-                Trần quyền phòng ({ceilingPerms.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setPermSubTab('head_base')}
-                style={{ padding: '8px 14px', borderRadius: '8px', fontWeight: 600, fontSize: '13px', background: permSubTab === 'head_base' ? '#2563eb' : '#f1f5f9', color: permSubTab === 'head_base' ? '#fff' : '#334155' }}
-              >
-                Quyền nền Trưởng phòng ({headPerms.filter((p) => ceilingPerms.includes(p)).length})
-              </button>
-            </div>
-            <Can perform="department.manage">
-              <button
-                type="button"
-                disabled={saving}
-                onClick={handleSavePermissions}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 18px', borderRadius: '8px', background: '#16a34a', color: '#fff', fontWeight: 600, fontSize: '13px' }}
-              >
-                <Save size={16} /> {saving ? 'Đang lưu...' : 'Lưu cấu hình quyền'}
-              </button>
-            </Can>
-          </div>
-
-          <div style={{ fontSize: '12px', color: '#475569', background: '#f8fafc', padding: '10px 12px', borderRadius: '8px', marginBottom: '14px' }}>
-            {permSubTab === 'ceiling'
-              ? 'Trần quyền là giới hạn tối đa của phòng. Các quyền có nhãn "Opt-in TP" (staff.create, refund.approve, refund.process) mặc định tắt — bật vào trần để trao cho Trưởng phòng khi cần.'
-              : 'Quyền nền Trưởng phòng là tập quyền Trưởng phòng tự động có khi nhậm chức (luôn là tập con của trần quyền phòng).'}
-          </div>
-
-          {permSubTab === 'ceiling' ? (
-            <PermissionMatrix
-              catalog={catalog}
-              selected={ceilingPerms}
-              onChange={(next) => {
-                const added = next.filter((p) => !ceilingPerms.includes(p));
-                setCeilingPerms(next);
-                setHeadPerms((prev) => Array.from(new Set([...prev.filter((p) => next.includes(p)), ...added])));
-              }}
-              mode="ceiling"
-              lockedCodes={catalog?.mandatory_dept || ['staff.view', 'staff.grant']}
-            />
-          ) : (
-            <PermissionMatrix
-              catalog={catalog}
-              selected={headPerms}
-              onChange={setHeadPerms}
-              mode="head_base"
-              allowedScope={ceilingPerms}
-              hideAdminOnly
-            />
-          )}
-        </div>
+        <DepartmentCeilingTab
+          catalog={catalog}
+          ceilingPerms={ceilingPerms}
+          headPerms={headPerms}
+          onChangeCeiling={handleCeilingChange}
+          onChangeHead={setHeadPerms}
+          onSave={handleSavePermissions}
+          saving={saving}
+        />
       )}
 
       {/* Tab 3: Thành viên */}
       {activeTab === 'members' && (
-        <div style={{ background: '#fff', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <h4 style={{ margin: '0 0 14px', fontSize: '15px' }}>Danh sách thành viên ({dept.members?.length || 0})</h4>
-          {(!dept.members || dept.members.length === 0) ? (
-            <p style={{ color: '#64748b', fontSize: '14px' }}>Chưa có thành viên nào trong phòng ban này.</p>
-          ) : (
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#64748b' }}>
-                  <th style={{ padding: '10px 8px' }}>Nhân viên</th>
-                  <th style={{ padding: '10px 8px' }}>Chức vụ</th>
-                  <th style={{ padding: '10px 8px' }}>Trạng thái</th>
-                  <th style={{ padding: '10px 8px' }}>Ngày vào phòng</th>
-                  <th style={{ padding: '10px 8px', textAlign: 'right' }}>Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {dept.members.map((m) => (
-                  <tr key={m._id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                    <td style={{ padding: '10px 8px' }}>
-                      <div style={{ fontWeight: 600 }}>{m.full_name}</div>
-                      <div style={{ fontSize: '12px', color: '#64748b' }}>{m.email}</div>
-                    </td>
-                    <td style={{ padding: '10px 8px' }}>
-                      {m.position === 'HEAD' ? (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#fef3c7', color: '#92400e', padding: '3px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 700 }}>
-                          <Crown size={12} /> Trưởng phòng
-                        </span>
-                      ) : (
-                        <span style={{ background: '#f1f5f9', color: '#334155', padding: '3px 10px', borderRadius: '999px', fontSize: '12px' }}>Nhân viên</span>
-                      )}
-                    </td>
-                    <td style={{ padding: '10px 8px' }}>{m.status}</td>
-                    <td style={{ padding: '10px 8px' }}>
-                      {m.joined_department_at ? new Date(m.joined_department_at).toLocaleDateString('vi-VN') : '-'}
-                    </td>
-                    <td style={{ padding: '10px 8px', textAlign: 'right' }}>
-                      <Can perform="department.manage">
-                        {m.position !== 'HEAD' ? (
-                          <button
-                            type="button"
-                            onClick={() => handleSetHead(m._id)}
-                            style={{ padding: '5px 10px', borderRadius: '6px', background: '#fef3c7', color: '#92400e', fontWeight: 600, fontSize: '12px' }}
-                          >
-                            Chỉ định Trưởng phòng
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleSetHead(null)}
-                            style={{ padding: '5px 10px', borderRadius: '6px', background: '#fee2e2', color: '#b91c1c', fontWeight: 600, fontSize: '12px' }}
-                          >
-                            Gỡ chức Trưởng phòng
-                          </button>
-                        )}
-                      </Can>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+        <DepartmentMembersTab
+          members={dept.members || []}
+          catalog={catalog}
+          onSetHead={handleSetHead}
+          onPermissionsSaved={loadAll}
+        />
       )}
 
       {/* Tab 4: Gói quyền gợi ý */}
@@ -376,7 +278,7 @@ export default function DepartmentDetail() {
                         ))}
                       </div>
                     </div>
-                    <Can perform="department.manage">
+                    <Can perform={PERMISSIONS.DEPARTMENT_MANAGE}>
                       <button
                         type="button"
                         onClick={() => handleSavePresets(presets.filter((_, i) => i !== idx))}
@@ -392,7 +294,7 @@ export default function DepartmentDetail() {
             )}
           </div>
 
-          <Can perform="department.manage">
+          <Can perform={PERMISSIONS.DEPARTMENT_MANAGE}>
             <div style={{ background: '#fff', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
               <h4 style={{ margin: '0 0 12px', fontSize: '15px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Plus size={16} /> Thêm gói quyền gợi ý mới
@@ -418,7 +320,7 @@ export default function DepartmentDetail() {
                 selected={newPreset.permissions}
                 onChange={(perms) => setNewPreset({ ...newPreset, permissions: perms })}
                 mode="delegate"
-                allowedScope={ceilingPerms.filter((p) => catalog?.meta?.[p]?.level === 'DELEGABLE')}
+                allowedScope={ceilingPerms.filter((p) => catalog?.meta?.[p]?.level === PERMISSION_LEVELS.DELEGABLE)}
                 hideAdminOnly
               />
               <div style={{ marginTop: '12px' }}>

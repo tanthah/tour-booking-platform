@@ -2,6 +2,12 @@
  * Danh mục mã quyền (Permission Keys) phía Frontend Admin.
  * Đồng bộ 100% với `backend/src/common/constants/permission-keys.js` (giữ định dạng dấu chấm).
  */
+export const PERMISSION_LEVELS = Object.freeze({
+  ADMIN_ONLY: 'ADMIN_ONLY',
+  HEAD_ONLY: 'HEAD_ONLY',
+  DELEGABLE: 'DELEGABLE',
+});
+
 export const PERMISSIONS = Object.freeze({
   // Quản lý Tour
   TOUR_VIEW: 'tour.view',
@@ -109,6 +115,11 @@ export const PERMISSIONS = Object.freeze({
   SOUVENIR_EMAIL_SEND: 'souvenir.email.send',
   SOUVENIR_EMAIL_RESEND: 'souvenir.email.resend',
 });
+
+export const MANDATORY_DEPT_PERMISSIONS = Object.freeze([
+  PERMISSIONS.STAFF_VIEW,
+  PERMISSIONS.STAFF_GRANT,
+]);
 
 export const ALL_PERMISSIONS = Object.freeze(Object.values(PERMISSIONS));
 

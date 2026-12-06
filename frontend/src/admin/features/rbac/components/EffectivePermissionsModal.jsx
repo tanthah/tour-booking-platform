@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { X, ShieldCheck, Lock, AlertTriangle, Save } from 'lucide-react';
-import authorizationService from '../authorizationService';
+import rbacApi from '../api/rbac.api';
+import { PERMISSION_LEVELS } from '../../../shared/constants/permission-keys';
 
 /**
  * Modal Quyền hiệu lực & Permission Overrides dành cho Admin (FR-AD-05, FR-UI-09)
@@ -21,7 +22,7 @@ export default function EffectivePermissionsModal({ staff, catalog, onClose, onS
     const load = async () => {
       try {
         setLoading(true);
-        const res = await authorizationService.getStaffPermissions(staff._id);
+        const res = await rbacApi.getStaffPermissions(staff._id);
         const d = res?.data;
         setData(d);
         const map = {};
@@ -103,7 +104,7 @@ export default function EffectivePermissionsModal({ staff, catalog, onClose, onS
 
     setSaving(true);
     try {
-      await authorizationService.setAdminOverrides(staff._id, {
+      await rbacApi.setAdminOverrides(staff._id, {
         overrides,
         reason: reason.trim(),
         version: data?.user?.version,
@@ -125,7 +126,7 @@ export default function EffectivePermissionsModal({ staff, catalog, onClose, onS
       .map((g) => ({
         ...g,
         permissions: (g.permissions || []).filter((p) => {
-          if (p.level === 'ADMIN_ONLY') return false;
+          if (p.level === PERMISSION_LEVELS.ADMIN_ONLY) return false;
           if (!q) return true;
           return (
             p.code.toLowerCase().includes(q) ||

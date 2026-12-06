@@ -2,7 +2,7 @@ const Order = require('../../order/order.model');
 const Refund = require('../../order/refund.model');
 const Tour = require('../../tour/tour.model');
 const User = require('../../user/user.model');
-const Role = require('../../authorization/models/role.model');
+const Role = require('../../rbac/models/role.model');
 const { APP_TIMEZONE } = require('../../../config/app.config');
 const {
   MS_PER_DAY,

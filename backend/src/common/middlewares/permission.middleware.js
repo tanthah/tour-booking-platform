@@ -1,5 +1,5 @@
 const ApiResponse = require('../utils/api-response');
-const permissionService = require('../../modules/authorization/services/permission.service');
+const permissionService = require('../../modules/rbac/services/permission.service');
 const { AUTH_ERROR_CODES } = require('../constants/error-codes');
 
 /**

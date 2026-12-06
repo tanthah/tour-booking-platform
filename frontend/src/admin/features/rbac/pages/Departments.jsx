@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Building2, Eye, Power, RefreshCw, X } from 'lucide-react';
-import authorizationService from '../authorizationService';
+import rbacApi from '../api/rbac.api';
 import Can from '../../../shared/components/Can';
+import { PERMISSIONS } from '../../../shared/constants/permission-keys';
 import { AdminPageHeader, AdminFilterBar, AdminDataTable } from '../../../shared/components';
 
 export default function Departments() {
@@ -25,7 +26,7 @@ export default function Departments() {
       const params = { limit: 50 };
       if (search.trim()) params.search = search.trim();
       if (statusFilter !== '') params.is_active = statusFilter;
-      const res = await authorizationService.listDepartments(params);
+      const res = await rbacApi.listDepartments(params);
       setItems(res?.data?.items || []);
     } catch (err) {
       setError(err?.message || 'Không thể tải danh sách phòng ban');
@@ -43,7 +44,7 @@ export default function Departments() {
     e.preventDefault();
     setCreating(true);
     try {
-      await authorizationService.createDepartment(createForm);
+      await rbacApi.createDepartment(createForm);
       window.alert('Tạo phòng ban mới thành công!');
       setShowCreate(false);
       setCreateForm({ name: '', code: '', description: '' });
@@ -64,7 +65,7 @@ export default function Departments() {
     );
     if (!ok) return;
     try {
-      await authorizationService.changeDepartmentStatus(dept._id, {
+      await rbacApi.changeDepartmentStatus(dept._id, {
         is_active: nextActive,
         version: dept.version,
       });
@@ -146,7 +147,7 @@ export default function Departments() {
           >
             <Eye size={14} /> Chi tiết
           </button>
-          <Can perform="department.manage">
+          <Can perform={PERMISSIONS.DEPARTMENT_MANAGE}>
             <button
               type="button"
               onClick={() => handleToggleStatus(d)}
@@ -175,7 +176,7 @@ export default function Departments() {
             <button className="btn btn-secondary" onClick={fetchDepartments}>
               <RefreshCw size={16} className={loading ? 'spinning' : ''} /> Làm mới
             </button>
-            <Can perform="department.manage">
+            <Can perform={PERMISSIONS.DEPARTMENT_MANAGE}>
               <button className="btn btn-primary" onClick={() => setShowCreate(true)}>
                 <Plus size={18} /> Tạo phòng ban
               </button>

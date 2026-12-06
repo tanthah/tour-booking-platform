@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { UserCheck, Eye, Lock, Unlock, UserPlus, RefreshCw } from 'lucide-react';
 import customersApi from '../api/customers.api';
-import authorizationService from '../../../modules/authorization/authorizationService';
+import rbacApi from '../../rbac/api/rbac.api';
 import AssignDepartmentModal from '../../../modules/authorization/components/AssignDepartmentModal';
 import { usePermission } from '../../../shared/hooks/usePermission';
 import { AdminPageHeader, AdminFilterBar, AdminDataTable } from '../../../shared/components';
@@ -30,7 +30,7 @@ export default function CustomerListPage() {
 
   useEffect(() => {
     if (hasPerm('department.manage')) {
-      authorizationService
+      rbacApi
         .listDepartments({ limit: 50 })
         .then((res) => setDepartments(res?.data?.items || []))
         .catch(() => {});

@@ -8,7 +8,7 @@ const dotenv = require('dotenv');
 dotenv.config();
 
 const User = require('../../../modules/user/user.model');
-const Role = require('../../../modules/authorization/models/role.model');
+const Role = require('../../../modules/rbac/models/role.model');
 const { MONGO_URI } = require('../../../config/env');
 const { PERMISSIONS, ALL_PERMISSIONS } = require('../../../modules/authorization/constants/permissionCodes');
 
