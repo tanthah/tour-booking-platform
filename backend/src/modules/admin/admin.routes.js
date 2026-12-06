@@ -1,17 +1,21 @@
 const express = require('express');
 const router = express.Router();
 
-const adminDepartmentRoutes = require('../authorization/routes/adminDepartment.routes');
-const adminStaffRoutes = require('../authorization/routes/adminStaff.routes');
-const adminCustomerRoutes = require('../authorization/routes/adminCustomer.routes');
-const adminPermissionRoutes = require('../authorization/routes/adminPermission.routes');
-const adminUserRoutes = require('./adminUser.routes');
-const adminRoleRoutes = require('./adminRole.routes');
-const adminAuditRoutes = require('./adminAudit.routes');
-const articleAdminRoutes = require('../article/articleAdmin.routes');
-const articleCategoryAdminRoutes = require('../article/articleCategoryAdmin.routes');
-const journeyAdminRoutes = require('../journey/journeyAdmin.routes');
-const guideRoutes = require('../journey/guide.routes');
+const adminDepartmentRoutes = require('../rbac/routes/admin-departments.routes');
+const adminStaffRoutes = require('../staff/routes/admin-staff.routes');
+const adminCustomerRoutes = require('../customers/routes/admin-customers.routes');
+const adminPermissionRoutes = require('../rbac/routes/admin-permissions.routes');
+const adminAuditRoutes = require('../audit/routes/admin-audit.routes');
+const articleAdminRoutes = require('../news/routes/admin-news.routes');
+const articleCategoryAdminRoutes = require('../news/routes/admin-news-category.routes');
+const journeyAdminRoutes = require('../journeys/routes/admin-journeys.routes');
+const guideRoutes = require('../journeys/routes/admin-guides.routes');
+const adminDashboardRoutes = require('../dashboard/routes/admin-dashboard.routes');
+const adminPaymentsRoutes = require('../payments/routes/admin-payments.routes');
+const adminCancellationsRoutes = require('../cancellations/routes/admin-cancellations.routes');
+
+// Thống kê tổng quan & doanh thu: /api/admin/dashboard
+router.use('/dashboard', adminDashboardRoutes);
 
 // Quản lý phòng ban: /api/admin/departments
 router.use('/departments', adminDepartmentRoutes);
@@ -25,12 +29,6 @@ router.use('/customers', adminCustomerRoutes);
 // Danh mục quyền catalog kèm metadata (level, optIn, requires): /api/admin/permissions
 router.use('/permissions', adminPermissionRoutes);
 
-// Alias tạm cho người dùng cũ (giữ tương thích đến GĐ9): /api/admin/users
-router.use('/users', adminUserRoutes);
-
-// Vai trò hệ thống (giữ tương thích đến GĐ9): /api/admin/roles
-router.use('/roles', adminRoleRoutes);
-
 // Nhật ký kiểm toán: /api/admin/audit-logs
 router.use('/audit-logs', adminAuditRoutes);
 
@@ -42,6 +40,12 @@ router.use('/article-categories', articleCategoryAdminRoutes);
 
 // Quản lý Hành trình Tour (Admin): /api/admin/journeys
 router.use('/journeys', journeyAdminRoutes);
+
+// Quản lý giao dịch thanh toán ZaloPay: /api/admin/payments
+router.use('/payments', adminPaymentsRoutes);
+
+// Quản lý Hủy tour 2 bước & Hoàn tiền: /api/admin/cancellations
+router.use('/cancellations', adminCancellationsRoutes);
 
 // Quản lý Hướng dẫn viên & Phân công nhiều HDV / Trưởng đoàn tạm thời (GĐ10): /api/admin/guides, /api/admin/departures/:id/guides
 router.use('/', guideRoutes);

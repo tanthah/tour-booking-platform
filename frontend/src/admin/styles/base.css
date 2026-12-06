@@ -1,0 +1,53 @@
+/* ==========================================================================
+   TourGo Admin Base Styles — Scope chặt trong .admin-root
+   Không dùng selector toàn cục (*, body, a, button, ul) để tránh rò rỉ sang Customer
+   ========================================================================== */
+
+.admin-root {
+  min-height: 100vh;
+  background-color: var(--admin-bg);
+  color: var(--admin-text);
+  font-family: var(--admin-font-family);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.admin-root *,
+.admin-root *::before,
+.admin-root *::after {
+  box-sizing: border-box;
+}
+
+.admin-root a {
+  text-decoration: none;
+  color: inherit;
+}
+
+/* Chỉ reset nút trần, giữ nguyên các nút Bootstrap (.btn, .btn-close, .nav-link, ...) */
+.admin-root button:not(.btn):not(.btn-close):not(.nav-link):not(.page-link):not(.dropdown-item):not(.list-group-item) {
+  cursor: pointer;
+  border: none;
+  background: none;
+  font-family: inherit;
+  transition: all var(--admin-transition-fast);
+}
+
+.admin-root ul {
+  list-style: none;
+  padding-left: 0;
+  margin-bottom: 0;
+}
+
+/* Hiệu ứng xoay icon khi làm mới / đang tải */
+@keyframes spin-refresh {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spinning {
+  animation: spin-refresh 0.8s linear infinite;
+}

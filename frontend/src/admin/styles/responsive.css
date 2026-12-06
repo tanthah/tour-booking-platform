@@ -1,0 +1,122 @@
+/* ==========================================================================
+   TourGo Admin Responsive Rules & Grid Helpers
+   Breakpoints chuẩn: Mobile < 768px | Tablet 768–991px | Desktop >= 992px
+   ========================================================================== */
+
+.admin-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-grid-sidebar {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.admin-grid-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.admin-dl-grid {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  row-gap: 10px;
+  column-gap: 12px;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.admin-reason-expiry-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 180px;
+  gap: 10px;
+}
+
+@media (max-width: 991.98px) {
+  .topbar-menu-btn {
+    display: inline-flex;
+  }
+
+  .sidebar-collapse-btn {
+    display: none;
+  }
+
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: var(--admin-sidebar-width);
+    z-index: 1050;
+    transform: translateX(-100%);
+    transition: transform var(--admin-transition-normal);
+    box-shadow: var(--admin-shadow-lg);
+  }
+
+  .sidebar.is-collapsed {
+    width: var(--admin-sidebar-width);
+  }
+
+  .sidebar.is-mobile-open {
+    transform: translateX(0);
+  }
+
+  .sidebar.is-mobile-open .sidebar-mobile-close {
+    display: inline-flex;
+  }
+
+  .admin-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-grid-sidebar,
+  .admin-grid-detail {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .page-container {
+    padding: 16px;
+  }
+
+  .topbar {
+    padding: 0 16px;
+  }
+
+  .topbar-breadcrumb-list {
+    font-size: 0.8125rem;
+    gap: 6px;
+  }
+
+  .admin-permission-banner {
+    padding: 10px 16px;
+  }
+
+  .user-profile-info {
+    display: none;
+  }
+
+  .form-row {
+    flex-direction: column;
+  }
+
+  .admin-grid-2,
+  .admin-grid-4,
+  .admin-dl-grid,
+  .admin-reason-expiry-grid {
+    grid-template-columns: 1fr;
+  }
+}

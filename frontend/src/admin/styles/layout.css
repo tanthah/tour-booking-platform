@@ -1,0 +1,462 @@
+/* ==========================================================================
+   TourGo Admin Layout (AdminLayout, Sidebar, Topbar/Header, Page Container)
+   ========================================================================== */
+
+.admin-layout {
+  display: flex;
+  min-height: 100vh;
+  background-color: var(--admin-bg);
+}
+
+/* Sidebar */
+.sidebar {
+  width: var(--admin-sidebar-width);
+  flex-shrink: 0;
+  background-color: var(--admin-sidebar);
+  color: var(--admin-text-light);
+  display: flex;
+  flex-direction: column;
+  transition: width var(--admin-transition-normal);
+  z-index: 10;
+}
+
+.sidebar-header {
+  height: var(--admin-topbar-height);
+  padding: 0 20px;
+  font-size: 1.2rem;
+  font-weight: 700;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--admin-text-light);
+}
+
+.sidebar-brand-icon {
+  color: var(--admin-primary);
+  flex-shrink: 0;
+}
+
+.sidebar-menu {
+  flex: 1;
+  padding: 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 24px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--admin-muted-light);
+  border-left: 4px solid transparent;
+  transition: all var(--admin-transition-fast);
+}
+
+.menu-item:hover,
+.menu-item.active {
+  background-color: var(--admin-sidebar-hover);
+  color: var(--admin-text-light);
+  border-left-color: var(--admin-primary);
+}
+
+.menu-item svg {
+  flex-shrink: 0;
+}
+
+/* Main Content */
+.main-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Topbar / Header */
+.topbar {
+  height: var(--admin-topbar-height);
+  background-color: var(--admin-surface);
+  border-bottom: 1px solid var(--admin-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  box-shadow: var(--admin-shadow-sm);
+  gap: 16px;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--admin-muted);
+  min-width: 0;
+}
+
+.topbar-breadcrumb {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.topbar-breadcrumb-list {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.875rem;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.topbar-breadcrumb-item {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.topbar-breadcrumb-item--current {
+  overflow: hidden;
+}
+
+.topbar-breadcrumb-sep {
+  color: var(--admin-muted-light);
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.topbar-breadcrumb-link {
+  color: var(--admin-muted);
+  font-weight: 500;
+  text-decoration: none;
+  transition: color var(--admin-transition-fast);
+}
+
+.topbar-breadcrumb-link:hover {
+  color: var(--admin-primary);
+}
+
+.topbar-breadcrumb-current {
+  color: var(--admin-text);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topbar-dept-badge {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--admin-text-secondary);
+  background-color: var(--admin-surface-subtle);
+  padding: 4px 10px;
+  border-radius: var(--admin-radius-full);
+  white-space: nowrap;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.topbar-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: var(--admin-radius-md);
+  color: var(--admin-muted);
+  background-color: transparent;
+  border: 1px solid transparent;
+  transition: all var(--admin-transition-fast);
+}
+
+.topbar-icon-btn:hover {
+  background-color: var(--admin-surface-subtle);
+  color: var(--admin-text);
+}
+
+.topbar-icon-btn--danger {
+  color: var(--admin-danger);
+}
+
+.topbar-icon-btn--danger:hover {
+  background-color: var(--admin-danger-soft);
+  color: var(--admin-danger-hover);
+}
+
+.user-profile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.user-profile-info {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.user-profile-name {
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--admin-text);
+}
+
+.user-profile-role {
+  font-size: 0.6875rem;
+  color: var(--admin-muted);
+}
+
+.avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--admin-radius-full);
+  background-color: var(--admin-primary);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* Banner thông báo quyền vừa thay đổi */
+.admin-permission-banner {
+  background-color: var(--admin-primary-soft);
+  border-bottom: 1px solid var(--admin-primary-border);
+  color: var(--admin-primary-text);
+  padding: 10px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.admin-permission-banner-close {
+  color: var(--admin-primary-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border-radius: var(--admin-radius-sm);
+}
+
+.admin-permission-banner-close:hover {
+  background-color: rgba(30, 64, 175, 0.1);
+}
+
+/* Page Container */
+.page-container {
+  padding: var(--admin-page-padding);
+  overflow-y: auto;
+  flex: 1;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.page-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--admin-text);
+  margin: 0;
+}
+
+.page-subtitle {
+  color: var(--admin-muted);
+  font-size: 0.875rem;
+  margin-top: 4px;
+  margin-bottom: 0;
+}
+
+.page-header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   Sidebar 8 nhóm, chế độ thu gọn Desktop & Drawer Mobile (Đợt 4)
+   ========================================================================== */
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sidebar-brand-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-mobile-close {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  border-radius: var(--admin-radius-md);
+  color: var(--admin-muted-light);
+}
+
+.sidebar-mobile-close:hover {
+  background-color: var(--admin-sidebar-hover);
+  color: var(--admin-text-light);
+}
+
+.sidebar-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  border-radius: var(--admin-radius-md);
+  color: var(--admin-muted-light);
+  background-color: transparent;
+  border: 1px solid transparent;
+  flex-shrink: 0;
+  transition: all var(--admin-transition-fast);
+}
+
+.sidebar-collapse-btn:hover {
+  background-color: var(--admin-sidebar-hover);
+  color: var(--admin-text-light);
+}
+
+.sidebar-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-group + .sidebar-group {
+  margin-top: 6px;
+}
+
+.sidebar-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 18px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--admin-muted-light);
+  text-align: left;
+  transition: color var(--admin-transition-fast), background-color var(--admin-transition-fast);
+}
+
+.sidebar-group-header:hover {
+  color: var(--admin-text-light);
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.sidebar-group.is-active-group .sidebar-group-header {
+  color: var(--admin-text-light);
+}
+
+.sidebar-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sidebar-group-icon {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.sidebar-group-chevron {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+
+.sidebar-group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.menu-item--nested {
+  padding: 9px 20px 9px 28px;
+  font-size: 0.875rem;
+}
+
+.menu-item-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-group-divider {
+  height: 1px;
+  margin: 6px 14px;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Chế độ thu gọn icon trên Desktop */
+.sidebar.is-collapsed {
+  width: var(--admin-sidebar-collapsed-width);
+}
+
+.sidebar.is-collapsed .sidebar-header {
+  justify-content: center;
+  padding: 0 12px;
+}
+
+.sidebar.is-collapsed .sidebar-collapse-btn {
+  margin-left: 0;
+}
+
+.sidebar.is-collapsed .menu-item,
+.sidebar.is-collapsed .menu-item--nested {
+  justify-content: center;
+  padding: 11px 0;
+  border-left-width: 3px;
+}
+
+/* Nút toggle menu mobile trên Header */
+.topbar-menu-btn {
+  display: none;
+}
+
+/* Backdrop cho drawer mobile */
+.admin-sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.5);
+  z-index: 1040;
+}

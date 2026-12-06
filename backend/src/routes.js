@@ -2,36 +2,44 @@ const express = require('express');
 const router = express.Router();
 
 // Import router của các sub-module
-const userRoutes = require('./modules/user/user.routes');
-const tourRoutes = require('./modules/tour/tour.routes');
-const departureRoutes = require('./modules/tour/tourDeparture.routes');
-const categoryRoutes = require('./modules/category/category.routes');
+const authRoutes = require('./modules/auth/routes/auth.routes');
+const customerProfileRoutes = require('./modules/customers/routes/customer-profile.routes');
+const tourRoutes = require('./modules/tours/routes/tours.routes');
+const customerDeparturesRoutes = require('./modules/departures/routes/customer-departures.routes');
+const adminDeparturesRoutes = require('./modules/departures/routes/admin-departures.routes');
+const categoryRoutes = require('./modules/tours/routes/category.routes');
 const uploadRoutes = require('./modules/upload/upload.routes');
-const cartRoutes = require('./modules/cart/cart.routes');
-const orderRoutes = require('./modules/order/order.routes');
-const settingRoutes = require('./modules/setting/setting.routes');
-const couponRoutes = require('./modules/coupon/coupon.routes');
-const paymentRoutes = require('./modules/payment/payment.routes');
-const articleRoutes = require('./modules/article/article.routes');
-const reviewRoutes = require('./modules/review/review.routes');
+const cartRoutes = require('./modules/cart/routes/customer-cart.routes');
+const orderRoutes = require('./modules/bookings/routes');
+const settingRoutes = require('./modules/settings/routes/settings.routes');
+const couponRoutes = require('./modules/promotions/routes/promotions.routes');
+const paymentRoutes = require('./modules/payments/routes');
+const articleRoutes = require('./modules/news/routes/customer-news.routes');
+const reviewRoutes = require('./modules/reviews/routes/reviews.routes');
 const adminRoutes = require('./modules/admin/admin.routes');
-const manageTeamRoutes = require('./modules/authorization/routes/manageTeam.routes');
-const journeyRoutes = require('./modules/journey/journey.routes');
-const souvenirRoutes = require('./modules/souvenir/souvenir.routes');
-const notificationRoutes = require('./modules/notification/notification.routes');
-const wishlistRoutes = require('./modules/wishlist/wishlist.routes');
-const homeBannerRoutes = require('./modules/home-banner/homeBanner.routes');
-const featuredDestinationRoutes = require('./modules/featured-destination/featuredDestination.routes');
-const supportRoutes = require('./modules/support/support.routes');
+const manageTeamRoutes = require('./modules/staff/routes/manage-team.routes');
+const journeyRoutes = require('./modules/journeys/routes/customer-journeys.routes');
+const souvenirRoutes = require('./modules/albums/routes');
+const notificationRoutes = require('./modules/notifications/routes/notifications.routes');
+const wishlistRoutes = require('./modules/wishlist/routes/customer-wishlist.routes');
+const homeBannerRoutes = require('./modules/home/routes/home-banner.routes');
+const featuredDestinationRoutes = require('./modules/home/routes/featured-destination.routes');
+const supportRoutes = require('./modules/support/routes');
 
-// Đăng ký các Endpoint phân hệ User & Authentication theo prefix /auth
-router.use('/auth', userRoutes);
+// Đăng ký các Endpoint phân hệ Authentication & Profile theo prefix /auth
+router.use('/auth', authRoutes);
+router.use('/auth', customerProfileRoutes);
 
-// Đăng ký các Endpoint phân hệ Tour theo prefix /tours (bao gồm đợt khởi hành nested)
+// Đăng ký route lồng /:productId/departures* trước tourRoutes để /public không bị khớp bởi /:id
+router.use('/tours', customerDeparturesRoutes.tourNestedRouter);
+router.use('/tours', adminDeparturesRoutes.tourNestedRouter);
+
+// Đăng ký các Endpoint phân hệ Tour theo prefix /tours
 router.use('/tours', tourRoutes);
 
 // Đăng ký các Endpoint Đợt khởi hành theo prefix /departures (dùng departure ID)
-router.use('/departures', departureRoutes);
+router.use('/departures', customerDeparturesRoutes);
+router.use('/departures', adminDeparturesRoutes);
 
 // Đăng ký các Endpoint phân hệ Danh mục theo prefix /categories
 router.use('/categories', categoryRoutes);

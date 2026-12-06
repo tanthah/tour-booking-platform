@@ -1,0 +1,98 @@
+/* ==========================================================================
+   TourGo Admin Design Tokens
+   - Toàn bộ token (--admin-*) đặt trong :root (cô lập hoàn toàn khỏi Customer & portal)
+   - Đợt 6: Đã dọn sạch toàn bộ alias biến cũ sau khi chuyển 100% file Admin sang --admin-*
+   ========================================================================== */
+
+:root {
+  /* Màu thương hiệu & hành động chính */
+  --admin-primary: #3b82f6;
+  --admin-primary-hover: #2563eb;
+  --admin-primary-soft: #eff6ff;
+  --admin-primary-border: #bfdbfe;
+  --admin-primary-text: #1e40af;
+
+  /* Màu trạng thái ngữ nghĩa */
+  --admin-success: #10b981;
+  --admin-success-hover: #059669;
+  --admin-success-soft: #dcfce7;
+  --admin-success-border: #bbf7d0;
+  --admin-success-text: #166534;
+
+  --admin-danger: #ef4444;
+  --admin-danger-hover: #dc2626;
+  --admin-danger-soft: #fef2f2;
+  --admin-danger-border: #fecaca;
+  --admin-danger-text: #991b1b;
+
+  --admin-warning: #f59e0b;
+  --admin-warning-hover: #d97706;
+  --admin-warning-soft: #fffbeb;
+  --admin-warning-border: #fde68a;
+  --admin-warning-text: #92400e;
+
+  /* Màu nhấn ngữ nghĩa đặc thù (Q9: trạng thái VISITING, cảnh báo sắp hết chỗ, biểu đồ/KPI) */
+  --admin-accent: #ea580c;
+  --admin-accent-hover: #c2410c;
+  --admin-accent-soft: #fff7ed;
+  --admin-accent-border: #fed7aa;
+
+  --admin-info: #0284c7;
+  --admin-info-soft: #e0f2fe;
+  --admin-info-border: #bae6fd;
+  --admin-info-text: #0369a1;
+
+  --admin-purple: #7c3aed;
+  --admin-purple-soft: #f5f3ff;
+  --admin-purple-border: #ddd6fe;
+
+  /* Nền & Bề mặt */
+  --admin-bg: #f8fafc;
+  --admin-surface: #ffffff;
+  --admin-surface-subtle: #f1f5f9;
+  --admin-sidebar: #1e293b;
+  --admin-sidebar-bg: #0f172a;
+  --admin-sidebar-surface: #1e293b;
+  --admin-sidebar-hover: #334155;
+
+  /* Màu chữ */
+  --admin-text: #0f172a;
+  --admin-text-secondary: #334155;
+  --admin-muted: #64748b;
+  --admin-muted-light: #94a3b8;
+  --admin-text-light: #f8fafc;
+
+  /* Đường viền */
+  --admin-border: #e2e8f0;
+  --admin-border-subtle: #f1f5f9;
+  --admin-border-strong: #cbd5e1;
+
+  /* Typography */
+  --admin-font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Bo góc & Đổ bóng */
+  --admin-radius-sm: 4px;
+  --admin-radius-md: 8px;
+  --admin-radius-lg: 12px;
+  --admin-radius-full: 9999px;
+
+  --admin-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --admin-shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --admin-shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+
+  /* Chuyển động & Kích thước bố cục */
+  --admin-transition-fast: 150ms ease-in-out;
+  --admin-transition-normal: 300ms ease-in-out;
+  --admin-sidebar-width: 260px;
+  --admin-sidebar-collapsed-width: 72px;
+  --admin-topbar-height: 64px;
+  --admin-page-padding: 24px;
+}
+
+/* Khung Dark Mode dự phòng (hoãn triển khai theo Q10) */
+.admin-root.dark {
+  --admin-bg: #0f172a;
+  --admin-surface: #1e293b;
+  --admin-text: #f8fafc;
+  --admin-muted: #94a3b8;
+}

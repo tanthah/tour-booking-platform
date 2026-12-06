@@ -1,7 +1,7 @@
-const { uploadToCloudinary } = require('../../middlewares/upload.middleware');
-const { resolveCloudinaryFolder } = require('../../config/cloudinaryFolders');
-const ApiResponse = require('../../utils/apiResponse');
-const asyncHandler = require('../../utils/asyncHandler');
+const { uploadToCloudinary } = require('../../infrastructure/storage/cloudinary.service');
+const { resolveCloudinaryFolder } = require('../../config/cloudinary.config');
+const ApiResponse = require('../../common/utils/api-response');
+const asyncHandler = require('../../common/utils/async-handler');
 
 /**
  * Controller: Upload một ảnh lên Cloudinary và trả về URL
