@@ -29,13 +29,13 @@ import BannerManagement from '../features/home/pages/BannerManagement';
 import DestinationManagement from '../features/home/pages/DestinationManagement';
 import ReviewManagementPage from '../features/reviews/pages/ReviewManagementPage';
 
-// Module RBAC (Phase 20) & Authorization v2.0 (Nhân viên & Nhóm của tôi -> Phase 21)
+// Module RBAC (Phase 20), Staff (Phase 21), Customers (Phase 19) & Audit (Phase 11)
 import Departments from '../features/rbac/pages/Departments';
 import DepartmentDetail from '../features/rbac/pages/DepartmentDetail';
-import StaffList from '../modules/authorization/pages/StaffList';
+import StaffListPage from '../features/staff/pages/StaffListPage';
 import CustomerListPage from '../features/customers/pages/CustomerListPage';
 import CustomerDetailPage from '../features/customers/pages/CustomerDetailPage';
-import MyTeam from '../modules/authorization/pages/MyTeam';
+import MyTeamPage from '../features/staff/pages/MyTeamPage';
 import AuditLogsPage from '../features/audit/pages/AuditLogsPage';
 import NoPermission from '../features/rbac/pages/NoPermission';
 import Forbidden from '../features/rbac/pages/Forbidden';
@@ -114,11 +114,11 @@ export default function AdminRouter() {
           {/* Phân quyền Phòng ban, Nhân viên, Khách hàng, Nhóm của tôi & Nhật ký */}
           <Route path="departments" element={guard(ROUTE_PERMISSIONS.departments, <Departments />)} />
           <Route path="departments/:id" element={guard(ROUTE_PERMISSIONS.departments, <DepartmentDetail />)} />
-          <Route path="staff" element={guard(ROUTE_PERMISSIONS.staff, <StaffList />)} />
+          <Route path="staff" element={guard(ROUTE_PERMISSIONS.staff, <StaffListPage />)} />
           <Route path="users" element={<Navigate to="/admin/staff" replace />} />
           <Route path="customers" element={guard(ROUTE_PERMISSIONS.customers, <CustomerListPage />)} />
           <Route path="customers/:id" element={guard(ROUTE_PERMISSIONS.customers, <CustomerDetailPage />)} />
-          <Route path="my-team" element={guard(ROUTE_PERMISSIONS.myTeam, <MyTeam />)} />
+          <Route path="my-team" element={guard(ROUTE_PERMISSIONS.myTeam, <MyTeamPage />)} />
           <Route path="audit-logs" element={guard(ROUTE_PERMISSIONS.auditLogs, <AuditLogsPage />)} />
 
           {/* Cài đặt chung & Trang chủ */}

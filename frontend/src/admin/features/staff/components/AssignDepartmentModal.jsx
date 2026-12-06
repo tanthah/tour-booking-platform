@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { X, Building2 } from 'lucide-react';
-import authorizationService from '../authorizationService';
+import staffApi from '../api/staff.api';
 
 export default function AssignDepartmentModal({ user, departments = [], onClose, onSaved }) {
   const isCurrentlyCustomer = user?.role_id?.code === 'customer';
@@ -21,7 +21,7 @@ export default function AssignDepartmentModal({ user, departments = [], onClose,
 
     setSaving(true);
     try {
-      await authorizationService.assignDepartment(user._id, {
+      await staffApi.assignDepartment(user._id, {
         action,
         department_id: action === 'REVOKE_STAFF' ? null : departmentId,
         position: action === 'REVOKE_STAFF' ? null : position,

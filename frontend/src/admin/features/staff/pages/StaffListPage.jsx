@@ -1,14 +1,16 @@
 import { useState, useEffect, useCallback } from 'react';
 import { UserPlus, Building2, Key, Lock, Unlock, RefreshCw, Users, Crown } from 'lucide-react';
-import authorizationService from '../authorizationService';
+import staffApi from '../api/staff.api';
+import rbacApi from '../../rbac/api/rbac.api';
 import CreateStaffModal from '../components/CreateStaffModal';
-import EffectivePermissionsModal from '../../../features/rbac/components/EffectivePermissionsModal';
+import EffectivePermissionsModal from '../../rbac/components/EffectivePermissionsModal';
 import AssignDepartmentModal from '../components/AssignDepartmentModal';
 import Can from '../../../shared/components/Can';
+import { PERMISSIONS } from '../../../shared/constants/permission-keys';
 import { usePermission } from '../../../shared/hooks/usePermission';
 import { AdminPageHeader, AdminFilterBar, AdminDataTable } from '../../../shared/components';
 
-export default function StaffList() {
+export default function StaffListPage() {
   const { hasPerm } = usePermission();
   const [items, setItems] = useState([]);
   const [departments, setDepartments] = useState([]);
@@ -32,8 +34,8 @@ export default function StaffList() {
     const loadInit = async () => {
       try {
         const [deptRes, catRes] = await Promise.all([
-          authorizationService.listDepartments({ limit: 50 }).catch(() => ({ data: { items: [] } })),
-          authorizationService.getPermissionCatalog().catch(() => ({ data: null })),
+          rbacApi.listDepartments({ limit: 50 }).catch(() => ({ data: { items: [] } })),
+          rbacApi.getPermissionCatalog().catch(() => ({ data: null })),
         ]);
         setDepartments(deptRes?.data?.items || []);
         setCatalog(catRes?.data || null);
@@ -55,7 +57,7 @@ export default function StaffList() {
         if (positionFilter) params.position = positionFilter;
         if (statusFilter) params.status = statusFilter;
 
-        const res = await authorizationService.listStaff(params);
+        const res = await staffApi.listStaff(params);
         setItems(res?.data?.items || []);
         setPagination(res?.data?.pagination || { page, limit: 15, total: 0, total_pages: 1 });
       } catch (err) {
@@ -82,7 +84,7 @@ export default function StaffList() {
     );
     if (reason === null) return;
     try {
-      await authorizationService.changeStaffStatus(staff._id, { status: nextStatus, reason });
+      await staffApi.changeStaffStatus(staff._id, { status: nextStatus, reason });
       fetchStaff(pagination.page);
     } catch (err) {
       window.alert(err?.message || 'Không thể đổi trạng thái tài khoản');
@@ -171,7 +173,7 @@ export default function StaffList() {
       align: 'center',
       render: (u) => (
         <div style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' }}>
-          {hasPerm('department.manage') && u.role_id?.code !== 'admin' && (
+          {hasPerm(PERMISSIONS.DEPARTMENT_MANAGE) && u.role_id?.code !== 'admin' && (
             <button
               type="button"
               onClick={() => setAssignTarget(u)}
@@ -181,7 +183,7 @@ export default function StaffList() {
               <Building2 size={14} /> Phòng
             </button>
           )}
-          {hasPerm('department.manage') && (
+          {hasPerm(PERMISSIONS.DEPARTMENT_MANAGE) && (
             <button
               type="button"
               onClick={() => setPermTarget(u)}
@@ -191,7 +193,7 @@ export default function StaffList() {
               <Key size={14} /> Quyền
             </button>
           )}
-          {hasPerm('user.manage') && (
+          {hasPerm(PERMISSIONS.USER_MANAGE) && (
             <button
               type="button"
               onClick={() => handleToggleLock(u)}
@@ -220,7 +222,7 @@ export default function StaffList() {
             <button className="btn btn-secondary" onClick={() => fetchStaff(pagination.page)}>
               <RefreshCw size={16} className={loading ? 'spinning' : ''} /> Làm mới
             </button>
-            <Can perform="user.manage">
+            <Can perform={PERMISSIONS.USER_MANAGE}>
               <button className="btn btn-primary" onClick={() => setShowCreate(true)}>
                 <UserPlus size={18} /> Tạo nhân viên
               </button>

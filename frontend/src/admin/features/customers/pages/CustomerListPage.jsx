@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { UserCheck, Eye, Lock, Unlock, UserPlus, RefreshCw } from 'lucide-react';
 import customersApi from '../api/customers.api';
 import rbacApi from '../../rbac/api/rbac.api';
-import AssignDepartmentModal from '../../../modules/authorization/components/AssignDepartmentModal';
+import AssignDepartmentModal from '../../staff/components/AssignDepartmentModal';
 import { usePermission } from '../../../shared/hooks/usePermission';
 import { AdminPageHeader, AdminFilterBar, AdminDataTable } from '../../../shared/components';
 import Can from '../../../shared/components/Can';

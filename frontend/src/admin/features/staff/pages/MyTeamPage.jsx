@@ -1,12 +1,14 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { UserCog, UserPlus, Save, Package, History, Crown, RefreshCw } from 'lucide-react';
-import authorizationService from '../authorizationService';
-import PermissionMatrix from '../../../features/rbac/components/PermissionMatrix';
+import staffApi from '../api/staff.api';
+import rbacApi from '../../rbac/api/rbac.api';
+import PermissionMatrix from '../../rbac/components/PermissionMatrix';
 import CreateStaffModal from '../components/CreateStaffModal';
 import Can from '../../../shared/components/Can';
+import { PERMISSIONS } from '../../../shared/constants/permission-keys';
 import { usePermission } from '../../../shared/hooks/usePermission';
 
-export default function MyTeam() {
+export default function MyTeamPage() {
   const { user, hasPerm } = usePermission();
   const [teamData, setTeamData] = useState(null);
   const [catalog, setCatalog] = useState(null);
@@ -37,10 +39,10 @@ export default function MyTeam() {
       setLoading(true);
       setError('');
       const [teamRes, catRes, grantRes] = await Promise.all([
-        authorizationService.getMyTeam(),
-        authorizationService.getPermissionCatalog(),
-        hasPerm('staff.grant')
-          ? authorizationService.getGrantablePermissions().catch(() => ({ data: { grantable_permissions: [] } }))
+        staffApi.getMyTeam(),
+        rbacApi.getPermissionCatalog(),
+        hasPerm(PERMISSIONS.STAFF_GRANT)
+          ? staffApi.getGrantablePermissions().catch(() => ({ data: { grantable_permissions: [] } }))
           : Promise.resolve({ data: { grantable_permissions: [] } }),
       ]);
       const td = teamRes?.data;
@@ -68,7 +70,7 @@ export default function MyTeam() {
     if (!memberId) return;
     try {
       setLoadingMember(true);
-      const res = await authorizationService.getTeamMemberPermissions(memberId);
+      const res = await staffApi.getTeamMemberPermissions(memberId);
       const detail = res?.data;
       setMemberDetail(detail);
       const eff = detail?.effective_permissions || [];
@@ -92,7 +94,7 @@ export default function MyTeam() {
 
   const loadHistory = useCallback(async () => {
     try {
-      const res = await authorizationService.getTeamHistory({ limit: 50 });
+      const res = await staffApi.getTeamHistory({ limit: 50 });
       setHistoryItems(res?.data?.items || []);
     } catch {
       // ignore
@@ -140,7 +142,7 @@ export default function MyTeam() {
 
     setSaving(true);
     try {
-      await authorizationService.updateMemberPermissions(memberDetail.user._id, {
+      await staffApi.updateMemberPermissions(memberDetail.user._id, {
         grant,
         revoke,
         reason: reason.trim(),
@@ -165,7 +167,7 @@ export default function MyTeam() {
     }
     setSaving(true);
     try {
-      await authorizationService.applyPresetToMember(memberDetail.user._id, {
+      await staffApi.applyPresetToMember(memberDetail.user._id, {
         preset_id: selectedPresetId,
         reason: reason.trim(),
         expires_at: expiresAt ? new Date(`${expiresAt}T23:59:59Z`).toISOString() : null,
@@ -222,7 +224,7 @@ export default function MyTeam() {
           <button type="button" onClick={loadTeam} className="btn btn-secondary">
             <RefreshCw size={16} />
           </button>
-          <Can perform="staff.create">
+          <Can perform={PERMISSIONS.STAFF_CREATE}>
             <button
               type="button"
               onClick={() => setShowCreateModal(true)}
@@ -322,7 +324,7 @@ export default function MyTeam() {
                   </div>
 
                   {/* Áp dụng Gói quyền gợi ý */}
-                  {memberDetail.user.position === 'MEMBER' && presets.length > 0 && hasPerm('staff.grant') && (
+                  {memberDetail.user.position === 'MEMBER' && presets.length > 0 && hasPerm(PERMISSIONS.STAFF_GRANT) && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <Package size={16} color="#2563eb" />
                       <select
@@ -359,7 +361,7 @@ export default function MyTeam() {
                   hideAdminOnly
                 />
 
-                {memberDetail.user.position === 'MEMBER' && hasPerm('staff.grant') && (
+                {memberDetail.user.position === 'MEMBER' && hasPerm(PERMISSIONS.STAFF_GRANT) && (
                   <div style={{ marginTop: '18px', paddingTop: '16px', borderTop: '1px solid #e2e8f0', display: 'grid', gap: '10px' }}>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 180px', gap: '10px' }}>
                       <div>

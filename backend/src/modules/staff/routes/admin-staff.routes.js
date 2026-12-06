@@ -1,49 +1,50 @@
 const express = require('express');
 const router = express.Router();
-const staffAccountController = require('../controllers/staffAccount.controller');
-const { authenticate } = require('../middlewares/authenticate');
-const requirePermission = require('../middlewares/requirePermission');
-const { PERMISSIONS } = require('../constants/permissionCodes');
+const adminStaffController = require('../controllers/admin-staff.controller');
+const { authenticate } = require('../../../common/middlewares/auth.middleware');
+const { requireStaffOrAdmin } = require('../../../common/middlewares/role.middleware');
+const requirePermission = require('../../../common/middlewares/permission.middleware');
+const { PERMISSIONS } = require('../../../common/constants/permission-keys');
 const {
   idParamValidation,
   createStaffByAdminValidation,
   assignDepartmentValidation,
   changeStatusValidation,
   setAdminOverridesValidation,
-} = require('../validations/authorization.validation');
+} = require('../validations/staff.validation');
 
-router.use(authenticate);
+router.use(authenticate, requireStaffOrAdmin);
 
-router.get('/', requirePermission(PERMISSIONS.USER_VIEW), staffAccountController.listStaff);
+router.get('/', requirePermission(PERMISSIONS.USER_VIEW), adminStaffController.listStaff);
 router.post(
   '/',
   requirePermission(PERMISSIONS.USER_MANAGE),
   createStaffByAdminValidation,
-  staffAccountController.createStaff
+  adminStaffController.createStaff
 );
 router.patch(
   '/:id/assignment',
   requirePermission(PERMISSIONS.DEPARTMENT_MANAGE),
   assignDepartmentValidation,
-  staffAccountController.assignDepartment
+  adminStaffController.assignDepartment
 );
 router.patch(
   '/:id/status',
   requirePermission(PERMISSIONS.USER_MANAGE),
   changeStatusValidation,
-  staffAccountController.changeStatus
+  adminStaffController.changeStatus
 );
 router.get(
   '/:id/permissions',
   requirePermission(PERMISSIONS.USER_VIEW),
   idParamValidation,
-  staffAccountController.getStaffPermissions
+  adminStaffController.getStaffPermissions
 );
 router.put(
   '/:id/permission-overrides',
   requirePermission(PERMISSIONS.DEPARTMENT_MANAGE),
   setAdminOverridesValidation,
-  staffAccountController.setAdminOverrides
+  adminStaffController.setAdminOverrides
 );
 
 module.exports = router;

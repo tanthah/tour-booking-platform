@@ -12,7 +12,8 @@ const User = require('../src/modules/user/user.model');
 const Role = require('../src/modules/rbac/models/role.model');
 const AuditLog = require('../src/modules/audit/auditLog.model');
 const permissionService = require('../src/modules/rbac/services/permission.service');
-const adminUserService = require('../src/modules/admin/adminUser.service');
+const grantService = require('../src/modules/rbac/services/grant.service');
+const staffAccountService = require('../src/modules/staff/services/staff-account.service');
 const userService = require('../src/modules/user/user.service');
 const { PERMISSIONS } = require('../src/common/constants/permission-keys');
 
@@ -134,7 +135,7 @@ async function runSecurityTests() {
     // TEST 5: Nghiệp vụ bảo vệ Quản trị viên cuối cùng
     console.log('\n--- TEST 5: Bảo vệ Quản trị viên cuối cùng ---');
     try {
-      await adminUserService.changeStatus({
+      await staffAccountService.changeStatus({
         actor: { _id: new mongoose.Types.ObjectId() },
         targetId: adminUser._id,
         status: 'LOCKED',
@@ -146,53 +147,45 @@ async function runSecurityTests() {
     }
 
     try {
-      await adminUserService.changeRole({
+      await staffAccountService.assignDepartment({
         actor: { _id: new mongoose.Types.ObjectId() },
         targetId: adminUser._id,
-        roleId: customerRole._id,
-        reason: 'Test demote last admin',
+        action: 'REVOKE_STAFF',
+        reason: 'Test demote last admin account',
       });
       assert(false, 'Hạ quyền admin cuối cùng phải bị reject');
     } catch (err) {
       assert(err.statusCode === 400, 'Hạ quyền admin cuối cùng bị từ chối chính xác: ' + err.message);
     }
 
-    // TEST 6: Cấm tự đổi vai trò / tự override quyền
+    // TEST 6: Cấm tự đổi phòng ban / tự override quyền
     console.log('\n--- TEST 6: Cấm tự thay đổi quyền hạn của chính mình ---');
     try {
-      await adminUserService.changeRole({
+      await staffAccountService.assignDepartment({
         actor: adminUser,
         targetId: adminUser._id,
-        roleId: tourStaffRole._id,
+        action: 'REVOKE_STAFF',
+        reason: 'Test self demote admin account',
       });
-      assert(false, 'Tự đổi role phải bị reject');
+      assert(false, 'Tự đổi vai trò/phòng ban phải bị reject');
     } catch (err) {
-      assert(err.statusCode === 400, 'Tự đổi vai trò bị từ chối: ' + err.message);
+      assert(err.statusCode === 403, 'Tự đổi vai trò/phòng ban bị từ chối: ' + err.message);
     }
 
     try {
-      await adminUserService.setPermissionOverrides({
+      await grantService.setAdminOverrides({
         actor: adminUser,
         targetId: adminUser._id,
         overrides: [{ permission: PERMISSIONS.TOUR_VIEW, effect: 'ALLOW' }],
+        reason: 'Test self permission override',
       });
       assert(false, 'Tự cấu hình override phải bị reject');
     } catch (err) {
-      assert(err.statusCode === 400, 'Tự cấu hình override bị từ chối: ' + err.message);
+      assert(err.statusCode === 403, 'Tự cấu hình override bị từ chối: ' + err.message);
     }
 
-    // TEST 7: Nhân viên không được gán quyền Admin cho người khác
-    console.log('\n--- TEST 7: Staff không được gán quyền Admin ---');
-    try {
-      await adminUserService.changeRole({
-        actor: { _id: new mongoose.Types.ObjectId(), roles: ['STAFF'], role_id: tourStaffRole },
-        targetId: createdUser._id,
-        roleId: adminRole._id,
-      });
-      assert(false, 'Staff gán role Admin phải bị reject');
-    } catch (err) {
-      assert(err.statusCode === 403, 'Staff gán role Admin bị từ chối với 403: ' + err.message);
-    }
+    // TEST 7: Legacy adminUser.changeRole đã được gỡ bỏ ở Phase 21 (HIGH-09 / Q7)
+    console.log('\n--- TEST 7: Bỏ qua (legacy /api/admin/users đã gỡ bỏ ở Phase 21 — dùng npm run test:rbac) ---');
 
     // TEST 8: Legacy adminRoleService đã được gỡ bỏ ở Phase 20 (HIGH-09 / Q7)
     console.log('\n--- TEST 8: Bỏ qua (legacy /api/admin/roles đã gỡ bỏ ở Phase 20 — dùng npm run test:rbac) ---');

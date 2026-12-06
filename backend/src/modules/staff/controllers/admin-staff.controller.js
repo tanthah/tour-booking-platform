@@ -1,10 +1,9 @@
-const staffAccountService = require('../services/staffAccount.service');
+const staffAccountService = require('../services/staff-account.service');
 const grantService = require('../../rbac/services/grant.service');
-const ApiResponse = require('../../../utils/apiResponse');
-const asyncHandler = require('../../../utils/asyncHandler');
+const ApiResponse = require('../../../common/utils/api-response');
+const asyncHandler = require('../../../common/utils/async-handler');
 
-class StaffAccountController {
-  // === STAFF (/api/admin/staff) ===
+class AdminStaffController {
   listStaff = asyncHandler(async (req, res) => {
     const result = await staffAccountService.listStaff(req.query);
     return ApiResponse.success(res, 200, 'Lấy danh sách nhân viên thành công', result);
@@ -76,4 +75,4 @@ class StaffAccountController {
   });
 }
 
-module.exports = new StaffAccountController();
+module.exports = new AdminStaffController();

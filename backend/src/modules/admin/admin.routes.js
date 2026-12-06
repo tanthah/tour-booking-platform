@@ -2,10 +2,9 @@ const express = require('express');
 const router = express.Router();
 
 const adminDepartmentRoutes = require('../rbac/routes/admin-departments.routes');
-const adminStaffRoutes = require('../authorization/routes/adminStaff.routes');
+const adminStaffRoutes = require('../staff/routes/admin-staff.routes');
 const adminCustomerRoutes = require('../customers/routes/admin-customers.routes');
 const adminPermissionRoutes = require('../rbac/routes/admin-permissions.routes');
-const adminUserRoutes = require('./adminUser.routes');
 const adminAuditRoutes = require('../audit/routes/admin-audit.routes');
 const articleAdminRoutes = require('../news/routes/admin-news.routes');
 const articleCategoryAdminRoutes = require('../news/routes/admin-news-category.routes');
@@ -27,9 +26,6 @@ router.use('/customers', adminCustomerRoutes);
 
 // Danh mục quyền catalog kèm metadata (level, optIn, requires): /api/admin/permissions
 router.use('/permissions', adminPermissionRoutes);
-
-// Alias tạm cho người dùng cũ (giữ tương thích đến Phase 21): /api/admin/users
-router.use('/users', adminUserRoutes);
 
 // Nhật ký kiểm toán: /api/admin/audit-logs
 router.use('/audit-logs', adminAuditRoutes);

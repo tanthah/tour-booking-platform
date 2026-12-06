@@ -1,18 +1,18 @@
-const staffAccountService = require('../services/staffAccount.service');
+const manageTeamService = require('../services/manage-team.service');
 const grantService = require('../../rbac/services/grant.service');
 const permissionService = require('../../rbac/services/permission.service');
-const ApiResponse = require('../../../utils/apiResponse');
-const asyncHandler = require('../../../utils/asyncHandler');
+const ApiResponse = require('../../../common/utils/api-response');
+const asyncHandler = require('../../../common/utils/async-handler');
 
 class ManageTeamController {
   getTeam = asyncHandler(async (req, res) => {
-    const result = await staffAccountService.getTeamMembers(req.user);
+    const result = await manageTeamService.getTeamMembers(req.user);
     return ApiResponse.success(res, 200, 'Lấy danh sách nhân viên phòng ban thành công', result);
   });
 
   createTeamMember = asyncHandler(async (req, res) => {
     const { full_name, email, phone, temp_password, reason } = req.body;
-    const user = await staffAccountService.createStaffByHead({
+    const user = await manageTeamService.createStaffByHead({
       actor: req.user,
       full_name,
       email,
@@ -26,7 +26,7 @@ class ManageTeamController {
   });
 
   getMemberPermissions = asyncHandler(async (req, res) => {
-    const result = await staffAccountService.getTeamMemberPermissions(req.user, req.params.userId);
+    const result = await manageTeamService.getTeamMemberPermissions(req.user, req.params.userId);
     return ApiResponse.success(res, 200, 'Lấy quyền của nhân viên thành công', result);
   });
 
@@ -70,7 +70,7 @@ class ManageTeamController {
   });
 
   getTeamHistory = asyncHandler(async (req, res) => {
-    const result = await staffAccountService.getTeamHistory(req.user, req.query);
+    const result = await manageTeamService.getTeamHistory(req.user, req.query);
     return ApiResponse.success(res, 200, 'Lấy lịch sử phân quyền của phòng thành công', result);
   });
 }

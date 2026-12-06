@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { X, Copy, Check, UserPlus } from 'lucide-react';
-import authorizationService from '../authorizationService';
+import staffApi from '../api/staff.api';
 
 function generateTempPassword() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
@@ -47,7 +47,7 @@ export default function CreateStaffModal({
     setSubmitting(true);
     try {
       if (mode === 'head') {
-        await authorizationService.createTeamMember({
+        await staffApi.createTeamMember({
           full_name: form.full_name,
           email: form.email,
           phone: form.phone,
@@ -55,7 +55,7 @@ export default function CreateStaffModal({
           reason: form.reason,
         });
       } else {
-        await authorizationService.createStaffByAdmin(form);
+        await staffApi.createStaffByAdmin(form);
       }
       setCreatedCredentials({
         email: form.email.trim().toLowerCase(),

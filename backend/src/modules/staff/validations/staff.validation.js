@@ -1,6 +1,12 @@
 const { body, param } = require('express-validator');
 const validate = require('../../../common/middlewares/validate.middleware');
-const rbacValidation = require('../../rbac/validations/rbac.validation');
+const {
+  idParamValidation,
+  userIdParamValidation,
+  setAdminOverridesValidation,
+  updateMemberPermissionsValidation,
+  applyPresetValidation,
+} = require('../../rbac/validations/rbac.validation');
 
 const createStaffBaseRules = [
   body('full_name')
@@ -60,9 +66,13 @@ const changeStatusValidation = [
 ];
 
 module.exports = {
-  ...rbacValidation,
+  idParamValidation,
+  userIdParamValidation,
   createStaffByAdminValidation,
   createStaffByHeadValidation,
   assignDepartmentValidation,
   changeStatusValidation,
+  setAdminOverridesValidation,
+  updateMemberPermissionsValidation,
+  applyPresetValidation,
 };

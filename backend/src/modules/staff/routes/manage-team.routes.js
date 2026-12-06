@@ -1,17 +1,18 @@
 const express = require('express');
 const router = express.Router();
-const manageTeamController = require('../controllers/manageTeam.controller');
-const { authenticate } = require('../middlewares/authenticate');
-const requirePermission = require('../middlewares/requirePermission');
-const { PERMISSIONS } = require('../constants/permissionCodes');
+const manageTeamController = require('../controllers/manage-team.controller');
+const { authenticate } = require('../../../common/middlewares/auth.middleware');
+const { requireStaffOrAdmin } = require('../../../common/middlewares/role.middleware');
+const requirePermission = require('../../../common/middlewares/permission.middleware');
+const { PERMISSIONS } = require('../../../common/constants/permission-keys');
 const {
   userIdParamValidation,
   createStaffByHeadValidation,
   updateMemberPermissionsValidation,
   applyPresetValidation,
-} = require('../validations/authorization.validation');
+} = require('../validations/staff.validation');
 
-router.use(authenticate);
+router.use(authenticate, requireStaffOrAdmin);
 
 // Danh sách nhân viên cùng phòng
 router.get('/team', requirePermission(PERMISSIONS.STAFF_VIEW), manageTeamController.getTeam);
