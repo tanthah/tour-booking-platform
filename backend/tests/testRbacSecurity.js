@@ -7,14 +7,14 @@ const mongoose = require('mongoose');
 const dotenv = require('dotenv');
 dotenv.config();
 
-const { MONGO_URI } = require('../src/config/env');
-const User = require('../src/modules/user/user.model');
+const { MONGO_URI } = require('../src/config/database.config');
+const User = require('../src/modules/auth/models/user.model');
 const Role = require('../src/modules/rbac/models/role.model');
 const AuditLog = require('../src/modules/audit/auditLog.model');
 const permissionService = require('../src/modules/rbac/services/permission.service');
 const grantService = require('../src/modules/rbac/services/grant.service');
 const staffAccountService = require('../src/modules/staff/services/staff-account.service');
-const userService = require('../src/modules/user/user.service');
+const userService = require('../src/modules/auth/services/auth.service');
 const { PERMISSIONS } = require('../src/common/constants/permission-keys');
 
 let passedTests = 0;
@@ -197,7 +197,7 @@ async function runSecurityTests() {
 
     // Dọn dẹp dữ liệu test
     await User.deleteOne({ email: testRegEmail });
-    const { default: OtpVerification } = { default: require('../src/modules/user/otp.model') };
+    const { default: OtpVerification } = { default: require('../src/modules/auth/models/otp.model') };
     await OtpVerification.deleteMany({ email: testRegEmail });
 
     console.log('\n====================================================');

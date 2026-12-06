@@ -134,7 +134,7 @@ const notifyAdminsByPermission = async (requiredPermissions, payload = {}) => {
   if (!eventType) return [];
 
   try {
-    const UserModel = mongoose.models.User || require('../../user/user.model');
+    const UserModel = mongoose.models.User || require('../../auth/models/user.model');
     const permissionService = require('../../rbac/services/permission.service');
 
     const permsNeeded = Array.isArray(requiredPermissions)

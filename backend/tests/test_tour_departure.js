@@ -14,13 +14,13 @@ const mongoose = require('mongoose');
 const dotenv = require('dotenv');
 dotenv.config();
 
-const { MONGO_URI } = require('../src/config/env');
+const { MONGO_URI } = require('../src/config/database.config');
 const Tour = require('../src/modules/tours/models/tour.model');
 const TourDeparture = require('../src/modules/departures/models/tourDeparture.model');
 const DepartureChangeLog = require('../src/modules/departures/models/departureChangeLog.model');
 const departureService = require('../src/modules/departures/services/departure.service');
 const departureSlotService = require('../src/modules/departures/services/departure-slot.service');
-const User = require('../src/modules/user/user.model');
+const User = require('../src/modules/auth/models/user.model');
 
 let passedTests = 0;
 let totalTests = 0;

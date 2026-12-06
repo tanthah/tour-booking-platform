@@ -1,7 +1,7 @@
 const Order = require('../../bookings/models/order.model');
 const Refund = require('../../cancellations/models/refund.model');
-const Tour = require('../../tour/tour.model');
-const User = require('../../user/user.model');
+const Tour = require('../../tours/models/tour.model');
+const User = require('../../auth/models/user.model');
 const Role = require('../../rbac/models/role.model');
 const { APP_TIMEZONE } = require('../../../config/app.config');
 const {

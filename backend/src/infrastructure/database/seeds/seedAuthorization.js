@@ -10,13 +10,13 @@ const path = require('path');
 const mongoose = require('mongoose');
 require('dotenv').config({ path: path.resolve(__dirname, '../../../../.env') });
 
-const { MONGO_URI } = require('../../../config/env');
+const { MONGO_URI } = require('../../../config/database.config');
 const Role = require('../../../modules/rbac/models/role.model');
 const Department = require('../../../modules/rbac/models/department.model');
 const {
   PERMISSIONS: P,
   ALL_PERMISSIONS,
-} = require('../../../modules/authorization/constants/permissionCodes');
+} = require('../../../common/constants/permission-keys');
 
 const FIXED_ROLES = [
   {

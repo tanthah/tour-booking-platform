@@ -7,16 +7,16 @@ const mongoose = require('mongoose');
 const dotenv = require('dotenv');
 dotenv.config();
 
-const { MONGO_URI } = require('../../../config/env');
+const { MONGO_URI } = require('../../../config/database.config');
 require('../../../modules/rbac/models/role.model');
-const Tour = require('../../../modules/tour/tour.model');
+const Tour = require('../../../modules/tours/models/tour.model');
 const TourDeparture = require('../../../modules/departures/models/tourDeparture.model');
 const Order = require('../../../modules/bookings/models/order.model');
 const TourJourney = require('../../../modules/journeys/models/tourJourney.model');
 const JourneyStop = require('../../../modules/journeys/models/journeyStop.model');
 const JourneyLog = require('../../../modules/journeys/models/journeyLog.model');
 const JourneyNotification = require('../../../modules/journeys/models/journeyNotification.model');
-const User = require('../../../modules/user/user.model');
+const User = require('../../../modules/auth/models/user.model');
 
 async function ensureBookableDepartureForActiveTours() {
   const activeTours = await Tour.find({ status: 'ACTIVE', deleted_at: null })

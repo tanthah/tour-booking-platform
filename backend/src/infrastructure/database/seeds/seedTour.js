@@ -1,8 +1,8 @@
 const mongoose = require('mongoose');
-const { MONGO_URI } = require('../../../config/env');
+const { MONGO_URI } = require('../../../config/database.config');
 
-const Tour = require('../../../modules/tour/tour.model');
-const Category = require('../../../modules/category/category.model');
+const Tour = require('../../../modules/tours/models/tour.model');
+const Category = require('../../../modules/tours/models/category.model');
 
 /**
  * QUY ĐỊNH NGHIỆP VỤ HỆ THỐNG (Tham chiếu cho TourDeparture & Booking Policy)

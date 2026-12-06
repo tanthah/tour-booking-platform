@@ -6,10 +6,10 @@
  */
 
 const mongoose = require('mongoose');
-const { MONGO_URI } = require('../../../config/env');
-const User = require('../../../modules/user/user.model');
+const { MONGO_URI } = require('../../../config/database.config');
+const User = require('../../../modules/auth/models/user.model');
 const Role = require('../../../modules/rbac/models/role.model');
-const Tour = require('../../../modules/tour/tour.model');
+const Tour = require('../../../modules/tours/models/tour.model');
 const Review = require('../../../modules/reviews/models/review.model');
 
 const SAMPLE_REVIEWERS = [

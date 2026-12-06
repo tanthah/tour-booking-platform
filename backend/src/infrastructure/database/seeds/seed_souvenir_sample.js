@@ -9,10 +9,10 @@ const mongoose = require('mongoose');
 const dotenv = require('dotenv');
 dotenv.config();
 
-const { MONGO_URI } = require('../../../config/env');
+const { MONGO_URI } = require('../../../config/database.config');
 require('../../../modules/rbac/models/role.model');
-const User = require('../../../modules/user/user.model');
-const Tour = require('../../../modules/tour/tour.model');
+const User = require('../../../modules/auth/models/user.model');
+const Tour = require('../../../modules/tours/models/tour.model');
 const TourDeparture = require('../../../modules/departures/models/tourDeparture.model');
 const TourJourney = require('../../../modules/journeys/models/tourJourney.model');
 const Order = require('../../../modules/bookings/models/order.model');

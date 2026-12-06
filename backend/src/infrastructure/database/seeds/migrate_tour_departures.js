@@ -13,7 +13,7 @@ const path = require('path');
 const dotenv = require('dotenv');
 
 dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
-const { MONGO_URI } = require('../../../config/env');
+const { MONGO_URI } = require('../../../config/database.config');
 
 async function migrate() {
   console.log('🔄 Bắt đầu Migration TourDeparture v2...');

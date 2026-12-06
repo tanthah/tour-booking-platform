@@ -11,17 +11,18 @@ const jwt = require('jsonwebtoken');
 
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
-const { MONGO_URI, JWT_SECRET } = require('../src/config/env');
+const { MONGO_URI } = require('../src/config/database.config');
+const { JWT_SECRET } = require('../src/config/jwt.config');
 const app = require('../src/app');
 const Review = require('../src/modules/reviews/models/review.model');
-const Tour = require('../src/modules/tour/tour.model');
-const Category = require('../src/modules/category/category.model');
-const User = require('../src/modules/user/user.model');
+const Tour = require('../src/modules/tours/models/tour.model');
+const Category = require('../src/modules/tours/models/category.model');
+const User = require('../src/modules/auth/models/user.model');
 const Order = require('../src/modules/bookings/models/order.model');
 const reviewService = require('../src/modules/reviews/services/review.service');
 const reviewPublicService = require('../src/modules/reviews/services/reviewPublic.service');
 const reviewAdminService = require('../src/modules/reviews/services/reviewAdmin.service');
-const { createRateLimiter } = require('../src/middlewares/rateLimit.middleware');
+const { createRateLimiter } = require('../src/common/middlewares/rateLimit.middleware');
 
 const requestJson = (port, reqPath, { method = 'GET', token = null } = {}) =>
   new Promise((resolve, reject) => {

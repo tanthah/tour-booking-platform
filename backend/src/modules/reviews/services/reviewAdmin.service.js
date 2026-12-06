@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const Review = require('../models/review.model');
-const User = require('../../user/user.model');
-const Tour = require('../../tour/tour.model');
+const User = require('../../auth/models/user.model');
+const Tour = require('../../tours/models/tour.model');
 const { MAX_SEARCH_LENGTH, escapeRegex } = require('./review.helper');
 
 class ReviewAdminService {

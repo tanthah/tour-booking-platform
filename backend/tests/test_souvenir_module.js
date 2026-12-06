@@ -6,8 +6,8 @@ const mongoose = require('mongoose');
 const dotenv = require('dotenv');
 dotenv.config();
 
-const { MONGO_URI } = require('../src/config/env');
-const User = require('../src/modules/user/user.model');
+const { MONGO_URI } = require('../src/config/database.config');
+const User = require('../src/modules/auth/models/user.model');
 const Tour = require('../src/modules/tours/models/tour.model');
 const TourDeparture = require('../src/modules/departures/models/tourDeparture.model');
 const Order = require('../src/modules/bookings/models/order.model');

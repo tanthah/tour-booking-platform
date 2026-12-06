@@ -11,11 +11,11 @@ const bcrypt = require('bcryptjs');
 const dotenv = require('dotenv');
 dotenv.config();
 
-const { MONGO_URI } = require('../../../config/env');
-const User = require('../../../modules/user/user.model');
+const { MONGO_URI } = require('../../../config/database.config');
+const User = require('../../../modules/auth/models/user.model');
 const Role = require('../../../modules/rbac/models/role.model');
-const Category = require('../../../modules/category/category.model');
-const Tour = require('../../../modules/tour/tour.model');
+const Category = require('../../../modules/tours/models/category.model');
+const Tour = require('../../../modules/tours/models/tour.model');
 const TourDeparture = require('../../../modules/departures/models/tourDeparture.model');
 const Order = require('../../../modules/bookings/models/order.model');
 

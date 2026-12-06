@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { MONGO_URI } = require('../../../config/env');
+const { MONGO_URI } = require('../../../config/database.config');
 const SitePage = require('../../../modules/support/models/sitePage.model');
 const { DEFAULT_PAGES } = require('../../../modules/support/services/support.defaults');
 

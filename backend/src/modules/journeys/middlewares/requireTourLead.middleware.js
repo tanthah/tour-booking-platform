@@ -1,7 +1,7 @@
 const TourJourney = require('../models/tourJourney.model');
 const permissionService = require('../../rbac/services/permission.service');
 const { PERMISSIONS } = require('../../../common/constants/permission-keys');
-const { AUTH_ERROR_CODES } = require('../../authorization/constants/errorCodes');
+const { AUTH_ERROR_CODES } = require('../../../common/constants/error-codes');
 const ApiResponse = require('../../../common/utils/api-response');
 
 /**

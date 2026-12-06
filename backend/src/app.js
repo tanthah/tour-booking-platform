@@ -34,6 +34,17 @@ const customerPaymentsRoutes = require('./modules/payments/routes/customer-payme
 const adminPaymentsRoutes = require('./modules/payments/routes/admin-payments.routes');
 const customerCancellationsRoutes = require('./modules/cancellations/routes/customer-cancellations.routes');
 const adminCancellationsRoutes = require('./modules/cancellations/routes/admin-cancellations.routes');
+const customerToursRoutes = require('./modules/tours/routes/customer-tours.routes');
+const adminToursRoutes = require('./modules/tours/routes/admin-tours.routes');
+const categoryRoutes = require('./modules/tours/routes/category.routes');
+const customerReviewsRoutes = require('./modules/reviews/routes/customer-reviews.routes');
+const adminReviewsRoutes = require('./modules/reviews/routes/admin-reviews.routes');
+const customerWishlistRoutes = require('./modules/wishlist/routes/customer-wishlist.routes');
+const settingsRoutes = require('./modules/settings/routes/settings.routes');
+const homeBannerRoutes = require('./modules/home/routes/home-banner.routes');
+const featuredDestinationRoutes = require('./modules/home/routes/featured-destination.routes');
+const adminAuditRoutes = require('./modules/audit/routes/admin-audit.routes');
+const uploadRoutes = require('./modules/upload/upload.routes');
 const errorHandlerMiddleware = require('./common/middlewares/error-handler.middleware');
 
 const app = express();
@@ -79,6 +90,17 @@ app.use('/api/v1/customer/payments', customerPaymentsRoutes);
 app.use('/api/v1/admin/payments', adminPaymentsRoutes);
 app.use('/api/v1/customer/cancellations', customerCancellationsRoutes);
 app.use('/api/v1/admin/cancellations', adminCancellationsRoutes);
+app.use('/api/v1/customer/tours', customerToursRoutes);
+app.use('/api/v1/admin/tours', adminToursRoutes);
+app.use('/api/v1/categories', categoryRoutes);
+app.use('/api/v1/customer/reviews', customerReviewsRoutes);
+app.use('/api/v1/admin/reviews', adminReviewsRoutes);
+app.use('/api/v1/customer/wishlist', customerWishlistRoutes);
+app.use('/api/v1/settings', settingsRoutes);
+app.use('/api/v1/home-banners', homeBannerRoutes);
+app.use('/api/v1/featured-destinations', featuredDestinationRoutes);
+app.use('/api/v1/admin/audit-logs', adminAuditRoutes);
+app.use('/api/v1/upload', uploadRoutes);
 
 // Route Health Check để kiểm tra trạng thái hoạt động của Server
 app.get('/health', (req, res) => {

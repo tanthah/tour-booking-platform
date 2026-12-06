@@ -12,8 +12,8 @@ const path = require('path');
 const mongoose = require('mongoose');
 require('dotenv').config({ path: path.resolve(__dirname, '../../../../.env') });
 
-const { MONGO_URI } = require('../../../config/env');
-const User = require('../../../modules/user/user.model');
+const { MONGO_URI } = require('../../../config/database.config');
+const User = require('../../../modules/auth/models/user.model');
 const Role = require('../../../modules/rbac/models/role.model');
 const Department = require('../../../modules/rbac/models/department.model');
 const { seedAuthorization } = require('./seedAuthorization');

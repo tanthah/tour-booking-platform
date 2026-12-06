@@ -8,8 +8,8 @@ const path = require('path');
 const mongoose = require('mongoose');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
-const { MONGO_URI } = require('../src/config/env');
-const User = require('../src/modules/user/user.model');
+const { MONGO_URI } = require('../src/config/database.config');
+const User = require('../src/modules/auth/models/user.model');
 const Role = require('../src/modules/rbac/models/role.model');
 const Department = require('../src/modules/rbac/models/department.model');
 const AuditLog = require('../src/modules/audit/auditLog.model');
@@ -22,14 +22,14 @@ const permissionService = require('../src/modules/rbac/services/permission.servi
 const departmentService = require('../src/modules/rbac/services/department.service');
 const grantService = require('../src/modules/rbac/services/grant.service');
 const staffAccountService = require('../src/modules/staff/services/staff-account.service');
-const userService = require('../src/modules/user/user.service');
+const userService = require('../src/modules/auth/services/auth.service');
 const articleAdminService = require('../src/modules/news/services/news-workflow.service');
 const guideService = require('../src/modules/journeys/services/guide.service');
-const requirePermission = require('../src/modules/authorization/middlewares/requirePermission');
+const requirePermission = require('../src/common/middlewares/permission.middleware');
 const requireTourLead = require('../src/modules/journeys/middlewares/requireTourLead.middleware');
-const { authenticate } = require('../src/modules/authorization/middlewares/authenticate');
-const { PERMISSIONS } = require('../src/modules/authorization/constants/permissionCodes');
-const { AUTH_ERROR_CODES } = require('../src/modules/authorization/constants/errorCodes');
+const { authenticate } = require('../src/common/middlewares/auth.middleware');
+const { PERMISSIONS } = require('../src/common/constants/permission-keys');
+const { AUTH_ERROR_CODES } = require('../src/common/constants/error-codes');
 const { seedAuthorization } = require('../src/infrastructure/database/seeds/seedAuthorization');
 const { migrateSingleUser } = require('../src/infrastructure/database/seeds/migrateToDepartments');
 

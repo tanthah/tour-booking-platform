@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const Review = require('../models/review.model');
-const Tour = require('../../tour/tour.model');
+const Tour = require('../../tours/models/tour.model');
 const {
   MAX_SEARCH_LENGTH,
   escapeRegex,

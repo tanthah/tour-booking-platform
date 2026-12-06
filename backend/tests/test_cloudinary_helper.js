@@ -32,11 +32,11 @@ const {
   deleteImages,
   replaceImage,
   cleanupRemovedImages,
-} = require('../src/utils/cloudinaryHelper');
+} = require('../src/infrastructure/storage/cloudinary.service');
 const {
   CLOUDINARY_FOLDERS,
   resolveCloudinaryFolder,
-} = require('../src/config/cloudinaryFolders');
+} = require('../src/config/cloudinary.config');
 
 async function runTests() {
   // 1. extractPublicIdFromUrl tests

@@ -9,8 +9,8 @@ dotenv.config();
 
 const Article = require('../../../modules/news/models/article.model');
 const ArticleCategory = require('../../../modules/news/models/articleCategory.model');
-const User = require('../../../modules/user/user.model');
-const { MONGO_URI } = require('../../../config/env');
+const User = require('../../../modules/auth/models/user.model');
+const { MONGO_URI } = require('../../../config/database.config');
 
 const sampleCategories = [
   { name: 'Cẩm nang du lịch', slug: 'cam-nang-du-lich', description: 'Kinh nghiệm và mẹo hữu ích cho chuyến đi' },

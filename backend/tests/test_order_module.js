@@ -15,12 +15,12 @@ const mongoose = require('mongoose');
 const dotenv = require('dotenv');
 dotenv.config();
 
-const { MONGO_URI } = require('../src/config/env');
+const { MONGO_URI } = require('../src/config/database.config');
 const Order = require('../src/modules/bookings/models/order.model');
 const Cart = require('../src/modules/cart/models/cart.model');
-const Tour = require('../src/modules/tour/tour.model');
+const Tour = require('../src/modules/tours/models/tour.model');
 const TourDeparture = require('../src/modules/departures/models/tourDeparture.model');
-const User = require('../src/modules/user/user.model');
+const User = require('../src/modules/auth/models/user.model');
 const orderService = require('../src/modules/bookings/services/booking.service');
 const orderHelper = require('../src/modules/bookings/services/booking.helper');
 
