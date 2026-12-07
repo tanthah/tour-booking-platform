@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { X } from 'lucide-react';
 import LoginForm from './LoginForm';
 import RegisterForm from './RegisterForm';
 import OtpVerification from './OtpVerification';
@@ -8,20 +9,24 @@ import '../../../styles/authModal.css';
 
 /**
  * AuthModal Component - Modal Container hiển thị giao diện xác thực với nền hiệu ứng Backdrop Blur
- * Hiển thị đè lên nội dung trang hiện tại, hỗ trợ bấm phím Escape hoặc Click Backdrop để đóng
+ * Hiển thị đè lên nội dung trang hiện tại, hỗ trợ bấm phím Escape, khóa cuộn nền và Click Backdrop để đóng
  */
 const AuthModal = ({ isOpen, currentView, sharedEmail, onClose, onSwitchView, onLoginSuccess }) => {
-  // Lắng nghe sự kiện bàn phím phím Escape để tự động đóng Modal Popup
+  // Lắng nghe phím Escape và khóa cuộn nền khi mở Modal
   useEffect(() => {
+    if (!isOpen) return undefined;
+
     const handleEsc = (e) => {
       if (e.key === 'Escape') onClose();
     };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleEsc);
 
-    if (isOpen) {
-      window.addEventListener('keydown', handleEsc);
-    }
-
-    return () => window.removeEventListener('keydown', handleEsc);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleEsc);
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
@@ -81,10 +86,15 @@ const AuthModal = ({ isOpen, currentView, sharedEmail, onClose, onSwitchView, on
   };
 
   return (
-    <div className="auth-modal-backdrop" onClick={handleBackdropClick}>
+    <div
+      className="auth-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      onClick={handleBackdropClick}
+    >
       <div className="auth-modal-card">
-        <button className="auth-modal-close" onClick={onClose} aria-label="Đóng">
-          ✕
+        <button type="button" className="auth-modal-close" onClick={onClose} aria-label="Đóng">
+          <X size={18} aria-hidden="true" />
         </button>
         {renderForm()}
       </div>

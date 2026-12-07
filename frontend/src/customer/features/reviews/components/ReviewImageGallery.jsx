@@ -51,7 +51,7 @@ const ReviewImageGallery = ({ images = [], thumbSize = 82 }) => {
         ))}
       </div>
 
-      <Modal show={isOpen} onHide={() => setActiveIndex(null)} centered size="lg">
+      <Modal show={isOpen} onHide={() => setActiveIndex(null)} centered size="lg" className="customer-root">
         <Modal.Header closeButton className="py-2">
           <Modal.Title style={{ fontSize: '15px', fontWeight: 600 }}>
             Ảnh đánh giá ({isOpen ? activeIndex + 1 : 0}/{validImages.length})

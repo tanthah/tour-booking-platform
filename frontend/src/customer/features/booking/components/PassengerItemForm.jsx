@@ -1,4 +1,6 @@
 import { Row, Col, Form } from 'react-bootstrap';
+import { Check } from 'lucide-react';
+import StatusBadge from '../../../shared/components/StatusBadge';
 
 /**
  * PassengerItemForm Component - Nhập thông tin cho một hành khách đi tour
@@ -56,18 +58,9 @@ const PassengerItemForm = ({
           <div>
             {useBookerInfo ? (
               <div className="d-flex align-items-center gap-2">
-                <span
-                  style={{
-                    background: '#dcfce7',
-                    color: '#166534',
-                    padding: '4px 10px',
-                    borderRadius: '6px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                  }}
-                >
-                  ✓ Đang dùng thông tin người đặt
-                </span>
+                <StatusBadge tone="success" variant="tag" icon={<Check size={12} aria-hidden="true" />}>
+                  Đang dùng thông tin người đặt
+                </StatusBadge>
                 <button
                   type="button"
                   className="btn btn-sm btn-outline-secondary"

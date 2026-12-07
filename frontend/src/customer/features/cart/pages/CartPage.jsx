@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Container, Spinner } from 'react-bootstrap';
+import { Container } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ShoppingCart,
@@ -12,6 +12,10 @@ import {
 import useCart from '../hooks/useCart';
 import CartItem from '../components/CartItem';
 import EmptyCart from '../components/EmptyCart';
+import CustomerBreadcrumb from '../../../shared/components/CustomerBreadcrumb';
+import LoadingState from '../../../shared/components/LoadingState';
+import { useCustomerFeedback } from '../../../shared/hooks/useCustomerFeedback';
+import { formatCurrency } from '../../../shared/utils/formatters';
 import { getCustomerToken } from '../../../shared/constants/storageKeys';
 import '../../../styles/cart.css';
 
@@ -23,6 +27,7 @@ import '../../../styles/cart.css';
 const CartPage = () => {
   const navigate = useNavigate();
   const { cart, loading, error, actionLoading, updateQuantity, removeItem, clearCart } = useCart();
+  const { showWarning, confirm } = useCustomerFeedback();
 
   // Lưu duy nhất 1 item được khách hàng chủ động chọn để checkout (Q2 / HIGH-02)
   const [manualSelectedId, setManualSelectedId] = useState(null);
@@ -40,9 +45,16 @@ const CartPage = () => {
       ((selectedItem.quantity_adult || 1) + (selectedItem.quantity_child || 0) + (selectedItem.quantity_baby || 0))
     : 0;
 
-  const handleClearAll = () => {
+  const handleClearAll = async () => {
     if (!items.length) return;
-    if (window.confirm('Bạn có chắc chắn muốn xóa toàn bộ tour trong giỏ hàng?')) {
+    const confirmed = await confirm({
+      title: 'Xóa toàn bộ giỏ hàng',
+      description: 'Bạn có chắc chắn muốn xóa toàn bộ tour trong giỏ hàng?',
+      confirmText: 'Xóa tất cả',
+      cancelText: 'Hủy',
+      variant: 'danger',
+    });
+    if (confirmed) {
       clearCart();
     }
   };
@@ -50,23 +62,24 @@ const CartPage = () => {
   const handleProceedToCheckout = () => {
     const token = getCustomerToken();
     if (!token) {
-      alert('Vui lòng đăng nhập tài khoản để tiến hành đặt tour.');
+      showWarning('Vui lòng đăng nhập tài khoản để tiến hành đặt tour.');
+      window.dispatchEvent(new Event('tourgo:open-login'));
       return;
     }
     if (!selectedItem) {
-      alert('Vui lòng chọn 1 tour trong giỏ để đặt.');
+      showWarning('Vui lòng chọn 1 tour trong giỏ để đặt.');
       return;
     }
     if (!selectedItem.departure_id) {
-      alert('Vui lòng chọn ngày khởi hành cho tour đã chọn trước khi đặt tour.');
+      showWarning('Vui lòng chọn ngày khởi hành cho tour đã chọn trước khi đặt tour.');
       return;
     }
     if (selectedItem.is_departure_passed) {
-      alert('Tour đã qua ngày khởi hành. Vui lòng chọn ngày khởi hành khác.');
+      showWarning('Tour đã qua ngày khởi hành. Vui lòng chọn ngày khởi hành khác.');
       return;
     }
     if (!selectedItem.is_available || (selectedItem.remaining_slots !== undefined && selectedItem.remaining_slots <= 0)) {
-      alert('Đợt khởi hành của tour đã hết chỗ hoặc ngừng mở bán. Vui lòng chọn ngày khởi hành khác.');
+      showWarning('Đợt khởi hành của tour đã hết chỗ hoặc ngừng mở bán. Vui lòng chọn ngày khởi hành khác.');
       return;
     }
 
@@ -76,8 +89,8 @@ const CartPage = () => {
 
   if (loading) {
     return (
-      <div className="cart-page-wrapper d-flex justify-content-center align-items-center">
-        <Spinner animation="border" style={{ color: '#ea580c' }} />
+      <div className="cart-page-wrapper">
+        <LoadingState message="Đang tải giỏ hàng..." minHeight="50vh" />
       </div>
     );
   }
@@ -88,7 +101,7 @@ const CartPage = () => {
         title={error}
         description=""
         actionTo="/"
-        actionLabel="Về Trang Chủ"
+        actionLabel="Về trang chủ"
         showIcon={false}
       />
     );
@@ -100,6 +113,7 @@ const CartPage = () => {
 
   return (
     <div className="cart-page-wrapper">
+      <CustomerBreadcrumb items={[{ label: 'Giỏ hàng' }]} />
       <Container>
         <div className="cart-shell">
           {/* Header trên cùng của giỏ hàng */}
@@ -160,7 +174,7 @@ const CartPage = () => {
               <div className="cart-total-block">
                 <div className="cart-total-row">
                   <span className="cart-total-heading">Tổng cộng:</span>
-                  <span className="cart-summary-total">{total.toLocaleString('vi-VN')} đ</span>
+                  <span className="cart-summary-total tabular-nums">{formatCurrency(total)}</span>
                 </div>
                 <div className="cart-total-sub">
                   {selectedItem
@@ -172,18 +186,18 @@ const CartPage = () => {
               <div className="cart-footer-actions">
                 <button
                   type="button"
-                  className="cart-pay-now-btn"
+                  className="btn btn-primary cart-pay-now-btn"
                   disabled={!selectedItem || actionLoading}
                   onClick={handleProceedToCheckout}
                 >
-                  <CreditCard size={17} />
+                  <CreditCard size={17} aria-hidden="true" />
                   <span>{actionLoading ? 'Đang xử lý...' : 'Đặt tour ngay'}</span>
-                  {!actionLoading && <ArrowRight size={16} />}
+                  {!actionLoading && <ArrowRight size={16} aria-hidden="true" />}
                 </button>
 
-                <Link to="/tour-trong-nuoc" className="cart-continue-btn">
-                  <ArrowLeft size={15} />
-                  <span>Tiếp tục chọn tour</span>
+                <Link to="/tour-trong-nuoc" className="cust-btn-blue-outline">
+                  <ArrowLeft size={15} aria-hidden="true" />
+                  <span>Tiếp tục xem tour</span>
                 </Link>
               </div>
             </div>

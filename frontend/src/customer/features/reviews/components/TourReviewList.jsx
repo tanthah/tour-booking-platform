@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button, Spinner } from 'react-bootstrap';
 import { Star } from 'lucide-react';
+import { formatDate } from '../../../shared/utils/formatters';
 import ReviewImageGallery from './ReviewImageGallery';
 
 const isSafeUrl = (url) => typeof url === 'string' && /^https?:\/\//i.test(url.trim());
@@ -32,13 +33,13 @@ const ReviewAvatar = ({ name, avatarUrl }) => {
     <div
       aria-hidden="true"
       style={{
-        width: '36px',
-        height: '36px',
-        borderRadius: '50%',
-        background: 'linear-gradient(135deg, #f97316, #f59e0b)',
-        color: '#ffffff',
+        width: '44px',
+        height: '44px',
+        borderRadius: 'var(--cust-radius-full)',
+        backgroundColor: 'var(--cust-primary)',
+        color: 'var(--cust-on-primary)',
         fontWeight: 700,
-        fontSize: '14px',
+        fontSize: '0.9375rem',
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -79,8 +80,8 @@ const TourReviewList = ({ reviews = [], pagination, loadingMore, onLoadMore }) =
                 <ReviewAvatar name={reviewerName} avatarUrl={avatarUrl} />
                 <strong className="text-dark">{reviewerName}</strong>
               </div>
-              <span className="text-muted" style={{ fontSize: '12px' }}>
-                {new Date(rev.created_at).toLocaleDateString('vi-VN')}
+              <span className="text-muted tabular-nums" style={{ fontSize: '0.75rem' }}>
+                {formatDate(rev.created_at)}
               </span>
             </div>
 
@@ -116,8 +117,8 @@ const TourReviewList = ({ reviews = [], pagination, loadingMore, onLoadMore }) =
                     Phản hồi từ TourGo
                   </strong>
                   {rev.reply.replied_at && (
-                    <span className="text-muted" style={{ fontSize: '11.5px' }}>
-                      {new Date(rev.reply.replied_at).toLocaleDateString('vi-VN')}
+                    <span className="text-muted tabular-nums" style={{ fontSize: '0.75rem' }}>
+                      {formatDate(rev.reply.replied_at)}
                     </span>
                   )}
                 </div>
@@ -134,9 +135,9 @@ const TourReviewList = ({ reviews = [], pagination, loadingMore, onLoadMore }) =
         <div className="text-center mt-3">
           <Button
             type="button"
-            variant="outline-warning"
+            variant="outline-primary"
             size="sm"
-            className="fw-semibold px-4"
+            className="px-4"
             disabled={loadingMore}
             onClick={onLoadMore}
           >

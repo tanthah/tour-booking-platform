@@ -1,14 +1,36 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Container, Row, Col, Spinner, Alert, Badge } from 'react-bootstrap';
+import { Container, Row, Col, Spinner, Alert } from 'react-bootstrap';
 import { useParams, useLocation, Link, useNavigate } from 'react-router-dom';
+import { CheckCircle2 } from 'lucide-react';
 import ordersApi from '../api/orders.api';
 import cancellationApi from '../../cancellation/api/cancellation.api';
 import { createZaloPayPayment, getPaymentsByOrder } from '../../payment/api/payment.api';
 import ZaloPayQRModal from '../../payment/components/ZaloPayQRModal';
 import CancelRequestDialog from '../../cancellation/components/CancelRequestDialog';
 import RefundTracker from '../../cancellation/components/RefundTracker';
+import CustomerBreadcrumb from '../../../shared/components/CustomerBreadcrumb';
+import LoadingState from '../../../shared/components/LoadingState';
+import ErrorState from '../../../shared/components/ErrorState';
+import StatusBadge from '../../../shared/components/StatusBadge';
+import { formatCurrency, formatDate, formatDateTime } from '../../../shared/utils/formatters';
 import OrderPaymentHistory from '../components/OrderPaymentHistory';
 import OrderItemsList from '../components/OrderItemsList';
+
+const ORDER_STATUS_META = {
+  PENDING_PAYMENT: { label: 'Chờ thanh toán', tone: 'warning' },
+  DEPOSIT_CONFIRMED: { label: 'Đã cọc 30%', tone: 'info' },
+  CONFIRMED: { label: 'Đã xác nhận', tone: 'primary' },
+  AWAITING_STAFF: { label: 'Chờ nhân viên xử lý', tone: 'danger' },
+  COMPLETED: { label: 'Hoàn thành', tone: 'success' },
+  CANCELLED: { label: 'Đã hủy', tone: 'neutral' },
+};
+
+const PAYMENT_STATUS_META = {
+  PENDING: { label: 'Chưa thanh toán', tone: 'neutral' },
+  DEPOSIT_PAID: { label: 'Đã nhận cọc', tone: 'info' },
+  PAID: { label: 'Đã thanh toán đủ', tone: 'success' },
+  REFUNDED: { label: 'Đã hoàn tiền', tone: 'neutral' },
+};
 
 const OrderDetailPage = () => {
   const { id } = useParams();
@@ -104,18 +126,24 @@ const OrderDetailPage = () => {
 
   if (loading) {
     return (
-      <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <Spinner animation="border" style={{ color: '#ea580c' }} />
+      <div className="cust-section-wrapper">
+        <LoadingState message="Đang tải chi tiết đơn hàng..." minHeight="55vh" />
       </div>
     );
   }
 
   if (!order) {
     return (
-      <Container className="py-5 text-center">
-        <Alert variant="danger">{errorMsg || 'Không tìm thấy đơn hàng.'}</Alert>
-        <Link to="/" className="btn btn-warning">Về trang chủ</Link>
-      </Container>
+      <div className="cust-section-wrapper">
+        <Container className="py-5">
+          <ErrorState
+            title="Không tìm thấy đơn hàng"
+            message={errorMsg || 'Đơn hàng không tồn tại hoặc bạn không có quyền xem.'}
+            actionTo="/"
+            actionLabel="Về trang chủ"
+          />
+        </Container>
+      </div>
     );
   }
 
@@ -127,13 +155,25 @@ const OrderDetailPage = () => {
     ['PENDING_PAYMENT', 'DEPOSIT_CONFIRMED', 'CONFIRMED'].includes(order.order_status) &&
     !hasActiveCancelRequest;
   const canPay = (order.order_status === 'PENDING_PAYMENT' || order.order_status === 'DEPOSIT_CONFIRMED') && (order.remaining_amount > 0 || order.paid_amount === 0);
+  const orderMeta = ORDER_STATUS_META[order.order_status];
+  const paymentMeta = PAYMENT_STATUS_META[order.payment_status];
 
   return (
-    <div style={{ backgroundColor: '#f8fafc', minHeight: '100vh', padding: '36px 0 80px' }}>
+    <div style={{ backgroundColor: 'var(--cust-bg-page)', minHeight: '100vh', padding: '16px 0 64px' }}>
+      <CustomerBreadcrumb
+        items={[
+          { label: 'Hồ sơ cá nhân', to: '/ho-so-ca-nhan' },
+          { label: 'Đơn hàng của tôi', to: '/ho-so-ca-nhan?tab=orders' },
+          { label: order.order_code || 'Chi tiết đơn hàng' },
+        ]}
+      />
       <Container>
         {(location.state?.justCreated || location.state?.justPaid) && (
-          <Alert variant="success" className="mb-4 text-center py-2">
-            <strong>🎉 {location.state?.justPaid ? 'Thanh Toán Thành Công!' : 'Đặt Tour Thành Công!'}</strong> Mã đơn: <strong>{order.order_code}</strong>.
+          <Alert variant="success" className="mb-4 d-flex align-items-center justify-content-center gap-2 py-2">
+            <CheckCircle2 size={18} aria-hidden="true" />
+            <span>
+              <strong>{location.state?.justPaid ? 'Thanh toán thành công!' : 'Đặt tour thành công!'}</strong> Mã đơn: <strong style={{ fontFamily: 'var(--cust-font-mono)' }}>{order.order_code}</strong>.
+            </span>
           </Alert>
         )}
         {successMsg && <Alert variant="success">{successMsg}</Alert>}
@@ -141,22 +181,16 @@ const OrderDetailPage = () => {
 
         <div className="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
           <div>
-            <h1 style={{ fontSize: '24px', fontWeight: 800, color: '#1e293b', margin: 0 }}>
-              Đơn Hàng: <span style={{ color: '#ea580c' }}>{order.order_code}</span>
+            <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--cust-text)', margin: 0 }}>
+              Đơn hàng: <span style={{ color: 'var(--cust-primary-text)', fontFamily: 'var(--cust-font-mono)' }}>{order.order_code}</span>
             </h1>
-            <div style={{ fontSize: '13px', color: '#64748b' }}>Ngày tạo: {new Date(order.created_at).toLocaleString('vi-VN')}</div>
+            <div className="tabular-nums" style={{ fontSize: '0.8125rem', color: 'var(--cust-muted)' }}>
+              Ngày tạo: {formatDateTime(order.created_at)}
+            </div>
           </div>
           <div className="d-flex gap-2 align-items-center flex-wrap">
-            {order.order_status === 'PENDING_PAYMENT' && <Badge bg="warning" text="dark">Chờ thanh toán</Badge>}
-            {order.order_status === 'DEPOSIT_CONFIRMED' && <Badge bg="info">Đã cọc 30%</Badge>}
-            {order.order_status === 'CONFIRMED' && <Badge bg="primary">Đã xác nhận</Badge>}
-            {order.order_status === 'AWAITING_STAFF' && <Badge bg="danger">Chờ nhân viên xử lý</Badge>}
-            {order.order_status === 'COMPLETED' && <Badge bg="success">Hoàn thành</Badge>}
-            {order.order_status === 'CANCELLED' && <Badge bg="secondary">Đã hủy</Badge>}
-            {order.payment_status === 'PENDING' && <Badge bg="secondary">Chưa thanh toán</Badge>}
-            {order.payment_status === 'DEPOSIT_PAID' && <Badge bg="info">Đã nhận cọc</Badge>}
-            {order.payment_status === 'PAID' && <Badge bg="success">Đã thanh toán đủ</Badge>}
-            {order.payment_status === 'REFUNDED' && <Badge bg="dark">Đã hoàn tiền</Badge>}
+            {orderMeta && <StatusBadge tone={orderMeta.tone}>{orderMeta.label}</StatusBadge>}
+            {paymentMeta && <StatusBadge tone={paymentMeta.tone}>{paymentMeta.label}</StatusBadge>}
           </div>
         </div>
 
@@ -199,38 +233,37 @@ const OrderDetailPage = () => {
               {order.customer_info?.email && <div style={{ fontSize: '13.5px' }}>Email: <strong>{order.customer_info.email}</strong></div>}
             </div>
 
-            <div style={{ background: '#ffffff', borderRadius: '16px', padding: '24px', border: '1px solid #e2e8f0' }}>
-              <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#1e293b', marginBottom: '14px' }}>Chi Tiết Tài Chính</h3>
-              <div className="d-flex justify-content-between mb-2" style={{ fontSize: '13.5px' }}>
+            <div className="cust-card p-4">
+              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--cust-text)', marginBottom: '14px' }}>Chi tiết tài chính</h3>
+              <div className="d-flex justify-content-between mb-2" style={{ fontSize: '0.875rem' }}>
                 <span>Phương thức:</span><strong>{order.payment_method}</strong>
               </div>
-              <div className="d-flex justify-content-between mb-2" style={{ fontSize: '13.5px' }}>
-                <span>Tổng đơn:</span><strong style={{ fontSize: '16px' }}>{(order.total_amount || 0).toLocaleString('vi-VN')} đ</strong>
+              <div className="d-flex justify-content-between mb-2 tabular-nums" style={{ fontSize: '0.875rem' }}>
+                <span>Tổng đơn:</span><strong style={{ fontSize: '1rem' }}>{formatCurrency(order.total_amount || 0)}</strong>
               </div>
-              <div className="d-flex justify-content-between mb-2" style={{ fontSize: '13.5px', color: '#16a34a' }}>
-                <span>Đã thanh toán:</span><strong>{(order.paid_amount || 0).toLocaleString('vi-VN')} đ</strong>
+              <div className="d-flex justify-content-between mb-2 tabular-nums" style={{ fontSize: '0.875rem', color: 'var(--cust-success-text)' }}>
+                <span>Đã thanh toán:</span><strong>{formatCurrency(order.paid_amount || 0)}</strong>
               </div>
-              <div className="d-flex justify-content-between mb-2" style={{ fontSize: '13.5px', color: '#dc2626' }}>
-                <span>Số dư còn lại:</span><strong>{(order.remaining_amount || 0).toLocaleString('vi-VN')} đ</strong>
+              <div className="d-flex justify-content-between mb-2 tabular-nums" style={{ fontSize: '0.875rem', color: 'var(--cust-danger)' }}>
+                <span>Số dư còn lại:</span><strong>{formatCurrency(order.remaining_amount || 0)}</strong>
               </div>
               {order.payment_deadline && (
-                <div className="p-2 mb-3 rounded" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', fontSize: '12.5px', color: '#1d4ed8' }}>
-                  Hạn thanh toán 70% đợt 2: <strong>{new Date(order.payment_deadline).toLocaleDateString('vi-VN')}</strong> (15 ngày trước khởi hành)
+                <div className="p-2 mb-3 rounded tabular-nums" style={{ backgroundColor: 'var(--cust-info-soft)', border: '1px solid var(--cust-info-border)', fontSize: '0.8125rem', color: 'var(--cust-info-text)' }}>
+                  Hạn thanh toán 70% đợt 2: <strong>{formatDate(order.payment_deadline)}</strong> (15 ngày trước khởi hành)
                 </div>
               )}
 
               {canPay && (
                 <button
                   type="button"
-                  className="btn btn-primary w-100 py-2 mb-2"
-                  style={{ borderRadius: '10px', fontSize: '14px', fontWeight: 700 }}
+                  className="btn btn-primary w-100 mb-2"
                   onClick={handlePayZaloPay}
                   disabled={paying}
                 >
                   {paying ? <Spinner size="sm" animation="border" /> : (
                     order.order_status === 'DEPOSIT_CONFIRMED'
-                      ? `Thanh toán số dư ${(order.remaining_amount || 0).toLocaleString('vi-VN')} đ qua ZaloPay`
-                      : `Thanh toán ${(order.deposit_amount || order.total_amount).toLocaleString('vi-VN')} đ qua ZaloPay`
+                      ? `Thanh toán số dư ${formatCurrency(order.remaining_amount || 0)} qua ZaloPay`
+                      : `Thanh toán ${formatCurrency(order.deposit_amount || order.total_amount)} qua ZaloPay`
                   )}
                 </button>
               )}
@@ -238,8 +271,7 @@ const OrderDetailPage = () => {
               {['DEPOSIT_CONFIRMED', 'CONFIRMED', 'COMPLETED'].includes(order.order_status) && (
                 <Link
                   to="/ho-so-ca-nhan?tab=journeys"
-                  className="btn w-100 py-2 mb-2 text-white"
-                  style={{ borderRadius: '10px', fontSize: '14px', fontWeight: 700, backgroundColor: '#ea580c' }}
+                  className="btn btn-primary w-100 mb-2"
                 >
                   Theo dõi hành trình tour
                 </Link>
@@ -249,10 +281,10 @@ const OrderDetailPage = () => {
                 <div
                   className="p-2 mb-2 rounded text-center"
                   style={{
-                    background: '#fef3c7',
-                    border: '1px solid #fde68a',
-                    color: '#92400e',
-                    fontSize: '13px',
+                    backgroundColor: 'var(--cust-warning-soft)',
+                    border: '1px solid var(--cust-warning-border)',
+                    color: 'var(--cust-warning-text)',
+                    fontSize: '0.8125rem',
                     fontWeight: 600,
                   }}
                 >
@@ -263,19 +295,17 @@ const OrderDetailPage = () => {
               {canCancel && (
                 <button
                   type="button"
-                  className="btn btn-outline-danger w-100 py-2 mb-2"
-                  style={{ borderRadius: '10px', fontSize: '14px', fontWeight: 600 }}
+                  className="btn btn-outline-danger w-100 mb-2"
                   onClick={() => setShowCancelModal(true)}
                   disabled={cancelling}
                 >
-                  Gửi Yêu Cầu Hủy Tour
+                  Gửi yêu cầu hủy tour
                 </button>
               )}
 
               <button
                 type="button"
-                className="btn btn-light w-100 py-2"
-                style={{ borderRadius: '10px', fontSize: '14px' }}
+                className="btn btn-secondary w-100"
                 onClick={() => navigate('/ho-so-ca-nhan')}
               >
                 Đơn hàng của tôi

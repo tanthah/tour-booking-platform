@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import toursApi from '../api/tours.api';
 import reviewService from '../../reviews/api/reviews.api';
 import { getCustomerToken } from '../../../shared/constants/storageKeys';
+import { useCustomerFeedback } from '../../../shared/hooks/useCustomerFeedback';
 
 const EMPTY_REVIEWS = {
   reviews: [],
@@ -15,6 +16,7 @@ const EMPTY_REVIEWS = {
  */
 const useTourDetail = (tourId) => {
   const navigate = useNavigate();
+  const { showSuccess, showWarning, showError } = useCustomerFeedback();
 
   const [tour, setTour] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -102,10 +104,18 @@ const useTourDetail = (tourId) => {
   const canAddPassenger = isSelectedDepartureBookable && (adults + childrenCount + babies) < availableSlots;
 
   const handleAddToCart = async () => {
-    if (!getCustomerToken()) return alert('Vui lòng đăng nhập để thêm tour vào giỏ hàng.');
-    if (!selectedDeparture) return alert('Vui lòng chọn đợt khởi hành.');
+    if (!getCustomerToken()) {
+      showWarning('Vui lòng đăng nhập để thêm tour vào giỏ hàng.');
+      window.dispatchEvent(new Event('tourgo:open-login'));
+      return;
+    }
+    if (!selectedDeparture) {
+      showWarning('Vui lòng chọn đợt khởi hành.');
+      return;
+    }
     if (!isSelectedDepartureBookable) {
-      return alert('Đợt khởi hành này đã hết chỗ. Vui lòng chọn ngày khởi hành khác.');
+      showWarning('Đợt khởi hành này đã hết chỗ. Vui lòng chọn ngày khởi hành khác.');
+      return;
     }
     try {
       setAddingToCart(true);
@@ -117,20 +127,29 @@ const useTourDetail = (tourId) => {
         quantity_baby: babies,
       });
       setIsAddedToCart(true);
+      showSuccess('Đã thêm tour vào giỏ hàng.');
       window.dispatchEvent(new Event('cartUpdated'));
       setTimeout(() => setIsAddedToCart(false), 3000);
     } catch (err) {
-      alert(err.response?.data?.message || err.message || 'Không thể thêm tour vào giỏ hàng.');
+      showError(err.response?.data?.message || err.message || 'Không thể thêm tour vào giỏ hàng.');
     } finally {
       setAddingToCart(false);
     }
   };
 
   const handleBuyNow = async () => {
-    if (!getCustomerToken()) return alert('Vui lòng đăng nhập để tiến hành đặt tour.');
-    if (!selectedDeparture) return alert('Vui lòng chọn đợt khởi hành.');
+    if (!getCustomerToken()) {
+      showWarning('Vui lòng đăng nhập để tiến hành đặt tour.');
+      window.dispatchEvent(new Event('tourgo:open-login'));
+      return;
+    }
+    if (!selectedDeparture) {
+      showWarning('Vui lòng chọn đợt khởi hành.');
+      return;
+    }
     if (!isSelectedDepartureBookable) {
-      return alert('Đợt khởi hành này đã hết chỗ. Vui lòng chọn ngày khởi hành khác.');
+      showWarning('Đợt khởi hành này đã hết chỗ. Vui lòng chọn ngày khởi hành khác.');
+      return;
     }
     try {
       setBuyingNow(true);
@@ -149,7 +168,7 @@ const useTourDetail = (tourId) => {
       );
       navigate('/checkout', { state: matched ? { selectedItems: [matched._id] } : undefined });
     } catch (err) {
-      alert(err.response?.data?.message || err.message || 'Không thể tiến hành đặt tour.');
+      showError(err.response?.data?.message || err.message || 'Không thể tiến hành đặt tour.');
     } finally {
       setBuyingNow(false);
     }

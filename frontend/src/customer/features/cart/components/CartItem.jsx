@@ -12,6 +12,8 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import cartApi from '../api/cart.api';
+import StatusBadge from '../../../shared/components/StatusBadge';
+import { formatCurrency, formatDate } from '../../../shared/utils/formatters';
 import '../../../styles/cart.css';
 
 /**
@@ -35,10 +37,7 @@ const CartItem = ({
 
   const handleSelect = onSelect || onToggleSelect;
 
-  const formatDate = (dateStr) => {
-    if (!dateStr) return 'Chưa chọn ngày';
-    return new Date(dateStr).toLocaleDateString('vi-VN');
-  };
+  const formatDepDate = (dateStr) => formatDate(dateStr, 'Chưa chọn ngày');
 
   const handleOpenDeparturePicker = async () => {
     if (showDepPicker) {
@@ -149,7 +148,7 @@ const CartItem = ({
             <Calendar size={14} className="cart-meta-icon-orange" />
             <span>Ngày khởi hành:</span>
             <strong>
-              {formatDate(item.departure_date)}
+              {formatDepDate(item.departure_date)}
               {item.is_departure_passed ? ' (Đã qua)' : ''}
             </strong>
           </span>
@@ -191,7 +190,7 @@ const CartItem = ({
                   const slots = dep.remaining_slots ?? dep.available_slots;
                   return (
                     <option key={dep._id} value={dep._id}>
-                      {formatDate(dep.start_datetime)} (Còn {slots} chỗ{dep.is_low_seat ? ' - Sắp hết' : ''})
+                      {formatDepDate(dep.start_datetime)} (Còn {slots} chỗ{dep.is_low_seat ? ' - Sắp hết' : ''})
                     </option>
                   );
                 })}
@@ -214,27 +213,23 @@ const CartItem = ({
         )}
 
         <div className="cart-item-badges">
-          <span className="cart-pill-badge cart-pill-yellow">
-            <Bus size={13} />
-            <span>{item.vehicle || 'Tour trọn gói'}</span>
-          </span>
+          <StatusBadge tone="warning" icon={<Bus size={13} aria-hidden="true" />}>
+            {item.vehicle || 'Tour trọn gói'}
+          </StatusBadge>
           {item.duration && (
-            <span className="cart-pill-badge cart-pill-orange">
-              <Clock size={13} />
-              <span>{item.duration}</span>
-            </span>
+            <StatusBadge tone="primary" icon={<Clock size={13} aria-hidden="true" />}>
+              {item.duration}
+            </StatusBadge>
           )}
           {locationLabel && (
-            <span className="cart-pill-badge cart-pill-rose">
-              <MapPin size={13} />
-              <span>{locationLabel}</span>
-            </span>
+            <StatusBadge tone="danger" icon={<MapPin size={13} aria-hidden="true" />}>
+              {locationLabel}
+            </StatusBadge>
           )}
           {item.is_low_seat && !item.is_departure_passed && !isDepartureFull && (
-            <span className="cart-pill-badge cart-pill-rose">
-              <AlertTriangle size={12} />
-              <span>Sắp hết · còn {item.remaining_slots} chỗ</span>
-            </span>
+            <StatusBadge tone="danger" icon={<AlertTriangle size={12} aria-hidden="true" />}>
+              Sắp hết · còn {item.remaining_slots} chỗ
+            </StatusBadge>
           )}
         </div>
 
@@ -271,8 +266,8 @@ const CartItem = ({
                 <Users size={15} className="cart-passenger-icon" />
                 <div>
                   <div className="cart-passenger-name">{row.label}</div>
-                  <div className="cart-passenger-unit">
-                    {row.unitPrice.toLocaleString('vi-VN')} đ
+                  <div className="cart-passenger-unit tabular-nums">
+                    {formatCurrency(row.unitPrice)}
                   </div>
                 </div>
               </div>
@@ -326,8 +321,8 @@ const CartItem = ({
         </div>
 
         <div className="cart-item-price-block">
-          <div className="cart-item-price">
-            {itemTotal.toLocaleString('vi-VN')} đ
+          <div className="cart-item-price tabular-nums">
+            {formatCurrency(itemTotal)}
           </div>
           <div className="cart-item-pax-summary">
             {totalPassengers} hành khách

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Container, Row, Col, Spinner, Alert, Button } from 'react-bootstrap';
+import { Container, Row, Col, Alert, Button } from 'react-bootstrap';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Calendar, MapPin, Users, UserCheck, Wifi, WifiOff, Clock, RefreshCw } from 'lucide-react';
 import {
@@ -19,6 +19,10 @@ import JourneyProgress from '../components/JourneyProgress';
 import JourneyTimeline from '../components/JourneyTimeline';
 import JourneyMap from '../components/JourneyMap';
 import JourneyNotifications from '../components/JourneyNotifications';
+import CustomerBreadcrumb from '../../../shared/components/CustomerBreadcrumb';
+import StatusBadge from '../../../shared/components/StatusBadge';
+import LoadingState from '../../../shared/components/LoadingState';
+import ErrorState from '../../../shared/components/ErrorState';
 
 function JourneyDetail() {
   const { journeyId } = useParams();
@@ -184,20 +188,19 @@ function JourneyDetail() {
   };
 
   if (loading) {
-    return (
-      <div className="d-flex justify-content-center align-items-center" style={{ minHeight: '60vh' }}>
-        <Spinner animation="border" style={{ color: '#ea580c' }} />
-      </div>
-    );
+    return <LoadingState message="Đang tải thông tin hành trình..." minHeight="60vh" />;
   }
 
   if (error || !journey) {
     return (
-      <Container className="py-5 text-center">
-        <Alert variant="danger">{error || 'Không tìm thấy hành trình.'}</Alert>
-        <Button as={Link} to="/ho-so-ca-nhan?tab=journeys" variant="warning">
-          Quay lại hành trình của tôi
-        </Button>
+      <Container className="py-5">
+        <ErrorState
+          title="Không tìm thấy hành trình"
+          message={error || 'Không tìm thấy hành trình.'}
+          onRetry={loadAllData}
+          actionTo="/ho-so-ca-nhan?tab=journeys"
+          actionLabel="Quay lại hành trình của tôi"
+        />
       </Container>
     );
   }
@@ -209,37 +212,39 @@ function JourneyDetail() {
   const currentVisiting = stops.find((s) => s.status === 'VISITING');
 
   return (
-    <div style={{ backgroundColor: '#f8fafc', minHeight: '100vh', padding: '28px 0 72px' }}>
+    <div style={{ backgroundColor: 'var(--cust-bg-page)', minHeight: '100vh', padding: '16px 0 72px' }}>
+      <CustomerBreadcrumb
+        items={[
+          { label: 'Hồ sơ cá nhân', to: '/ho-so-ca-nhan' },
+          { label: 'Hành trình của tôi', to: '/ho-so-ca-nhan?tab=journeys' },
+          { label: tour.title || 'Chi tiết hành trình' },
+        ]}
+      />
       <Container>
         {/* Top bar */}
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <Link
             to="/ho-so-ca-nhan?tab=journeys"
             className="text-decoration-none d-inline-flex align-items-center gap-1 fw-semibold"
-            style={{ color: '#475569', fontSize: '14px' }}
+            style={{ color: 'var(--cust-text-secondary)', fontSize: '0.875rem' }}
           >
-            <ArrowLeft size={16} /> Quay lại danh sách hành trình
+            <ArrowLeft size={16} aria-hidden="true" /> Quay lại danh sách hành trình
           </Link>
 
           <div className="d-flex align-items-center gap-2">
-            <span
-              className="badge rounded-pill d-inline-flex align-items-center gap-1 px-3 py-2"
-              style={{
-                backgroundColor: socketConnected ? '#dcfce7' : '#fee2e2',
-                color: socketConnected ? '#15803d' : '#b91c1c',
-                fontSize: '12px',
-              }}
+            <StatusBadge
+              tone={socketConnected ? 'success' : 'danger'}
+              icon={socketConnected ? <Wifi size={13} aria-hidden="true" /> : <WifiOff size={13} aria-hidden="true" />}
             >
-              {socketConnected ? <Wifi size={13} /> : <WifiOff size={13} />}
               {socketConnected ? 'Đang đồng bộ trực tiếp' : 'Mất kết nối realtime'}
-            </span>
+            </StatusBadge>
             <Button
               size="sm"
               variant="outline-secondary"
               className="d-inline-flex align-items-center gap-1"
               onClick={loadAllData}
             >
-              <RefreshCw size={13} /> Làm mới
+              <RefreshCw size={13} aria-hidden="true" /> Làm mới
             </Button>
           </div>
         </div>
@@ -264,44 +269,43 @@ function JourneyDetail() {
         )}
 
         {/* Header thông tin Tour & Đoàn */}
-        <div className="bg-white rounded-4 border shadow-sm p-3 p-md-4 mb-4">
+        <div className="cust-card p-3 p-md-4 mb-4">
           <div className="d-flex flex-wrap justify-content-between align-items-start gap-3">
             <div>
               <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
-                <span className="badge bg-light text-dark border">Mã tour: {tour.code}</span>
-                <span
-                  className="badge"
-                  style={{ backgroundColor: statusMeta.bg, color: statusMeta.color }}
-                >
+                <StatusBadge tone="neutral" variant="tag">
+                  Mã tour: {tour.code}
+                </StatusBadge>
+                <StatusBadge tone={statusMeta.tone}>
                   {statusMeta.label}
-                </span>
+                </StatusBadge>
               </div>
-              <h1 style={{ fontSize: '23px', fontWeight: 800, color: '#0f172a', margin: '6px 0 10px' }}>
+              <h1 style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--cust-text)', margin: '6px 0 10px' }}>
                 {tour.title}
               </h1>
 
-              <div className="d-flex flex-wrap gap-3 text-secondary" style={{ fontSize: '13.5px' }}>
-                <span className="d-inline-flex align-items-center gap-1">
-                  <Calendar size={15} color="#ea580c" />
+              <div className="d-flex flex-wrap gap-3 text-secondary" style={{ fontSize: '0.85rem' }}>
+                <span className="d-inline-flex align-items-center gap-1 tabular-nums">
+                  <Calendar size={15} color="var(--cust-primary)" aria-hidden="true" />
                   Khởi hành: <strong>{formatDateTimeVN(dep.start_datetime)}</strong>
                 </span>
                 {expectedEnd && (
-                  <span className="d-inline-flex align-items-center gap-1">
-                    <Clock size={15} color="#ea580c" />
+                  <span className="d-inline-flex align-items-center gap-1 tabular-nums">
+                    <Clock size={15} color="var(--cust-primary)" aria-hidden="true" />
                     Dự kiến kết thúc: <strong>{formatDateVN(expectedEnd)}</strong> ({tour.duration})
                   </span>
                 )}
                 <span className="d-inline-flex align-items-center gap-1">
-                  <MapPin size={15} color="#ea580c" />
+                  <MapPin size={15} color="var(--cust-primary)" aria-hidden="true" />
                   Tập trung: <strong>{dep.meeting_point}</strong>
                 </span>
-                <span className="d-inline-flex align-items-center gap-1">
-                  <Users size={15} color="#ea580c" />
+                <span className="d-inline-flex align-items-center gap-1 tabular-nums">
+                  <Users size={15} color="var(--cust-primary)" aria-hidden="true" />
                   Đoàn: <strong>{dep.booked_slots || 0}/{dep.total_slots || 0} khách</strong>
                 </span>
                 {journey.guide_id && (
                   <span className="d-inline-flex align-items-center gap-1">
-                    <UserCheck size={15} color="#ea580c" />
+                    <UserCheck size={15} color="var(--cust-primary)" aria-hidden="true" />
                     HDV: <strong>{journey.guide_id.full_name}</strong> ({journey.guide_id.phone})
                   </span>
                 )}
@@ -312,20 +316,19 @@ function JourneyDetail() {
           {currentVisiting && (
             <div
               className="mt-3 p-3 rounded-3 d-flex flex-wrap justify-content-between align-items-center gap-2"
-              style={{ backgroundColor: '#fff7ed', border: '1px solid #fdba74' }}
+              style={{ backgroundColor: 'var(--cust-primary-soft)', border: '1px solid #fdba74' }}
             >
               <div>
-                <div style={{ fontSize: '12px', fontWeight: 700, color: '#ea580c' }}>
-                  ĐỊA ĐIỂM ĐANG THAM QUAN HIỆN TẠI
+                <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--cust-primary-text)' }}>
+                  Địa điểm đang tham quan hiện tại
                 </div>
-                <div className="fw-bold" style={{ fontSize: '16px', color: '#0f172a' }}>
+                <div className="fw-bold" style={{ fontSize: '1rem', color: 'var(--cust-text)' }}>
                   {currentVisiting.name}
                 </div>
               </div>
               <Button
                 size="sm"
-                variant="outline-warning"
-                style={{ color: '#ea580c', borderColor: '#ea580c' }}
+                variant="outline-primary"
                 onClick={() => setSelectedStopId(currentVisiting._id)}
               >
                 Xem trên bản đồ
@@ -341,9 +344,9 @@ function JourneyDetail() {
         <Row className="gy-4">
           <Col lg={7}>
             <div className="d-flex justify-content-between align-items-center mb-3">
-              <h5 className="mb-0 fw-bold" style={{ color: '#0f172a' }}>
+              <h2 className="mb-0 fw-bold" style={{ fontSize: '1.15rem', color: 'var(--cust-text)' }}>
                 Lịch trình thực tế ({stops.length} điểm)
-              </h5>
+              </h2>
             </div>
             <JourneyTimeline
               stops={stops}

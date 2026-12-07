@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
 import { Navbar, Container, Nav, NavDropdown, Button } from 'react-bootstrap';
 import { Link, useLocation } from 'react-router-dom';
+import { Phone, Mail, MapPin, ShoppingCart } from 'lucide-react';
 import Logo from '../shared/components/Logo';
 import useCart from '../features/cart/hooks/useCart';
 import NotificationBell from '../features/notifications/components/NotificationBell';
-import '../styles/header.css';
 
 /**
  * Header Component - Thanh điều hướng thương hiệu TourGo
@@ -42,32 +42,26 @@ const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout: 
   const isPromotionActive = location.pathname === '/uu-dai' || location.pathname === '/khuyen-mai';
 
   return (
-    <header className="fixed-top header-container">
-      {/* 1. Top Bar Màu Cam (Thông tin liên hệ) */}
+    <header className="customer-header">
+      {/* 1. Top Bar nền cam cũ nhạt hơn 10% (#ec6924), chữ màu trắng */}
       <div className="header-topbar">
         <Container>
           <div className="d-flex flex-wrap justify-content-center justify-content-md-end align-items-center gap-3 gap-md-4">
             {/* Phone */}
             <a href={`tel:${settings?.phone || '0123456789'}`} className="header-topbar-item">
-              <svg width="15" height="15" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M6.62 10.79a15.053 15.053 0 006.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z" />
-              </svg>
+              <Phone size={14} aria-hidden="true" />
               <span>{settings?.phone || '0123.456.789'}</span>
             </a>
 
             {/* Email */}
             <a href={`mailto:${settings?.email || 'contact@tourgo.com'}`} className="header-topbar-item">
-              <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z" />
-              </svg>
+              <Mail size={14} aria-hidden="true" />
               <span>{settings?.email || 'contact@tourgo.com'}</span>
             </a>
 
             {/* Address */}
             <span className="header-topbar-item d-none d-sm-inline-flex">
-              <svg width="15" height="15" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
-              </svg>
+              <MapPin size={14} aria-hidden="true" />
               <span>{settings?.address || 'Số 123, đường ABC, thành phố XYZ'}</span>
             </span>
           </div>
@@ -108,13 +102,13 @@ const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout: 
                   <div className="d-flex flex-column flex-md-row gap-3">
                     {/* Cột 1: Tour Trong Nước */}
                     <div className="tour-dropdown-section">
-                      <div className="tour-dropdown-header text-uppercase fw-bold mb-2">
-                        <Link to="/tour-trong-nuoc" className="text-decoration-none" style={{ color: '#ea580c' }}>
-                          Tour Trong Nước
+                      <div className="mb-2">
+                        <Link to="/tour-trong-nuoc" className="tour-dropdown-header-link">
+                          Tour trong nước
                         </Link>
                       </div>
                       <NavDropdown.Item as={Link} to="/tour-trong-nuoc" className="tour-dropdown-subitem">
-                        Tất cả Tour Trong Nước
+                        Tất cả tour trong nước
                       </NavDropdown.Item>
                       <NavDropdown.Item as={Link} to="/tour-trong-nuoc/mien-bac" className="tour-dropdown-subitem">
                         Tour Miền Bắc
@@ -129,13 +123,13 @@ const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout: 
 
                     {/* Cột 2: Tour Nước Ngoài */}
                     <div className="tour-dropdown-section border-start ps-md-3">
-                      <div className="tour-dropdown-header text-uppercase fw-bold mb-2">
-                        <Link to="/tour-nuoc-ngoai" className="text-decoration-none" style={{ color: '#ea580c' }}>
-                          Tour Nước Ngoài
+                      <div className="mb-2">
+                        <Link to="/tour-nuoc-ngoai" className="tour-dropdown-header-link">
+                          Tour nước ngoài
                         </Link>
                       </div>
                       <NavDropdown.Item as={Link} to="/tour-nuoc-ngoai" className="tour-dropdown-subitem">
-                        Tất cả Tour Nước Ngoài
+                        Tất cả tour nước ngoài
                       </NavDropdown.Item>
                       <NavDropdown.Item as={Link} to="/tour-nuoc-ngoai/chau-a" className="tour-dropdown-subitem">
                         Tour Châu Á
@@ -150,8 +144,8 @@ const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout: 
                   </div>
 
                   <NavDropdown.Divider className="my-2" />
-                  <NavDropdown.Item as={Link} to="/tours" className="text-center fw-bold py-1" style={{ color: '#ea580c' }}>
-                    Xem tất cả Tour
+                  <NavDropdown.Item as={Link} to="/tours" className="tour-dropdown-all">
+                    Xem tất cả tour
                   </NavDropdown.Item>
                 </div>
               </NavDropdown>
@@ -183,7 +177,7 @@ const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout: 
             </Nav>
 
             {/* Phía bên phải: Giỏ hàng + Tài khoản */}
-            <div className="d-flex align-items-center gap-3 ms-lg-3 mt-3 mt-lg-0">
+            <div className="d-flex align-items-center gap-2 ms-lg-3 mt-3 mt-lg-0">
               {/* Nút Giỏ Hàng có số lượng */}
               <Link
                 to="/gio-hang"
@@ -191,20 +185,7 @@ const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout: 
                 aria-label="Giỏ hàng"
                 title="Giỏ hàng của bạn"
               >
-                <svg
-                  width="26"
-                  height="26"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#ea580c"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <circle cx="9" cy="21" r="1" fill="#ea580c" />
-                  <circle cx="20" cy="21" r="1" fill="#ea580c" />
-                  <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-                </svg>
+                <ShoppingCart size={22} aria-hidden="true" />
                 {cartCount > 0 && (
                   <span className="header-cart-badge">{cartCount}</span>
                 )}
@@ -214,34 +195,20 @@ const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout: 
               {user ? (
                 <div className="d-flex align-items-center gap-2">
                   <NotificationBell />
-                  <Link to="/ho-so-ca-nhan" style={{ textDecoration: 'none' }} title="Hồ sơ cá nhân">
+                  <Link
+                    to="/ho-so-ca-nhan"
+                    className="header-avatar-link"
+                    title="Hồ sơ cá nhân"
+                    aria-label="Hồ sơ cá nhân"
+                  >
                     {user.avatar_url ? (
                       <img
                         src={user.avatar_url}
-                        alt="Avatar"
-                        style={{
-                          width: '40px',
-                          height: '40px',
-                          borderRadius: '50%',
-                          objectFit: 'cover',
-                          border: '2px solid #ea580c'
-                        }}
+                        alt={`Ảnh đại diện ${user.full_name || 'tài khoản'}`}
+                        className="header-avatar-img"
                       />
                     ) : (
-                      <span
-                        style={{
-                          width: '36px',
-                          height: '36px',
-                          borderRadius: '50%',
-                          backgroundColor: '#ea580c',
-                          color: '#fff',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontWeight: 700,
-                          fontSize: '15px',
-                        }}
-                      >
+                      <span className="header-avatar-fallback" aria-hidden="true">
                         {user.full_name?.charAt(0)?.toUpperCase() || 'U'}
                       </span>
                     )}
@@ -254,8 +221,7 @@ const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout: 
                       to="/admin"
                       variant="outline-primary"
                       size="sm"
-                      className="header-auth-btn mx-2"
-                      style={{ borderColor: '#ea580c', color: '#ea580c' }}
+                      className="cust-btn-fill-hover ms-1"
                     >
                       Quản trị
                     </Button>
@@ -267,7 +233,7 @@ const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout: 
                     variant="outline-primary"
                     size="sm"
                     onClick={onOpenLogin}
-                    className="header-auth-btn header-login-btn"
+                    className="cust-btn-fill-hover"
                   >
                     Đăng nhập
                   </Button>

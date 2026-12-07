@@ -42,7 +42,7 @@ function ArticleContentRenderer({ blocks = [] }) {
         <Card className="mb-4 border-0 bg-light rounded-3 shadow-sm">
           <Card.Body className="p-3 p-md-4">
             <div className="d-flex align-items-center gap-2 mb-2 fw-bold text-dark" style={{ fontSize: '1.05rem' }}>
-              <ListCollapse size={18} color="#ea580c" />
+              <ListCollapse size={18} color="var(--cust-primary)" aria-hidden="true" />
               <span>Mục lục bài viết</span>
             </div>
             <ol className="mb-0 ps-3">
@@ -75,7 +75,7 @@ function ArticleContentRenderer({ blocks = [] }) {
                   key={key}
                   id={anchorId}
                   className="fw-bold mt-4 mb-3 pt-2 text-dark"
-                  style={{ fontSize: '1.35rem', scrollMarginTop: '120px' }}
+                  style={{ fontSize: '1.35rem', scrollMarginTop: 'var(--cust-sticky-offset)' }}
                 >
                   {block.data.text}
                 </h3>
@@ -86,7 +86,7 @@ function ArticleContentRenderer({ blocks = [] }) {
                 key={key}
                 id={anchorId}
                 className="fw-bold mt-4 mb-3 pt-3 text-dark border-bottom pb-2"
-                style={{ fontSize: '1.65rem', scrollMarginTop: '120px' }}
+                style={{ fontSize: '1.65rem', scrollMarginTop: 'var(--cust-sticky-offset)' }}
               >
                 {block.data.text}
               </h2>
@@ -98,7 +98,7 @@ function ArticleContentRenderer({ blocks = [] }) {
               <p
                 key={key}
                 className="mb-3 text-dark"
-                style={{ color: '#27272a', whiteSpace: 'pre-line' }}
+                style={{ color: 'var(--cust-text-secondary)', whiteSpace: 'pre-line' }}
               >
                 {block.data.text}
               </p>
@@ -132,16 +132,16 @@ function ArticleContentRenderer({ blocks = [] }) {
                 key={key}
                 className="my-4 p-3 p-md-4 rounded-3 position-relative"
                 style={{
-                  backgroundColor: '#fff7ed',
-                  borderLeft: '4px solid #ea580c',
+                  backgroundColor: 'var(--cust-primary-soft)',
+                  borderLeft: '4px solid var(--cust-primary)',
                 }}
               >
                 <Quote
                   size={32}
-                  color="#ea580c"
+                  color="var(--cust-primary)"
                   style={{ opacity: 0.25, position: 'absolute', top: '12px', right: '16px' }}
                 />
-                <blockquote className="blockquote mb-2 fst-italic" style={{ fontSize: '1.15rem', color: '#7c2d12' }}>
+                <blockquote className="blockquote mb-2 fst-italic" style={{ fontSize: '1.1rem', color: 'var(--cust-primary-text-strong)' }}>
                   <p className="mb-0">"{block.data.text}"</p>
                 </blockquote>
                 {block.data.caption && (
@@ -169,7 +169,7 @@ function ArticleContentRenderer({ blocks = [] }) {
           if (block.type === 'delimiter') {
             return (
               <div key={key} className="text-center my-4 text-muted">
-                <span style={{ letterSpacing: '12px', fontSize: '1.2rem', color: '#cbd5e1' }}>
+                <span style={{ letterSpacing: '12px', fontSize: '1.2rem', color: 'var(--cust-border-strong)' }}>
                   •••
                 </span>
               </div>

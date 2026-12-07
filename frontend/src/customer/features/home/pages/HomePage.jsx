@@ -62,6 +62,7 @@ const HomePage = () => {
 
   return (
     <div className="home-page-wrapper">
+      <h1 className="cust-sr-only">TourGo — Đặt tour du lịch trong nước và quốc tế</h1>
       <HeroBanner banners={banners} />
       <FeaturedDestinations destinations={featuredDestinations} loading={loading} />
       <FeaturedTours

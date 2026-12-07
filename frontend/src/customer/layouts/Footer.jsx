@@ -4,14 +4,16 @@ import { Link } from 'react-router-dom';
 import { ArrowUp, Mail, MapPin, Phone } from 'lucide-react';
 import Logo from '../shared/components/Logo';
 import { getCustomerContactLinks } from '../shared/lib/contactLinks';
-import '../styles/footer.css';
+import { useCustomerFeedback } from '../shared/hooks/useCustomerFeedback';
 
 /**
  * Footer Component - Chân trang thương hiệu TourGo (Nền xanh đậm hiện đại)
  */
 const Footer = ({ settings }) => {
   const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+  const { showSuccess, showWarning } = useCustomerFeedback();
   const {
     facebookUrl,
     youtubeUrl,
@@ -24,12 +26,17 @@ const Footer = ({ settings }) => {
 
   const handleSubscribe = (e) => {
     e.preventDefault();
-    if (!email || !email.includes('@')) {
-      alert('Vui lòng nhập địa chỉ email hợp lệ!');
+    const cleaned = email.trim();
+    if (!cleaned || !/^\S+@\S+\.\S+$/.test(cleaned)) {
+      const msg = 'Vui lòng nhập địa chỉ email hợp lệ.';
+      setEmailError(msg);
+      showWarning(msg);
       return;
     }
+    setEmailError('');
     setSubscribed(true);
     setEmail('');
+    showSuccess('Đăng ký nhận bản tin khuyến mãi thành công!');
     setTimeout(() => setSubscribed(false), 4000);
   };
 
@@ -150,18 +157,30 @@ const Footer = ({ settings }) => {
             <p className="footer-newsletter-desc">
               Nhận thông tin khuyến mãi và tour mới nhất
             </p>
-            <Form onSubmit={handleSubscribe} className="footer-newsletter-inline">
-              <Form.Control
-                type="email"
-                placeholder="Nhập email của bạn"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="footer-newsletter-input"
-                required
-              />
-              <Button type="submit" className="footer-newsletter-btn">
-                {subscribed ? 'Đã gửi' : 'Đăng ký'}
-              </Button>
+            <Form onSubmit={handleSubscribe} noValidate>
+              <div className="footer-newsletter-inline">
+                <Form.Control
+                  type="email"
+                  placeholder="Nhập email của bạn"
+                  aria-label="Email đăng ký nhận tin"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (emailError) setEmailError('');
+                  }}
+                  isInvalid={Boolean(emailError)}
+                  className="footer-newsletter-input"
+                  autoComplete="email"
+                />
+                <Button type="submit" variant="primary" className="footer-newsletter-btn">
+                  {subscribed ? 'Đã gửi' : 'Đăng ký'}
+                </Button>
+              </div>
+              {emailError && (
+                <div className="footer-newsletter-error" role="alert">
+                  {emailError}
+                </div>
+              )}
             </Form>
           </Col>
         </Row>

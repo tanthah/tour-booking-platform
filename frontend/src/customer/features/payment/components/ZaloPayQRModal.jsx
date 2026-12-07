@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import { Modal, Button, Spinner, Alert, Badge } from 'react-bootstrap';
+import { Modal, Button, Spinner, Alert } from 'react-bootstrap';
+import { Check, ExternalLink } from 'lucide-react';
 import { getPaymentStatus } from '../api/payment.api';
+import StatusBadge from '../../../shared/components/StatusBadge';
+import { formatCurrency } from '../../../shared/utils/formatters';
 import CountdownTimer from './CountdownTimer';
 
 const ZaloPayQRModal = ({
@@ -77,10 +80,10 @@ const ZaloPayQRModal = ({
     : null;
 
   return (
-    <Modal show={show} onHide={onHide} centered backdrop="static" keyboard={false}>
+    <Modal show={show} onHide={onHide} centered backdrop="static" keyboard={false} className="customer-root">
       <Modal.Header closeButton>
-        <Modal.Title className="d-flex align-items-center gap-2" style={{ fontSize: '1.15rem' }}>
-          <span style={{ color: '#0068ff', fontWeight: 700 }}>ZaloPay</span>
+        <Modal.Title className="d-flex align-items-center gap-2">
+          <span style={{ color: '#0068ff', fontWeight: 800 }}>ZaloPay</span>
           <span>Thanh toán đơn hàng</span>
         </Modal.Title>
       </Modal.Header>
@@ -92,17 +95,17 @@ const ZaloPayQRModal = ({
               style={{
                 width: '64px',
                 height: '64px',
-                borderRadius: '50%',
-                backgroundColor: '#dcfce7',
-                color: '#16a34a',
+                borderRadius: 'var(--cust-radius-full)',
+                backgroundColor: 'var(--cust-success-soft)',
+                color: 'var(--cust-success)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontSize: '32px',
                 marginBottom: '16px',
               }}
+              aria-hidden="true"
             >
-              ✓
+              <Check size={32} strokeWidth={2.5} />
             </div>
             <h5 className="text-success fw-bold">Thanh toán thành công!</h5>
             <p className="text-muted mb-0">Hệ thống đang chuyển hướng tới chi tiết đơn hàng...</p>
@@ -128,9 +131,9 @@ const ZaloPayQRModal = ({
         {status === 'pending' && (
           <div>
             <div className="mb-3">
-              <Badge bg="primary" className="px-3 py-2" style={{ fontSize: '0.9rem' }}>
-                {paymentType === 'deposit' ? 'Đặt cọc 30%' : 'Thanh toán'} : {amount.toLocaleString('vi-VN')} đ
-              </Badge>
+              <StatusBadge tone="primary" className="px-3 py-2 tabular-nums">
+                {paymentType === 'deposit' ? 'Đặt cọc 30%' : 'Thanh toán'}: {formatCurrency(amount)}
+              </StatusBadge>
             </div>
 
             <div
@@ -148,18 +151,21 @@ const ZaloPayQRModal = ({
                   style={{ width: '220px', height: '220px' }}
                   className="d-flex align-items-center justify-content-center"
                 >
-                  <Spinner animation="border" variant="primary" />
+                  <Spinner animation="border" className="cust-spinner" />
                 </div>
               )}
             </div>
 
             <CountdownTimer remainingSeconds={remainingSeconds} />
 
-            <p style={{ fontSize: '0.875rem', color: '#475569' }} className="mb-3">
+            <p style={{ fontSize: '0.875rem', color: 'var(--cust-text-secondary)' }} className="mb-3">
               Mở ứng dụng <strong>ZaloPay</strong> hoặc ứng dụng <strong>Ngân hàng</strong> bất kỳ để quét mã thanh toán.
             </p>
 
             <div className="d-flex justify-content-center gap-2">
+              <Button variant="secondary" size="sm" onClick={onHide}>
+                Đóng
+              </Button>
               {orderUrl && (
                 <Button
                   variant="outline-primary"
@@ -168,12 +174,10 @@ const ZaloPayQRModal = ({
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Mở cổng ZaloPay trực tiếp ↗
+                  <span>Mở cổng ZaloPay trực tiếp</span>
+                  <ExternalLink size={14} aria-hidden="true" />
                 </Button>
               )}
-              <Button variant="outline-secondary" size="sm" onClick={onHide}>
-                Đóng
-              </Button>
             </div>
           </div>
         )}

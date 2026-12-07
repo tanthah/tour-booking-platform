@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Row, Col, Button, Alert } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
-import { Star } from 'lucide-react';
+import { Star, CheckCircle2 } from 'lucide-react';
 import TourReviewList from '../../reviews/components/TourReviewList';
 import ReviewImagePicker from '../../reviews/components/ReviewImagePicker';
 import reviewService from '../../reviews/api/reviews.api';
@@ -132,8 +132,7 @@ const TourReviewsSection = ({
         </div>
         <Link
           to={`/reviews?tourId=${tourId}`}
-          className="btn btn-outline-warning btn-sm fw-semibold"
-          style={{ fontSize: '12.5px' }}
+          className="btn btn-outline-primary btn-sm"
         >
           Xem tất cả đánh giá
         </Link>
@@ -213,7 +212,7 @@ const TourReviewsSection = ({
         <span className="text-muted me-1" style={{ fontSize: '13px', fontWeight: 600 }}>Lọc theo:</span>
         <button
           type="button"
-          className={`btn btn-sm ${ratingFilter === null ? 'btn-warning text-white fw-semibold' : 'btn-outline-secondary'}`}
+          className={`btn btn-sm ${ratingFilter === null ? 'btn-primary' : 'btn-outline-secondary'}`}
           onClick={() => handleFilterReviews(null)}
         >
           Tất cả ({totalReviews})
@@ -224,7 +223,7 @@ const TourReviewsSection = ({
             <button
               key={star}
               type="button"
-              className={`btn btn-sm ${ratingFilter === star ? 'btn-warning text-white fw-semibold' : 'btn-outline-secondary'}`}
+              className={`btn btn-sm ${ratingFilter === star ? 'btn-primary' : 'btn-outline-secondary'}`}
               onClick={() => handleFilterReviews(star)}
             >
               {star} sao ({count})
@@ -245,7 +244,7 @@ const TourReviewsSection = ({
             </span>
             <Button
               type="button"
-              variant="outline-warning"
+              variant="outline-primary"
               size="sm"
               onClick={() => window.dispatchEvent(new Event('tourgo:open-login'))}
             >
@@ -263,8 +262,9 @@ const TourReviewsSection = ({
         ) : (
           <form onSubmit={handleSubmitReview}>
             {reviewEligibility?.orderCode && (
-              <div className="mb-2 text-success" style={{ fontSize: '12.5px', fontWeight: 600 }}>
-                ✔ Đang đánh giá cho đơn hàng đã hoàn thành: {reviewEligibility.orderCode}
+              <div className="mb-2 d-inline-flex align-items-center gap-1 text-success" style={{ fontSize: '0.8125rem', fontWeight: 600 }}>
+                <CheckCircle2 size={14} aria-hidden="true" />
+                <span>Đang đánh giá cho đơn hàng đã hoàn thành: {reviewEligibility.orderCode}</span>
               </div>
             )}
             <div className="mb-3">
@@ -337,8 +337,7 @@ const TourReviewsSection = ({
 
             <Button
               type="submit"
-              variant="warning"
-              className="text-white fw-semibold"
+              variant="primary"
               disabled={submittingReview}
             >
               {submittingReview ? 'Đang gửi...' : 'Gửi đánh giá'}

@@ -1,4 +1,6 @@
 import { Calendar, MapPin, Users, AlertTriangle, Ban } from 'lucide-react';
+import StatusBadge from '../../../shared/components/StatusBadge';
+import { formatDate } from '../../../shared/utils/formatters';
 
 /**
  * DepartureCalendar — Hiển thị các đợt khởi hành sắp tới (gồm OPEN & FULL) kèm cảnh báo gần hết chỗ.
@@ -29,14 +31,11 @@ const DepartureCalendar = ({ departures = [], selectedDeparture, onSelectDepartu
                 remaining > 0 &&
                 (remaining <= 5 || (dep.total_slots > 0 && remaining / dep.total_slots <= 0.2))));
 
-          const dateObj = new Date(dep.start_datetime || dep.departure_date);
-          const dateLabel = Number.isNaN(dateObj.getTime())
-            ? 'Liên hệ'
-            : dateObj.toLocaleDateString('vi-VN');
+          const dateLabel = formatDate(dep.start_datetime || dep.departure_date, 'Liên hệ');
 
           let btnVariant = 'btn-outline-secondary';
           if (isSelected) {
-            btnVariant = isFull ? 'btn-danger text-white' : 'btn-warning text-white';
+            btnVariant = isFull ? 'btn-danger' : 'btn-primary';
           } else if (isFull) {
             btnVariant = 'btn-outline-danger';
           }
@@ -59,14 +58,14 @@ const DepartureCalendar = ({ departures = [], selectedDeparture, onSelectDepartu
                   <span>{dateLabel}</span>
                 </span>
                 {isFull && (
-                  <span className="badge bg-danger text-white" style={{ fontSize: '10px' }}>
+                  <StatusBadge tone="danger" variant="tag">
                     Hết chỗ
-                  </span>
+                  </StatusBadge>
                 )}
                 {isLowSeat && (
-                  <span className="badge bg-warning text-dark" style={{ fontSize: '10px' }}>
+                  <StatusBadge tone="warning" variant="tag">
                     Sắp hết
-                  </span>
+                  </StatusBadge>
                 )}
               </div>
               {dep.meeting_point && (

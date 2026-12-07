@@ -1,9 +1,14 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Container, Row, Col, Button, Spinner, Badge } from 'react-bootstrap';
-import { Link } from 'react-router-dom';
+import { Container, Row, Col, Button } from 'react-bootstrap';
+import { Flame, Percent, ArrowUpRight, ArrowDownRight, Gift, Tag } from 'lucide-react';
 import TourCard from '../../tours/components/TourCard';
 import CouponSection from '../components/CouponSection';
 import axiosClient from '../../../shared/lib/api-client';
+import CustomerBreadcrumb from '../../../shared/components/CustomerBreadcrumb';
+import StatusBadge from '../../../shared/components/StatusBadge';
+import LoadingState from '../../../shared/components/LoadingState';
+import EmptyState from '../../../shared/components/EmptyState';
+import ErrorState from '../../../shared/components/ErrorState';
 import '../../../styles/tour.css';
 
 /**
@@ -82,25 +87,26 @@ const PromotionPage = () => {
     });
 
   return (
-    <div style={{ backgroundColor: '#ffffff', minHeight: '100vh', paddingBottom: '70px' }}>
+    <div style={{ backgroundColor: 'var(--cust-bg-page)', minHeight: '100vh', paddingTop: '16px', paddingBottom: '70px' }}>
+      <CustomerBreadcrumb boxed items={[{ label: 'Ưu đãi' }]} />
+
       {/* 1. Header Banner */}
       <section
-        className="tour-page-banner"
+        className="tour-page-banner py-5 text-center"
         style={{
           backgroundImage: `url('https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=1600&auto=format&fit=crop')`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
         }}
       >
         <div className="tour-page-banner-overlay" />
         <Container style={{ position: 'relative', zIndex: 2 }}>
           <div className="d-flex justify-content-center mb-2">
-            <Badge bg="danger" className="px-3 py-2 text-uppercase fs-6 shadow-sm">
-              🔥 Khuyến Mãi Cực Sốc
-            </Badge>
+            <StatusBadge tone="primary" icon={<Flame size={14} aria-hidden="true" />}>
+              Khuyến mãi nổi bật
+            </StatusBadge>
           </div>
-          <h1 className="tour-page-banner-title">Chương Trình Ưu Đãi Đặc Biệt</h1>
-          <div className="tour-page-breadcrumb">
-            <Link to="/">Trang Chủ</Link> » <span>Ưu Đãi</span>
-          </div>
+          <h1 className="tour-page-banner-title">Chương trình ưu đãi đặc biệt</h1>
         </Container>
       </section>
 
@@ -112,9 +118,9 @@ const PromotionPage = () => {
         {/* Phần 2: Danh Sách Tour Khuyến Mãi */}
         <div id="promotion-tours-section" className="pt-2">
           <div className="d-flex align-items-center gap-2 mb-3">
-            <span className="fs-4"></span>
-            <h2 className="fw-bold mb-0 text-dark" style={{ fontSize: '24px' }}>
-              Tour Đang Giảm Giá Sốc
+            <Tag size={22} color="var(--cust-primary)" aria-hidden="true" />
+            <h2 className="fw-bold mb-0" style={{ fontSize: '1.5rem', color: 'var(--cust-text)' }}>
+              Tour đang giảm giá
             </h2>
           </div>
 
@@ -123,78 +129,70 @@ const PromotionPage = () => {
             {/* Tabs danh mục */}
             <div className="d-flex flex-wrap gap-2">
               <Button
-                variant={activeCategory === 'ALL' ? 'warning' : 'outline-secondary'}
+                variant={activeCategory === 'ALL' ? 'primary' : 'outline-secondary'}
                 size="sm"
-                className="fw-bold px-3 py-2"
-                style={activeCategory === 'ALL' ? { backgroundColor: '#ea580c', borderColor: '#ea580c', color: '#fff' } : {}}
+                className="fw-semibold"
                 onClick={() => setActiveCategory('ALL')}
               >
-                Tất Cả Ưu Đãi ({tours.length})
+                Tất cả ưu đãi ({tours.length})
               </Button>
               <Button
-                variant={activeCategory === 'DOMESTIC' ? 'warning' : 'outline-secondary'}
+                variant={activeCategory === 'DOMESTIC' ? 'primary' : 'outline-secondary'}
                 size="sm"
-                className="fw-bold px-3 py-2"
-                style={activeCategory === 'DOMESTIC' ? { backgroundColor: '#ea580c', borderColor: '#ea580c', color: '#fff' } : {}}
+                className="fw-semibold"
                 onClick={() => setActiveCategory('DOMESTIC')}
               >
-                Tour Trong Nước
+                Tour trong nước
               </Button>
               <Button
-                variant={activeCategory === 'INTERNATIONAL' ? 'warning' : 'outline-secondary'}
+                variant={activeCategory === 'INTERNATIONAL' ? 'primary' : 'outline-secondary'}
                 size="sm"
-                className="fw-bold px-3 py-2"
-                style={activeCategory === 'INTERNATIONAL' ? { backgroundColor: '#ea580c', borderColor: '#ea580c', color: '#fff' } : {}}
+                className="fw-semibold"
                 onClick={() => setActiveCategory('INTERNATIONAL')}
               >
-                Tour Nước Ngoài
+                Tour nước ngoài
               </Button>
             </div>
 
             {/* Sắp xếp */}
-            <div className="d-flex align-items-center gap-2">
-              <span style={{ fontSize: '13px', fontWeight: 700, color: '#475569', whiteSpace: 'nowrap' }}>
+            <div className="d-flex align-items-center gap-2 flex-wrap">
+              <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--cust-text-secondary)', whiteSpace: 'nowrap' }}>
                 Sắp xếp theo:
               </span>
               <div className="d-flex gap-1 flex-wrap">
                 <button
                   type="button"
-                  className={`tour-sort-btn ${activeSort === 'discount_desc' ? 'active' : ''}`}
+                  className={`tour-sort-btn d-inline-flex align-items-center gap-1 ${activeSort === 'discount_desc' ? 'active' : ''}`}
                   onClick={() => setActiveSort('discount_desc')}
                 >
-                  Giảm nhiều nhất 💥
+                  <Percent size={13} aria-hidden="true" />
+                  <span>Giảm nhiều nhất</span>
                 </button>
                 <button
                   type="button"
-                  className={`tour-sort-btn ${activeSort === 'price_asc' ? 'active' : ''}`}
+                  className={`tour-sort-btn d-inline-flex align-items-center gap-1 ${activeSort === 'price_asc' ? 'active' : ''}`}
                   onClick={() => setActiveSort('price_asc')}
                 >
-                  Giá tăng dần ↗
+                  <ArrowUpRight size={13} aria-hidden="true" />
+                  <span>Giá tăng dần</span>
                 </button>
                 <button
                   type="button"
-                  className={`tour-sort-btn ${activeSort === 'price_desc' ? 'active' : ''}`}
+                  className={`tour-sort-btn d-inline-flex align-items-center gap-1 ${activeSort === 'price_desc' ? 'active' : ''}`}
                   onClick={() => setActiveSort('price_desc')}
                 >
-                  Giá giảm dần ↘
+                  <ArrowDownRight size={13} aria-hidden="true" />
+                  <span>Giá giảm dần</span>
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Thông báo lỗi nếu có */}
-          {error && (
-            <div className="alert alert-danger text-center my-4" role="alert">
-              {error}
-            </div>
-          )}
-
           {/* Danh sách Tour Ưu Đãi */}
           {loading ? (
-            <div className="text-center py-5">
-              <Spinner animation="border" variant="warning" />
-              <p className="mt-3 text-muted">Đang tìm các tour ưu đãi tốt nhất cho bạn...</p>
-            </div>
+            <LoadingState message="Đang tìm các tour ưu đãi tốt nhất cho bạn..." />
+          ) : error ? (
+            <ErrorState title="Không thể tải danh sách ưu đãi" message={error} onRetry={fetchPromotionTours} />
           ) : filteredTours.length > 0 ? (
             <Row className="gy-4">
               {filteredTours.map((tour) => (
@@ -211,16 +209,13 @@ const PromotionPage = () => {
               ))}
             </Row>
           ) : (
-            <div className="text-center py-5 my-4 bg-light rounded-3 p-4">
-              <div className="fs-1 mb-2">🎁</div>
-              <h4 className="fw-bold text-dark">Hiện chưa có tour ưu đãi phù hợp</h4>
-              <p className="text-muted">Vui lòng chọn danh mục khác hoặc quay lại sau để cập nhật những deal hot nhất.</p>
-              <Link to="/tours">
-                <Button style={{ backgroundColor: '#ea580c', borderColor: '#ea580c' }} className="fw-bold px-4 py-2 mt-2">
-                  Xem tất cả các tour du lịch
-                </Button>
-              </Link>
-            </div>
+            <EmptyState
+              icon={<Gift size={40} />}
+              title="Hiện chưa có tour ưu đãi phù hợp"
+              description="Vui lòng chọn danh mục khác hoặc quay lại sau để cập nhật những ưu đãi mới nhất."
+              actionLabel="Xem tất cả tour du lịch"
+              actionTo="/tours"
+            />
           )}
         </div>
       </Container>

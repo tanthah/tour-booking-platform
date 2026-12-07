@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Container } from 'react-bootstrap';
-import { Link, useSearchParams } from 'react-router-dom';
-import { Home } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import reviewService from '../api/reviews.api';
+import CustomerBreadcrumb from '../../../shared/components/CustomerBreadcrumb';
 import ReviewOverview from '../components/ReviewOverview';
 import ReviewFilters from '../components/ReviewFilters';
 import ReviewCard from '../components/ReviewCard';
@@ -156,17 +156,8 @@ const ReviewsPage = () => {
 
   return (
     <div className="reviews-page">
+      <CustomerBreadcrumb items={[{ label: 'Đánh giá từ khách hàng' }]} />
       <Container>
-        {/* Breadcrumb */}
-        <nav aria-label="breadcrumb" className="mb-3 small text-muted d-flex align-items-center gap-2">
-          <Link to="/" className="text-decoration-none text-muted d-inline-flex align-items-center gap-1">
-            <Home size={13} />
-            <span>Trang Chủ</span>
-          </Link>
-          <span>/</span>
-          <span className="text-dark fw-semibold">Đánh giá từ khách hàng</span>
-        </nav>
-
         {/* A. Tiêu đề trang */}
         <header className="reviews-hero">
           <h1 className="reviews-hero-title">Đánh giá từ khách hàng</h1>

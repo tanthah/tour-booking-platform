@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import userService from '../api/auth.api';
 
 /**
@@ -48,8 +49,9 @@ const ForgotPassword = ({ onSwitchToLogin, onOtpSent }) => {
       </div>
 
       {error && (
-        <div className="auth-alert error">
-          <span>⚠</span> {error}
+        <div className="auth-alert error" role="alert">
+          <AlertTriangle size={16} aria-hidden="true" />
+          <span>{error}</span>
         </div>
       )}
 
@@ -59,6 +61,7 @@ const ForgotPassword = ({ onSwitchToLogin, onOtpSent }) => {
           <input
             id="forgot-email"
             type="email"
+            autoComplete="email"
             className="auth-form-input"
             placeholder="Ví dụ: lovana@gmail.com"
             value={email}
@@ -72,16 +75,16 @@ const ForgotPassword = ({ onSwitchToLogin, onOtpSent }) => {
         </div>
 
         <button type="submit" className="auth-submit-btn" disabled={loading}>
-          {loading && <span className="spinner" />}
-          {loading ? 'Đang gửi...' : 'Gửi mã OTP'}
+          {loading && <span className="spinner" aria-hidden="true" />}
+          <span>{loading ? 'Đang gửi...' : 'Gửi mã OTP'}</span>
         </button>
       </form>
 
       <div className="auth-footer">
         Bạn đã nhớ mật khẩu?{' '}
-        <span className="auth-link" onClick={onSwitchToLogin}>
+        <button type="button" className="auth-link" onClick={onSwitchToLogin}>
           Đăng nhập
-        </span>
+        </button>
       </div>
     </div>
   );

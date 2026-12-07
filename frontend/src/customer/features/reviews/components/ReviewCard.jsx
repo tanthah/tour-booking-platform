@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Badge } from 'react-bootstrap';
 import { Star, MapPin, ArrowUpRight, MessageSquare } from 'lucide-react';
 import ReviewImageGallery from './ReviewImageGallery';
+import StatusBadge from '../../../shared/components/StatusBadge';
+import { formatDate } from '../../../shared/utils/formatters';
 
 const MAX_PREVIEW_LENGTH = 350;
 
@@ -23,9 +24,7 @@ const ReviewCard = ({ review }) => {
     ? review.user.avatar_url
     : null;
   const rating = Math.min(5, Math.max(1, Number(review?.rating) || 1));
-  const reviewDate = review?.created_at
-    ? new Date(review.created_at).toLocaleDateString('vi-VN')
-    : '';
+  const reviewDate = review?.created_at ? formatDate(review.created_at) : '';
   const commentText = String(review?.comment || '').trim();
   const isLongComment = commentText.length > MAX_PREVIEW_LENGTH;
   const displayComment =
@@ -65,30 +64,33 @@ const ReviewCard = ({ review }) => {
         <div className="flex-grow-1 min-w-0">
           <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
             {tour.code && (
-              <Badge bg="light" text="dark" className="border fw-semibold" style={{ fontSize: '11px' }}>
+              <StatusBadge tone="neutral" variant="tag">
                 {tour.code}
-              </Badge>
+              </StatusBadge>
             )}
             {!tour.isAvailable && (
-              <Badge bg="secondary" style={{ fontSize: '11px' }}>
+              <StatusBadge tone="neutral">
                 Tour tạm ngừng kinh doanh
-              </Badge>
+              </StatusBadge>
             )}
           </div>
-          <div className="fw-semibold text-dark text-truncate" style={{ fontSize: '14px' }}>
+          <div className="fw-semibold text-dark text-truncate" style={{ fontSize: '0.875rem' }}>
             {tour.title}
           </div>
           {tour.destination_location && (
-            <div className="text-muted d-inline-flex align-items-center gap-1" style={{ fontSize: '12px' }}>
-              <MapPin size={12} />
+            <div className="text-muted d-inline-flex align-items-center gap-1" style={{ fontSize: '0.75rem' }}>
+              <MapPin size={12} aria-hidden="true" />
               <span className="text-truncate">{tour.destination_location}</span>
             </div>
           )}
         </div>
         {tour.isAvailable && (
-          <span className="text-warning fw-semibold d-none d-sm-inline-flex align-items-center gap-1 flex-shrink-0" style={{ fontSize: '13px' }}>
+          <span
+            className="fw-semibold d-none d-sm-inline-flex align-items-center gap-1 flex-shrink-0"
+            style={{ fontSize: '0.8125rem', color: 'var(--cust-primary-text)' }}
+          >
             Xem tour
-            <ArrowUpRight size={15} />
+            <ArrowUpRight size={15} aria-hidden="true" />
           </span>
         )}
       </>
@@ -159,8 +161,8 @@ const ReviewCard = ({ review }) => {
       {isLongComment && (
         <button
           type="button"
-          className="btn btn-link p-0 text-warning fw-semibold text-decoration-none"
-          style={{ fontSize: '13px' }}
+          className="btn btn-link p-0 fw-semibold text-decoration-none"
+          style={{ fontSize: '0.8125rem', color: 'var(--cust-primary-text)' }}
           onClick={() => setExpanded((prev) => !prev)}
         >
           {expanded ? 'Thu gọn' : 'Xem thêm'}
@@ -174,17 +176,17 @@ const ReviewCard = ({ review }) => {
       {review?.reply?.content && (
         <div className="review-reply-box mt-3">
           <div className="d-flex justify-content-between align-items-center mb-1">
-            <strong className="d-inline-flex align-items-center gap-1" style={{ fontSize: '13px', color: '#b45309' }}>
-              <MessageSquare size={13} />
+            <strong className="d-inline-flex align-items-center gap-1" style={{ fontSize: '0.8125rem', color: 'var(--cust-primary-text-strong)' }}>
+              <MessageSquare size={13} aria-hidden="true" />
               <span>Phản hồi từ TourGo</span>
             </strong>
             {review.reply.replied_at && (
-              <span className="text-muted" style={{ fontSize: '11.5px' }}>
-                {new Date(review.reply.replied_at).toLocaleDateString('vi-VN')}
+              <span className="text-muted tabular-nums" style={{ fontSize: '0.75rem' }}>
+                {formatDate(review.reply.replied_at)}
               </span>
             )}
           </div>
-          <p className="mb-0" style={{ fontSize: '13.5px', color: '#475569', whiteSpace: 'pre-line' }}>
+          <p className="mb-0" style={{ fontSize: '0.85rem', color: 'var(--cust-text-secondary)', whiteSpace: 'pre-line' }}>
             {review.reply.content}
           </p>
         </div>

@@ -1,3 +1,7 @@
+import { AlertTriangle } from 'lucide-react';
+import StatusBadge from '../../../shared/components/StatusBadge';
+import { formatCurrency, formatDate } from '../../../shared/utils/formatters';
+
 /**
  * PaymentMethodSection — Chọn mức thanh toán & phương thức thanh toán
  * Mức thanh toán: Đặt cọc 30% trước hoặc Thanh toán toàn bộ 100%
@@ -10,12 +14,14 @@ const PAYMENT_METHODS = [
     label: 'Cổng thanh toán ZaloPay (Mã QR động / Ví ZaloPay)',
     desc: 'Quét mã QR ZaloPay động trực tiếp trên website hoặc thanh toán qua ứng dụng ZaloPay.',
     badge: 'Khuyên dùng',
+    badgeTone: 'primary',
   },
   {
     id: 'COUNTER',
     label: 'Thanh toán tại quầy',
-    desc: 'Quý khách thanh toán trực tiếp tại văn phòng công ty trước ngày khởi hành.',
+    desc: 'Bạn thanh toán trực tiếp tại văn phòng công ty trước ngày khởi hành.',
     badge: 'Trực tiếp',
+    badgeTone: 'neutral',
   },
 ];
 
@@ -51,7 +57,6 @@ const PaymentMethodSection = ({
           role="button"
           tabIndex={isDepositAllowed ? 0 : -1}
           onKeyDown={(e) => isDepositAllowed && e.key === 'Enter' && onPaymentTypeChange('DEPOSIT_30')}
-          style={!isDepositAllowed ? { opacity: 0.7, cursor: 'not-allowed', background: '#f8fafc' } : {}}
         >
           <input
             type="radio"
@@ -62,36 +67,46 @@ const PaymentMethodSection = ({
             disabled={!isDepositAllowed}
           />
           <div className="payment-level-content">
-            <div style={{ fontWeight: 700, fontSize: '15px', color: '#1e293b', marginBottom: '5px' }}>
-              Đặt cọc trước 30%
+            <div className="d-flex align-items-center flex-wrap gap-2 mb-1" style={{ fontWeight: 700, fontSize: '0.9375rem', color: 'var(--cust-text)' }}>
+              <span>Đặt cọc trước 30%</span>
               {!isDepositAllowed ? (
-                <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '4px', background: '#fee2e2', color: '#dc2626', marginLeft: '8px' }}>
-                  Không áp dụng
-                </span>
+                <StatusBadge tone="danger" variant="tag">Không áp dụng</StatusBadge>
               ) : depositEligibility?.daysRemaining !== null ? (
-                <span style={{ fontSize: '11px', fontWeight: 600, padding: '2px 8px', borderRadius: '4px', background: '#f1f5f9', color: '#475569', marginLeft: '8px' }}>
-                  Khởi hành sau {depositEligibility.daysRemaining} ngày
-                </span>
+                <StatusBadge tone="neutral" variant="tag">Khởi hành sau {depositEligibility.daysRemaining} ngày</StatusBadge>
               ) : null}
             </div>
             <div className="payment-level-amount-line">
               Thanh toán ngay:&nbsp;
-              <strong style={{ color: !isDepositAllowed ? '#94a3b8' : '#ea580c', fontSize: '16px' }}>
-                {depositAmount.toLocaleString('vi-VN')} đ
+              <strong style={{ color: !isDepositAllowed ? 'var(--cust-muted-light)' : 'var(--cust-primary)', fontSize: '1rem' }}>
+                {formatCurrency(depositAmount)}
               </strong>
             </div>
-            <div className="payment-level-note">
-              Còn lại {remainingAmount.toLocaleString('vi-VN')} đ
+            <div className="payment-level-note tabular-nums">
+              Còn lại {formatCurrency(remainingAmount)}
               {depositEligibility?.paymentDeadline ? (
-                <span> — hạn thanh toán đủ 100%: <strong style={{ color: '#ea580c' }}>{new Date(depositEligibility.paymentDeadline).toLocaleDateString('vi-VN')}</strong> (ngày D-16)</span>
+                <span> — hạn thanh toán đủ 100%: <strong style={{ color: 'var(--cust-primary-text)' }}>{formatDate(depositEligibility.paymentDeadline)}</strong> (ngày D-16)</span>
               ) : (
                 ' — thanh toán đủ trước D-16'
               )}
             </div>
 
             {!isDepositAllowed && (
-              <div style={{ marginTop: '10px', padding: '10px 12px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', fontSize: '12.5px', color: '#b91c1c', lineHeight: 1.5 }}>
-                ⚠️ <strong>Lưu ý:</strong> {depositEligibility?.reason || 'Tour khởi hành trong vòng 15 ngày tới, vui lòng thanh toán toàn bộ 100% để bộ phận điều hành kịp xuất vé và gửi danh sách bảo hiểm du lịch.'}
+              <div
+                className="d-flex align-items-start gap-2 mt-2"
+                style={{
+                  padding: '10px 12px',
+                  backgroundColor: 'var(--cust-danger-soft)',
+                  border: '1px solid var(--cust-danger-border)',
+                  borderRadius: 'var(--cust-radius-md)',
+                  fontSize: '0.8125rem',
+                  color: 'var(--cust-danger-text)',
+                  lineHeight: 1.5,
+                }}
+              >
+                <AlertTriangle size={15} className="flex-shrink-0 mt-1" aria-hidden="true" />
+                <span>
+                  <strong>Lưu ý:</strong> {depositEligibility?.reason || 'Tour khởi hành trong vòng 15 ngày tới, vui lòng thanh toán toàn bộ 100% để bộ phận điều hành kịp xuất vé và gửi danh sách bảo hiểm du lịch.'}
+                </span>
               </div>
             )}
           </div>
@@ -113,14 +128,14 @@ const PaymentMethodSection = ({
             onChange={() => onPaymentTypeChange('FULL')}
           />
           <div className="payment-level-content">
-            <div style={{ fontWeight: 700, fontSize: '15px', color: '#1e293b', marginBottom: '5px' }}>
-              Thanh toán toàn bộ 100%
-              <span className="payment-level-badge-confirm">Xác nhận ngay</span>
+            <div className="d-flex align-items-center flex-wrap gap-2 mb-1" style={{ fontWeight: 700, fontSize: '0.9375rem', color: 'var(--cust-text)' }}>
+              <span>Thanh toán toàn bộ 100%</span>
+              <StatusBadge tone="success" variant="tag">Xác nhận ngay</StatusBadge>
             </div>
             <div className="payment-level-amount-line">
               Thanh toán ngay:&nbsp;
-              <strong style={{ color: '#ea580c', fontSize: '16px' }}>
-                {(totalAmount || 0).toLocaleString('vi-VN')} đ
+              <strong style={{ color: 'var(--cust-primary)', fontSize: '1rem' }}>
+                {formatCurrency(totalAmount || 0)}
               </strong>
             </div>
             <div className="payment-level-note">
@@ -134,7 +149,7 @@ const PaymentMethodSection = ({
       <div className="checkout-card">
         <h2 className="checkout-card-title">
           <span className="checkout-card-step-num">4</span>
-          Chọn Phương Thức Thanh Toán
+          Chọn phương thức thanh toán
         </h2>
 
         {PAYMENT_METHODS.map((method) => (
@@ -154,13 +169,13 @@ const PaymentMethodSection = ({
               onChange={() => onChange(method.id)}
             />
             <div>
-              <div style={{ fontWeight: 700, fontSize: '15px', color: '#1e293b' }}>
-                {method.label}
+              <div className="d-flex align-items-center flex-wrap gap-2" style={{ fontWeight: 700, fontSize: '0.9375rem', color: 'var(--cust-text)' }}>
+                <span>{method.label}</span>
                 {method.badge && (
-                  <span className="payment-method-badge">{method.badge}</span>
+                  <StatusBadge tone={method.badgeTone} variant="tag">{method.badge}</StatusBadge>
                 )}
               </div>
-              <div style={{ fontSize: '13px', color: '#64748b', marginTop: '2px' }}>
+              <div style={{ fontSize: '0.8125rem', color: 'var(--cust-muted)', marginTop: '3px' }}>
                 {method.desc}
               </div>
             </div>

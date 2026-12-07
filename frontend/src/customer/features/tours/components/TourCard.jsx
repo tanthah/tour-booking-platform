@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
-import { Clock, MapPin, Calendar } from 'lucide-react';
+import { Clock, MapPin, Calendar, Star } from 'lucide-react';
 import FavoriteButton from '../../wishlist/components/FavoriteButton';
+import { formatCurrency, formatDate } from '../../../shared/utils/formatters';
 
 /**
  * TourCard Component - Thẻ hiển thị sản phẩm Tour
@@ -35,12 +36,12 @@ const TourCard = ({ tour = {} }) => {
 
   // 5. Chuỗi hiển thị giá bán chính
   const priceDisplay = currentPrice > 0
-    ? `${currentPrice.toLocaleString('vi-VN')}đ`
+    ? formatCurrency(currentPrice)
     : (typeof tour.price === 'string' && tour.price ? tour.price : 'Liên hệ');
 
   // 6. Giá cũ gạch ngang
   const oldPriceDisplay = hasDiscount && originalPrice > 0
-    ? `${originalPrice.toLocaleString('vi-VN')}đ`
+    ? formatCurrency(originalPrice)
     : '';
 
   // 7. Huy hiệu giảm giá
@@ -59,7 +60,7 @@ const TourCard = ({ tour = {} }) => {
   }
 
   const departureDateDisplay = tour.departure_date
-    ? new Date(tour.departure_date).toLocaleDateString('vi-VN')
+    ? formatDate(tour.departure_date)
     : (tour.departure || '');
   const duration = tour.duration || '';
   const destination = tour.destination_location || '';
@@ -146,7 +147,9 @@ const TourCard = ({ tour = {} }) => {
 
         {/* Đánh giá sao */}
         <div className="tour-card-rating-row">
-          <span className="tour-card-star">★</span>
+          <span className="tour-card-star" aria-hidden="true">
+            <Star size={13} fill="currentColor" />
+          </span>
           <span className="tour-card-rating-val">{rating}</span>
         </div>
 

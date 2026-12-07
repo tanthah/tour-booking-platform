@@ -1,16 +1,16 @@
 export const JOURNEY_STATUS_META = {
-  NOT_STARTED: { label: 'Chưa bắt đầu', color: '#64748b', bg: '#f1f5f9', badge: 'secondary' },
-  IN_PROGRESS: { label: 'Đang diễn ra', color: '#ea580c', bg: '#fff7ed', badge: 'warning' },
-  COMPLETED: { label: 'Hoàn thành', color: '#16a34a', bg: '#f0fdf4', badge: 'success' },
-  CANCELLED: { label: 'Đã hủy', color: '#dc2626', bg: '#fef2f2', badge: 'danger' },
+  NOT_STARTED: { label: 'Chưa bắt đầu', color: '#64748b', bg: '#f1f5f9', badge: 'secondary', tone: 'neutral' },
+  IN_PROGRESS: { label: 'Đang diễn ra', color: '#ea580c', bg: '#fff7ed', badge: 'warning', tone: 'primary' },
+  COMPLETED: { label: 'Hoàn thành', color: '#16a34a', bg: '#f0fdf4', badge: 'success', tone: 'success' },
+  CANCELLED: { label: 'Đã hủy', color: '#dc2626', bg: '#fef2f2', badge: 'danger', tone: 'danger' },
 };
 
 export const STOP_STATUS_META = {
-  PENDING: { label: 'Chưa đến', color: '#64748b', bg: '#f1f5f9', markerBg: '#64748b', badge: 'secondary' },
-  TRAVELLING: { label: 'Đang di chuyển', color: '#2563eb', bg: '#eff6ff', markerBg: '#2563eb', badge: 'primary' },
-  VISITING: { label: 'Đang tham quan', color: '#ea580c', bg: '#fff7ed', markerBg: '#ea580c', badge: 'warning' },
-  COMPLETED: { label: 'Hoàn thành', color: '#16a34a', bg: '#f0fdf4', markerBg: '#16a34a', badge: 'success' },
-  SKIPPED: { label: 'Đã bỏ qua', color: '#9ca3af', bg: '#f3f4f6', markerBg: '#9ca3af', badge: 'dark' },
+  PENDING: { label: 'Chưa đến', color: '#64748b', bg: '#f1f5f9', markerBg: '#64748b', badge: 'secondary', tone: 'neutral' },
+  TRAVELLING: { label: 'Đang di chuyển', color: '#2563eb', bg: '#eff6ff', markerBg: '#2563eb', badge: 'primary', tone: 'info' },
+  VISITING: { label: 'Đang tham quan', color: '#ea580c', bg: '#fff7ed', markerBg: '#ea580c', badge: 'warning', tone: 'primary' },
+  COMPLETED: { label: 'Hoàn thành', color: '#16a34a', bg: '#f0fdf4', markerBg: '#16a34a', badge: 'success', tone: 'success' },
+  SKIPPED: { label: 'Đã bỏ qua', color: '#9ca3af', bg: '#f3f4f6', markerBg: '#9ca3af', badge: 'dark', tone: 'neutral' },
 };
 
 export const LOG_ACTION_LABELS = {

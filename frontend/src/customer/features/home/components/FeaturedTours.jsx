@@ -2,6 +2,8 @@ import { Container, Row, Col, Spinner } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Clock, Flame, Gift, Globe, MapPin } from 'lucide-react';
 import TourCard from '../../tours/components/TourCard';
+import LoadingState from '../../../shared/components/LoadingState';
+import { formatCurrency } from '../../../shared/utils/formatters';
 import SectionHeader from './SectionHeader';
 
 /**
@@ -28,9 +30,7 @@ const FeaturedTours = ({
         />
 
         {loading ? (
-          <div className="text-center py-5">
-            <Spinner animation="border" variant="warning" />
-          </div>
+          <LoadingState message="Đang tải tour nổi bật..." minHeight="180px" />
         ) : featuredTours.length > 0 ? (
           <Row className="gy-4">
             {featuredTours.map((tour) => (
@@ -104,14 +104,14 @@ const FeaturedTours = ({
                             <h4 className="home-promo-deal-title" title={tour.title}>
                               {tour.title}
                             </h4>
-                            <div className="home-promo-deal-prices">
+                            <div className="home-promo-deal-prices tabular-nums">
                               {originalPrice > currentPrice && (
                                 <span className="home-promo-deal-old">
-                                  {originalPrice.toLocaleString('vi-VN')}đ
+                                  {formatCurrency(originalPrice)}
                                 </span>
                               )}
                               <span className="home-promo-deal-new">
-                                {currentPrice > 0 ? `${currentPrice.toLocaleString('vi-VN')}đ` : 'Liên hệ'}
+                                {currentPrice > 0 ? formatCurrency(currentPrice) : 'Liên hệ'}
                               </span>
                             </div>
                             <div className="home-promo-deal-meta">
@@ -155,9 +155,7 @@ const FeaturedTours = ({
         />
 
         {loading ? (
-          <div className="text-center py-5">
-            <Spinner animation="border" variant="warning" />
-          </div>
+          <LoadingState message="Đang tải tour trong nước..." minHeight="180px" />
         ) : domesticTours.length > 0 ? (
           <Row className="gy-4">
             {domesticTours.slice(0, 4).map((tour) => (
@@ -184,9 +182,7 @@ const FeaturedTours = ({
         />
 
         {loading ? (
-          <div className="text-center py-5">
-            <Spinner animation="border" variant="warning" />
-          </div>
+          <LoadingState message="Đang tải tour nước ngoài..." minHeight="180px" />
         ) : internationalTours.length > 0 ? (
           <Row className="gy-4">
             {internationalTours.slice(0, 4).map((tour) => (

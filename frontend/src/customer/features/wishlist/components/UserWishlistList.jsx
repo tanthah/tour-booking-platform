@@ -1,7 +1,9 @@
-import { Col, Row, Spinner } from 'react-bootstrap';
+import { Col, Row } from 'react-bootstrap';
 import { Heart } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import TourCard from '../../tours/components/TourCard';
+import LoadingState from '../../../shared/components/LoadingState';
+import EmptyState from '../../../shared/components/EmptyState';
+import ErrorState from '../../../shared/components/ErrorState';
 import { useWishlist } from '../context/WishlistContext';
 import '../styles/wishlist.css';
 
@@ -9,19 +11,23 @@ const UserWishlistList = () => {
   const { favoriteTours, loading, error } = useWishlist();
 
   if (loading) {
-    return <div className="wishlist-state"><Spinner animation="border" size="sm" /> Đang tải tour yêu thích...</div>;
+    return <LoadingState message="Đang tải tour yêu thích..." minHeight="220px" />;
   }
 
-  if (error) return <div className="wishlist-error" role="alert">{error}</div>;
+  if (error) {
+    return <ErrorState title="Không thể tải danh sách yêu thích" message={error} plain />;
+  }
 
   if (!favoriteTours.length) {
     return (
-      <div className="wishlist-empty-state">
-        <Heart size={36} />
-        <strong>Bạn chưa lưu tour yêu thích nào</strong>
-        <span>Bấm biểu tượng trái tim trên tour để lưu lại và xem sau.</span>
-        <Link to="/tours">Khám phá các tour</Link>
-      </div>
+      <EmptyState
+        icon={<Heart size={40} style={{ color: 'var(--cust-wishlist)' }} />}
+        title="Bạn chưa lưu tour yêu thích nào"
+        description="Bấm biểu tượng trái tim trên tour để lưu lại và xem sau."
+        actionTo="/tours"
+        actionLabel="Khám phá các tour"
+        plain
+      />
     );
   }
 

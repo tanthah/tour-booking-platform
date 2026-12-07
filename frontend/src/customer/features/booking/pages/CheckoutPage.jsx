@@ -1,4 +1,7 @@
-import { Container, Row, Col, Form, Spinner, Alert } from 'react-bootstrap';
+import { Container, Row, Col, Form, Alert } from 'react-bootstrap';
+import { AlertTriangle, ChevronRight } from 'lucide-react';
+import CustomerBreadcrumb from '../../../shared/components/CustomerBreadcrumb';
+import LoadingState from '../../../shared/components/LoadingState';
 import PassengerItemForm from '../components/PassengerItemForm';
 import CustomerInfoSection from '../components/CustomerInfoSection';
 import PaymentMethodSection from '../components/PaymentMethodSection';
@@ -50,26 +53,33 @@ const CheckoutPage = () => {
 
   if (loading) {
     return (
-      <div className="checkout-wrapper d-flex justify-content-center align-items-center">
-        <Spinner animation="border" style={{ color: '#ea580c' }} />
+      <div className="checkout-wrapper">
+        <LoadingState message="Đang tải thông tin đặt tour..." minHeight="55vh" />
       </div>
     );
   }
 
   return (
     <div className="checkout-wrapper">
+      <CustomerBreadcrumb
+        items={[
+          { label: 'Giỏ hàng', to: '/gio-hang' },
+          { label: 'Đặt tour & Thanh toán' },
+        ]}
+      />
       <Container>
+        <h1 className="cust-sr-only">Thông tin đặt tour và thanh toán</h1>
         <div className="checkout-steps">
           <div className="checkout-step-item">
             <span className="checkout-step-num">1</span>
             <span>Giỏ hàng</span>
           </div>
-          <span style={{ color: '#cbd5e1' }}>&gt;</span>
+          <ChevronRight size={16} className="text-muted" aria-hidden="true" />
           <div className="checkout-step-item active">
             <span className="checkout-step-num">2</span>
             <span>Thông tin đặt tour</span>
           </div>
-          <span style={{ color: '#cbd5e1' }}>&gt;</span>
+          <ChevronRight size={16} className="text-muted" aria-hidden="true" />
           <div className="checkout-step-item">
             <span className="checkout-step-num">3</span>
             <span>Hoàn tất đặt</span>
@@ -77,8 +87,11 @@ const CheckoutPage = () => {
         </div>
 
         {depositEligibility?.canBook === false && (
-          <Alert variant="danger" className="mb-4">
-            ⚠️ <strong>Không thể đặt tour:</strong> {depositEligibility.reason}
+          <Alert variant="danger" className="mb-4 d-flex align-items-center gap-2">
+            <AlertTriangle size={18} className="flex-shrink-0" aria-hidden="true" />
+            <span>
+              <strong>Không thể đặt tour:</strong> {depositEligibility.reason}
+            </span>
           </Alert>
         )}
 

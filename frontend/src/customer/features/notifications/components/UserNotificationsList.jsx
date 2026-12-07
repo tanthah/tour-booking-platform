@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { Bell, ChevronLeft, ChevronRight, CheckCheck, Inbox } from 'lucide-react';
 import { getMyNotifications } from '../api/notifications.api';
 import { useNotification } from '../hooks/useNotification';
+import LoadingState from '../../../shared/components/LoadingState';
+import EmptyState from '../../../shared/components/EmptyState';
+import ErrorState from '../../../shared/components/ErrorState';
 import NotificationItem from './NotificationItem';
 import '../styles/notification.css';
 
@@ -128,9 +131,21 @@ const UserNotificationsList = () => {
         <span className="user-notifications-total">{pagination.total || 0} thông báo</span>
       </div>
 
-      {error && <div className="user-notifications-error" role="alert">{error}</div>}
+      {error && (
+        <div className="mb-3">
+          <ErrorState
+            title="Không thể tải thông báo"
+            message={error}
+            onRetry={() => {
+              setLoading(true);
+              setRefreshKey((current) => current + 1);
+            }}
+            plain
+          />
+        </div>
+      )}
       {loading ? (
-        <div className="user-notifications-state">Đang tải thông báo…</div>
+        <LoadingState message="Đang tải thông báo..." minHeight="220px" />
       ) : notifications.length ? (
         <div className="user-notifications-list">
           {notifications.map((notification) => (
@@ -143,11 +158,12 @@ const UserNotificationsList = () => {
           ))}
         </div>
       ) : (
-        <div className="user-notifications-state">
-          <Inbox size={34} />
-          <strong>{filter === 'unread' ? 'Bạn đã đọc hết thông báo.' : 'Chưa có thông báo nào.'}</strong>
-          <span>Các cập nhật về đơn hàng và chuyến đi sẽ xuất hiện tại đây.</span>
-        </div>
+        <EmptyState
+          icon={<Inbox size={40} />}
+          title={filter === 'unread' ? 'Bạn đã đọc hết thông báo.' : 'Chưa có thông báo nào.'}
+          description="Các cập nhật về đơn hàng và chuyến đi sẽ xuất hiện tại đây."
+          plain
+        />
       )}
 
       <div className="user-notifications-pagination">

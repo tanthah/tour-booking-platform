@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
-import { Container, Row, Col, Card, ToastContainer, Toast } from 'react-bootstrap';
+import { Container, Row, Col, Card } from 'react-bootstrap';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import {
   CUSTOMER_STORAGE_KEYS,
   setCustomerUser,
   clearCustomerSession,
 } from '../../../shared/constants/storageKeys';
+import { useCustomerFeedback } from '../../../shared/hooks/useCustomerFeedback';
+import CustomerBreadcrumb from '../../../shared/components/CustomerBreadcrumb';
 import profileApi from '../api/profile.api';
 import AvatarUploader from '../components/AvatarUploader';
 import ProfileTabsNav from '../components/ProfileTabsNav';
@@ -21,6 +23,16 @@ import authApi from '../../auth/api/auth.api';
 import '../../../styles/tour.css';
 
 const VALID_TABS = ['profile', 'password', 'orders', 'journeys', 'souvenirs', 'wishlist', 'notifications'];
+
+const PROFILE_TAB_LABELS = {
+  profile: 'Thông tin cá nhân',
+  password: 'Đổi mật khẩu',
+  orders: 'Đơn hàng của tôi',
+  journeys: 'Hành trình của tôi',
+  souvenirs: 'Thiệp kỷ niệm',
+  wishlist: 'Tour yêu thích',
+  notifications: 'Thông báo',
+};
 
 const buildFormState = (u) => ({
   full_name: u?.full_name || '',
@@ -49,13 +61,17 @@ export default function ProfilePage({ user, setUser }) {
   const [activeTab, setActiveTab] = useState(getInitialTab);
   const [loading, setLoading] = useState(false);
   const [avatarLoading, setAvatarLoading] = useState(false);
-  const [toast, setToast] = useState({ show: false, message: '', variant: 'success' });
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState(null);
   const [formData, setFormData] = useState(() => buildFormState(user));
+  const { showSuccess, showError } = useCustomerFeedback();
 
   const showToast = (message, variant = 'success') => {
-    setToast({ show: true, message, variant });
+    if (variant === 'danger' || variant === 'error') {
+      showError(message);
+    } else {
+      showSuccess(message);
+    }
   };
 
   const handleTabSelect = (tabKey) => {
@@ -183,24 +199,21 @@ export default function ProfilePage({ user, setUser }) {
     navigate('/');
   };
 
-  return (
-    <div style={{ backgroundColor: '#f8fafc', minHeight: '85vh', padding: '40px 0' }}>
-      <ToastContainer position="top-end" className="p-3" style={{ zIndex: 9999 }}>
-        <Toast
-          show={toast.show}
-          onClose={() => setToast((prev) => ({ ...prev, show: false }))}
-          delay={3500}
-          autohide
-          bg={toast.variant}
-        >
-          <Toast.Body className="text-white fw-medium">{toast.message}</Toast.Body>
-        </Toast>
-      </ToastContainer>
+  const activeTabLabel = PROFILE_TAB_LABELS[activeTab] || 'Thông tin cá nhân';
 
+  return (
+    <div style={{ backgroundColor: 'var(--cust-bg-page)', minHeight: '85vh', padding: '16px 0 64px' }}>
+      <CustomerBreadcrumb
+        items={[
+          { label: 'Hồ sơ cá nhân' },
+          { label: activeTabLabel },
+        ]}
+      />
       <Container>
+        <h1 className="cust-sr-only">Tài khoản và hồ sơ cá nhân</h1>
         <Row className="g-4">
           <Col lg={3}>
-            <Card className="border-0 shadow-sm" style={{ borderRadius: '14px' }}>
+            <Card className="cust-card">
               <Card.Body className="p-4">
                 <AvatarUploader
                   user={user}
@@ -222,7 +235,7 @@ export default function ProfilePage({ user, setUser }) {
           </Col>
 
           <Col lg={9}>
-            <Card className="border-0 shadow-sm" style={{ borderRadius: '14px', minHeight: '500px' }}>
+            <Card className="cust-card" style={{ minHeight: '500px' }}>
               <Card.Body className="p-4 p-md-5">
                 {activeTab === 'profile' && (
                   <ProfileForm

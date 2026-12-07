@@ -1,8 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Container, Row, Col, Form, Button, Spinner } from 'react-bootstrap';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Home,
   SlidersHorizontal,
   Filter,
   ChevronUp,
@@ -11,8 +10,12 @@ import {
   TrendingUp,
   Calendar,
   Briefcase,
+  SearchX,
 } from 'lucide-react';
 import TourCard from '../components/TourCard';
+import CustomerBreadcrumb from '../../../shared/components/CustomerBreadcrumb';
+import LoadingState from '../../../shared/components/LoadingState';
+import EmptyState from '../../../shared/components/EmptyState';
 import toursApi from '../api/tours.api';
 import domesticBanner from '../../../assets/banner_tour_viet_nam.png';
 import worldBanner from '../../../assets/banner_tour_world.png';
@@ -33,7 +36,7 @@ const TourListPage = ({ categoryType }) => {
   const isAll = categoryType === 'all' || location.pathname === '/tours';
   const isDomestic = !isAll && (categoryType === 'domestic' || location.pathname.includes('trong-nuoc'));
   const categoryEnum = isAll ? undefined : (isDomestic ? 'DOMESTIC' : 'INTERNATIONAL');
-  const pageTitle = isAll ? 'Tất Cả Các Tour' : (isDomestic ? 'Tour Trong Nước' : 'Tour Nước Ngoài');
+  const pageTitle = isAll ? 'Tất cả các tour' : (isDomestic ? 'Tour trong nước' : 'Tour nước ngoài');
 
   const [destination, setDestination] = useState(initialSearch);
   const [departureDate, setDepartureDate] = useState(initialDate);
@@ -139,18 +142,25 @@ const TourListPage = ({ categoryType }) => {
 
   const bannerImage = isDomestic ? domesticBanner : worldBanner;
 
+  const REGION_LABELS = {
+    'mien-bac': 'Tour Miền Bắc',
+    'mien-trung': 'Tour Miền Trung',
+    'mien-nam': 'Tour Miền Nam',
+    'chau-a': 'Tour Châu Á',
+    'chau-au': 'Tour Châu Âu',
+    'chau-my': 'Tour Châu Mỹ',
+  };
+  const regionLabel = region ? REGION_LABELS[region] || region : '';
+  const breadcrumbItems = regionLabel
+    ? [
+        { label: pageTitle, to: isDomestic ? '/tour-trong-nuoc' : '/tour-nuoc-ngoai' },
+        { label: regionLabel },
+      ]
+    : [{ label: pageTitle }];
+
   return (
     <div className="tour-list-page">
-      <div className="tour-detail-breadcrumb-wrap">
-        <div className="tour-breadcrumb-clean">
-          <Link to="/" className="d-inline-flex align-items-center gap-1">
-            <Home size={13} />
-            <span>Trang Chủ</span>
-          </Link>
-          <span className="mx-2 text-muted">/</span>
-          <span className="text-dark fw-semibold">{pageTitle}</span>
-        </div>
-      </div>
+      <CustomerBreadcrumb boxed items={breadcrumbItems} />
 
       <section className="tour-page-banner">
         <img src={bannerImage} alt={pageTitle} className="tour-page-banner-img" />
@@ -166,7 +176,7 @@ const TourListPage = ({ categoryType }) => {
                   <span className="tour-filter-icon-badge">
                     <Briefcase size={17} />
                   </span>
-                  <span>Bộ Lọc</span>
+                  <span>Bộ lọc</span>
                 </span>
                 <SlidersHorizontal size={17} />
               </div>
@@ -194,7 +204,7 @@ const TourListPage = ({ categoryType }) => {
                 </Form.Group>
 
                 <div className="mb-3">
-                  <div className="tour-filter-label mb-2">Số Lượng Hành Khách</div>
+                  <div className="tour-filter-label mb-2">Số lượng hành khách</div>
                   <div className="tour-filter-passenger-row">
                     <span>Người lớn:</span>
                     <Form.Control
@@ -238,15 +248,15 @@ const TourListPage = ({ categoryType }) => {
                     className="tour-filter-select"
                   >
                     <option value="">-- Chọn khoảng giá --</option>
-                    <option value="under-5">Dưới 5.000.000đ</option>
-                    <option value="5-10">Từ 5.000.000đ - 10.000.000đ</option>
-                    <option value="above-10">Trên 10.000.000đ</option>
+                    <option value="under-5">Dưới 5.000.000 đ</option>
+                    <option value="5-10">Từ 5.000.000 đ - 10.000.000 đ</option>
+                    <option value="above-10">Trên 10.000.000 đ</option>
                   </Form.Select>
                 </Form.Group>
 
-                <Button type="submit" className="tour-filter-btn-apply d-flex justify-content-center align-items-center">
-                  <Filter size={15} />
-                  <span>Áp Dụng</span>
+                <Button type="submit" variant="primary" className="tour-filter-btn-apply">
+                  <Filter size={15} aria-hidden="true" />
+                  <span>Áp dụng lọc</span>
                 </Button>
               </Form>
             </div>
@@ -254,7 +264,7 @@ const TourListPage = ({ categoryType }) => {
 
           <Col lg={9} md={8} xs={12}>
             <div className="tour-list-header">
-              <h2 className="tour-list-heading">{pageTitle}</h2>
+              <h1 className="tour-list-heading">{pageTitle}</h1>
               <p className="tour-list-subtitle">
                 {isAll
                   ? 'Khám phá tất cả các hành trình du lịch trong nước và quốc tế hấp dẫn với dịch vụ tiêu chuẩn tốt nhất từ TourGo.'
@@ -273,7 +283,7 @@ const TourListPage = ({ categoryType }) => {
                   onClick={() => setActiveSort('popular')}
                 >
                   <span>Phổ biến nhất</span>
-                  <TrendingUp size={14} style={{ color: '#ea580c' }} />
+                  <TrendingUp size={14} style={{ color: 'var(--cust-primary)' }} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -281,7 +291,7 @@ const TourListPage = ({ categoryType }) => {
                   onClick={() => setActiveSort('price_asc')}
                 >
                   <span>Giá tăng dần</span>
-                  <ChevronUp size={14} />
+                  <ChevronUp size={14} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -289,7 +299,7 @@ const TourListPage = ({ categoryType }) => {
                   onClick={() => setActiveSort('price_desc')}
                 >
                   <span>Giá giảm dần</span>
-                  <ChevronDown size={14} />
+                  <ChevronDown size={14} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -297,7 +307,7 @@ const TourListPage = ({ categoryType }) => {
                   onClick={() => setActiveSort('newest')}
                 >
                   <span>Mới nhất</span>
-                  <Flame size={14} style={{ color: '#f97316' }} />
+                  <Flame size={14} style={{ color: 'var(--cust-primary)' }} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -305,7 +315,7 @@ const TourListPage = ({ categoryType }) => {
                   onClick={() => setActiveSort('departure_date_asc')}
                 >
                   <span>Khởi hành sớm</span>
-                  <Calendar size={14} style={{ color: '#0284c7' }} />
+                  <Calendar size={14} style={{ color: 'var(--cust-primary)' }} aria-hidden="true" />
                 </button>
               </div>
 
@@ -315,9 +325,7 @@ const TourListPage = ({ categoryType }) => {
             </div>
 
             {loading ? (
-              <div className="text-center py-5">
-                <Spinner animation="border" variant="warning" />
-              </div>
+              <LoadingState message="Đang tải danh sách tour..." minHeight="260px" />
             ) : tours.length > 0 ? (
               <>
                 <Row className="gy-4">
@@ -354,9 +362,18 @@ const TourListPage = ({ categoryType }) => {
                 )}
               </>
             ) : (
-              <div className="text-center py-5 text-muted">
-                Không tìm thấy tour phù hợp với tiêu chí lọc.
-              </div>
+              <EmptyState
+                icon={<SearchX size={40} />}
+                title="Không tìm thấy tour phù hợp"
+                description="Hãy thử điều chỉnh điểm đến, ngày khởi hành hoặc khoảng giá để xem thêm hành trình."
+                actionLabel="Xóa bộ lọc"
+                onAction={() => {
+                  setDestination('');
+                  setDepartureDate('');
+                  setPriceRange('');
+                  setActiveSort('newest');
+                }}
+              />
             )}
           </Col>
         </Row>

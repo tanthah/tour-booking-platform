@@ -27,12 +27,16 @@ function PhotoLightbox({
 
   return (
     <div
+      className="customer-root"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Xem ảnh kỷ niệm"
       style={{
         position: 'fixed',
         inset: 0,
         backgroundColor: 'rgba(10, 15, 29, 0.95)',
         backdropFilter: 'blur(8px)',
-        zIndex: 1050,
+        zIndex: 'var(--cust-z-modal)',
         display: 'flex',
         flexDirection: 'column',
       }}
@@ -47,7 +51,7 @@ function PhotoLightbox({
           color: '#fff',
         }}
       >
-        <div style={{ fontSize: '14px', opacity: 0.85 }}>
+        <div className="tabular-nums" style={{ fontSize: '0.875rem', opacity: 0.85 }}>
           {index + 1} / {total}
         </div>
 
@@ -57,14 +61,17 @@ function PhotoLightbox({
               variant="light"
               size="sm"
               onClick={(e) => onDownload(e, photo)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}
+              className="d-inline-flex align-items-center gap-2 fw-semibold"
             >
-              <Download size={15} /> Tải ảnh về máy
+              <Download size={15} aria-hidden="true" />
+              <span>Tải ảnh về máy</span>
             </Button>
           )}
 
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Đóng trình xem ảnh"
             style={{
               background: 'none',
               border: 'none',
@@ -73,7 +80,7 @@ function PhotoLightbox({
               padding: '6px',
             }}
           >
-            <X size={26} />
+            <X size={26} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -91,7 +98,9 @@ function PhotoLightbox({
       >
         {total > 1 && (
           <button
+            type="button"
             onClick={onPrev}
+            aria-label="Ảnh trước"
             style={{
               position: 'absolute',
               left: '20px',
@@ -107,7 +116,7 @@ function PhotoLightbox({
               cursor: 'pointer',
             }}
           >
-            <ChevronLeft size={24} />
+            <ChevronLeft size={24} aria-hidden="true" />
           </button>
         )}
 
@@ -125,7 +134,9 @@ function PhotoLightbox({
 
         {total > 1 && (
           <button
+            type="button"
             onClick={onNext}
+            aria-label="Ảnh tiếp theo"
             style={{
               position: 'absolute',
               right: '20px',
@@ -141,7 +152,7 @@ function PhotoLightbox({
               cursor: 'pointer',
             }}
           >
-            <ChevronRight size={24} />
+            <ChevronRight size={24} aria-hidden="true" />
           </button>
         )}
       </div>

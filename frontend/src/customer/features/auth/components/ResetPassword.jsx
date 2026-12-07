@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { AlertTriangle, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import userService from '../api/auth.api';
 
 /**
@@ -161,19 +162,21 @@ const ResetPassword = ({ email, onResetSuccess, onSwitchToLogin }) => {
       <div className="auth-modal-header">
         <h2>Đổi mật khẩu</h2>
         <p>
-          Nhập mã OTP đã gửi tới <strong style={{ color: '#667eea' }}>{email}</strong>
+          Nhập mã OTP đã gửi tới <strong className="auth-email-highlight">{email}</strong>
         </p>
       </div>
 
       {error && (
-        <div className="auth-alert error">
-          <span>⚠</span> {error}
+        <div className="auth-alert error" role="alert">
+          <AlertTriangle size={16} aria-hidden="true" />
+          <span>{error}</span>
         </div>
       )}
 
       {success && (
-        <div className="auth-alert success">
-          <span>✓</span> {success}
+        <div className="auth-alert success" role="status">
+          <CheckCircle2 size={16} aria-hidden="true" />
+          <span>{success}</span>
         </div>
       )}
 
@@ -193,17 +196,19 @@ const ResetPassword = ({ email, onResetSuccess, onSwitchToLogin }) => {
               onKeyDown={(e) => handleOtpKeyDown(index, e)}
               onPaste={index === 0 ? handleOtpPaste : undefined}
               disabled={loading || !!success}
+              autoComplete="one-time-code"
             />
           ))}
         </div>
         {fieldErrors.otp && (
-          <div className="auth-form-error" style={{ textAlign: 'center', marginBottom: '12px' }}>
-            ⚠ {fieldErrors.otp}
+          <div className="auth-form-error justify-content-center mb-3" role="alert">
+            <AlertTriangle size={13} aria-hidden="true" />
+            <span>{fieldErrors.otp}</span>
           </div>
         )}
 
         {/* Countdown & Resend */}
-        <div className="otp-timer" style={{ textAlign: 'center' }}>
+        <div className="otp-timer text-center">
           {!canResend ? (
             <>
               Hết hạn sau <span className="countdown">{formatTime(countdown)}</span>
@@ -223,6 +228,7 @@ const ResetPassword = ({ email, onResetSuccess, onSwitchToLogin }) => {
               id="reset-new-password"
               type={showPassword ? 'text' : 'password'}
               name="new_password"
+              autoComplete="new-password"
               className={`auth-form-input ${fieldErrors.new_password ? 'is-invalid' : ''}`}
               placeholder="••••••"
               value={formData.new_password}
@@ -232,13 +238,16 @@ const ResetPassword = ({ email, onResetSuccess, onSwitchToLogin }) => {
               type="button"
               className="password-toggle"
               onClick={() => setShowPassword(!showPassword)}
-              tabIndex={-1}
+              aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
-              {showPassword ? '🙈' : '👁'}
+              {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
             </button>
           </div>
           {fieldErrors.new_password && (
-            <div className="auth-form-error">⚠ {fieldErrors.new_password}</div>
+            <div className="auth-form-error" role="alert">
+              <AlertTriangle size={13} aria-hidden="true" />
+              <span>{fieldErrors.new_password}</span>
+            </div>
           )}
         </div>
 
@@ -250,6 +259,7 @@ const ResetPassword = ({ email, onResetSuccess, onSwitchToLogin }) => {
               id="reset-confirm-password"
               type={showConfirmPassword ? 'text' : 'password'}
               name="confirm_password"
+              autoComplete="new-password"
               className={`auth-form-input ${fieldErrors.confirm_password ? 'is-invalid' : ''}`}
               placeholder="••••••"
               value={formData.confirm_password}
@@ -259,27 +269,30 @@ const ResetPassword = ({ email, onResetSuccess, onSwitchToLogin }) => {
               type="button"
               className="password-toggle"
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              tabIndex={-1}
+              aria-label={showConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
-              {showConfirmPassword ? '🙈' : '👁'}
+              {showConfirmPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
             </button>
           </div>
           {fieldErrors.confirm_password && (
-            <div className="auth-form-error">⚠ {fieldErrors.confirm_password}</div>
+            <div className="auth-form-error" role="alert">
+              <AlertTriangle size={13} aria-hidden="true" />
+              <span>{fieldErrors.confirm_password}</span>
+            </div>
           )}
         </div>
 
         <button type="submit" className="auth-submit-btn" disabled={loading || !!success}>
-          {loading && <span className="spinner" />}
-          {loading ? 'Đang xử lý...' : 'Thay đổi'}
+          {loading && <span className="spinner" aria-hidden="true" />}
+          <span>{loading ? 'Đang xử lý...' : 'Đặt lại mật khẩu'}</span>
         </button>
       </form>
 
       <div className="auth-footer">
         Bạn đã nhớ mật khẩu?{' '}
-        <span className="auth-link" onClick={onSwitchToLogin}>
+        <button type="button" className="auth-link" onClick={onSwitchToLogin}>
           Đăng nhập
-        </span>
+        </button>
       </div>
     </div>
   );

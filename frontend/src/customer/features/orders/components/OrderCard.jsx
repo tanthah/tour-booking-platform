@@ -1,40 +1,54 @@
-import { Badge } from 'react-bootstrap';
-import { Star, CheckCircle2 } from 'lucide-react';
+import { Star, CheckCircle2, CreditCard, ArrowRight } from 'lucide-react';
+import StatusBadge from '../../../shared/components/StatusBadge';
+import { formatCurrency, formatDate } from '../../../shared/utils/formatters';
+
+const ORDER_STATUS_META = {
+  PENDING_PAYMENT: { label: 'Chờ thanh toán', tone: 'warning' },
+  DEPOSIT_CONFIRMED: { label: 'Đã cọc 30%', tone: 'info' },
+  CONFIRMED: { label: 'Đã xác nhận', tone: 'primary' },
+  AWAITING_STAFF: { label: 'Chờ xử lý', tone: 'danger' },
+  COMPLETED: { label: 'Hoàn thành', tone: 'success' },
+  CANCELLED: { label: 'Đã hủy', tone: 'danger' },
+};
+
+const PAYMENT_STATUS_META = {
+  PENDING: { label: 'Chưa thanh toán', tone: 'neutral' },
+  DEPOSIT_PAID: { label: 'Đã nhận cọc', tone: 'info' },
+  PAID: { label: 'Đã thanh toán đủ', tone: 'success' },
+  REFUNDED: { label: 'Đã hoàn tiền', tone: 'neutral' },
+};
 
 const OrderCard = ({ order, reviewedKeys = [], onOpenReview, onNavigateDetail }) => {
   const canPayDeposit = order.order_status === 'PENDING_PAYMENT';
   const canPayRemaining = order.order_status === 'DEPOSIT_CONFIRMED' && order.remaining_amount > 0;
+  const orderMeta = ORDER_STATUS_META[order.order_status];
+  const paymentMeta = PAYMENT_STATUS_META[order.payment_status];
 
   return (
-    <div
-      className="p-3 mb-3 border rounded-3 bg-white shadow-sm"
-      style={{ transition: 'box-shadow 0.2s ease' }}
-    >
+    <div className="cust-card p-3 mb-3">
       <div className="d-flex flex-wrap justify-content-between align-items-center pb-2 mb-2 border-bottom gap-2">
-        <div>
-          <span style={{ fontWeight: 800, fontSize: '15px', color: '#1e293b' }}>
+        <div className="d-flex align-items-center flex-wrap gap-2">
+          <span
+            style={{
+              fontWeight: 800,
+              fontSize: '0.9375rem',
+              color: 'var(--cust-text)',
+              fontFamily: 'var(--cust-font-mono)',
+            }}
+          >
             {order.order_code}
           </span>
-          <span className="text-muted ms-2" style={{ fontSize: '12.5px' }}>
-            ({new Date(order.created_at).toLocaleDateString('vi-VN')})
+          <span className="text-muted tabular-nums" style={{ fontSize: '0.75rem' }}>
+            ({formatDate(order.created_at)})
           </span>
-          <span className="ms-2 badge bg-light text-secondary border">
+          <StatusBadge tone="neutral" variant="tag">
             {order.payment_method === 'ZALOPAY' ? 'ZaloPay' : 'Tại quầy'}
-          </span>
+          </StatusBadge>
         </div>
 
         <div className="d-flex gap-2 align-items-center flex-wrap">
-          {order.order_status === 'PENDING_PAYMENT' && <Badge bg="warning" text="dark">Chờ thanh toán</Badge>}
-          {order.order_status === 'DEPOSIT_CONFIRMED' && <Badge bg="info">Đã cọc 30%</Badge>}
-          {order.order_status === 'CONFIRMED' && <Badge bg="primary">Đã xác nhận</Badge>}
-          {order.order_status === 'AWAITING_STAFF' && <Badge bg="danger">Chờ xử lý</Badge>}
-          {order.order_status === 'COMPLETED' && <Badge bg="success">Hoàn thành</Badge>}
-          {order.order_status === 'CANCELLED' && <Badge bg="danger">Đã hủy</Badge>}
-
-          {order.payment_status === 'PENDING' && <Badge bg="secondary">Chưa thanh toán</Badge>}
-          {order.payment_status === 'DEPOSIT_PAID' && <Badge bg="info">Đã nhận cọc</Badge>}
-          {order.payment_status === 'PAID' && <Badge bg="success">Đã thanh toán đủ</Badge>}
-          {order.payment_status === 'REFUNDED' && <Badge bg="dark">Đã hoàn tiền</Badge>}
+          {orderMeta && <StatusBadge tone={orderMeta.tone}>{orderMeta.label}</StatusBadge>}
+          {paymentMeta && <StatusBadge tone={paymentMeta.tone}>{paymentMeta.label}</StatusBadge>}
         </div>
       </div>
 
@@ -49,13 +63,13 @@ const OrderCard = ({ order, reviewedKeys = [], onOpenReview, onNavigateDetail })
             <div
               key={idx}
               className="d-flex flex-wrap justify-content-between align-items-center gap-2 py-1"
-              style={{ fontSize: '13.5px', color: '#334155', fontWeight: 600 }}
+              style={{ fontSize: '0.875rem', color: 'var(--cust-text-secondary)', fontWeight: 600 }}
             >
               <div>
                 • {it.tour_name} ({it.quantity} khách)
                 {it.departure_date && (
-                  <span className="text-muted fw-normal ms-2" style={{ fontSize: '12px' }}>
-                    - Khởi hành: {new Date(it.departure_date).toLocaleDateString('vi-VN')}
+                  <span className="text-muted fw-normal ms-2 tabular-nums" style={{ fontSize: '0.75rem' }}>
+                    - Khởi hành: {formatDate(it.departure_date)}
                   </span>
                 )}
               </div>
@@ -65,21 +79,16 @@ const OrderCard = ({ order, reviewedKeys = [], onOpenReview, onNavigateDetail })
                   {canReviewItem ? (
                     <button
                       type="button"
-                      className="btn btn-sm btn-warning text-white fw-semibold d-inline-flex align-items-center gap-1"
-                      style={{ borderRadius: '6px', fontSize: '12px' }}
+                      className="btn btn-sm btn-primary"
                       onClick={() => onOpenReview(order, it)}
                     >
-                      <Star size={13} style={{ fill: '#ffffff' }} />
-                      Đánh giá tour
+                      <Star size={13} fill="currentColor" aria-hidden="true" />
+                      <span>Đánh giá tour</span>
                     </button>
                   ) : (
-                    <span
-                      className="badge bg-success-subtle text-success border border-success-subtle d-inline-flex align-items-center gap-1"
-                      style={{ fontSize: '11.5px', fontWeight: 600 }}
-                    >
-                      <CheckCircle2 size={12} />
+                    <StatusBadge tone="success" icon={<CheckCircle2 size={12} aria-hidden="true" />}>
                       Đã đánh giá
-                    </span>
+                    </StatusBadge>
                   )}
                 </div>
               )}
@@ -89,51 +98,51 @@ const OrderCard = ({ order, reviewedKeys = [], onOpenReview, onNavigateDetail })
       </div>
 
       <div className="d-flex flex-wrap justify-content-between align-items-center pt-2 border-top gap-2">
-        <div>
-          <span style={{ fontSize: '13px', color: '#64748b' }}>Tổng: </span>
-          <strong style={{ color: '#ea580c', fontSize: '16px' }}>
-            {(order.total_amount || 0).toLocaleString('vi-VN')} đ
+        <div className="tabular-nums">
+          <span style={{ fontSize: '0.8125rem', color: 'var(--cust-muted)' }}>Tổng: </span>
+          <strong style={{ color: 'var(--cust-primary)', fontSize: '1rem' }}>
+            {formatCurrency(order.total_amount || 0)}
           </strong>
           {order.paid_amount > 0 && (
-            <span className="ms-2 text-success" style={{ fontSize: '12.5px' }}>
-              (Đã trả: {order.paid_amount.toLocaleString('vi-VN')} đ)
+            <span className="ms-2" style={{ fontSize: '0.75rem', color: 'var(--cust-success-text)' }}>
+              (Đã trả: {formatCurrency(order.paid_amount)})
             </span>
           )}
           {order.remaining_amount > 0 && order.paid_amount > 0 && (
-            <span className="ms-2 text-danger" style={{ fontSize: '12.5px' }}>
-              (Còn nợ: {order.remaining_amount.toLocaleString('vi-VN')} đ)
+            <span className="ms-2" style={{ fontSize: '0.75rem', color: 'var(--cust-danger)' }}>
+              (Còn lại: {formatCurrency(order.remaining_amount)})
             </span>
           )}
         </div>
 
-        <div className="d-flex gap-2">
+        <div className="d-flex gap-2 flex-wrap">
           {canPayDeposit && (
             <button
               type="button"
-              className="btn btn-sm btn-warning text-dark fw-bold"
-              style={{ borderRadius: '6px' }}
+              className="btn btn-sm btn-primary"
               onClick={() => onNavigateDetail(order._id)}
             >
-              Thanh toán cọc ⚡
+              <CreditCard size={14} aria-hidden="true" />
+              <span>Thanh toán cọc</span>
             </button>
           )}
           {canPayRemaining && (
             <button
               type="button"
-              className="btn btn-sm btn-primary fw-bold"
-              style={{ borderRadius: '6px' }}
+              className="btn btn-sm btn-primary"
               onClick={() => onNavigateDetail(order._id)}
             >
-              Thanh toán số dư 70% ⚡
+              <CreditCard size={14} aria-hidden="true" />
+              <span>Thanh toán số dư 70%</span>
             </button>
           )}
           <button
             type="button"
             className="btn btn-sm btn-outline-secondary"
-            style={{ fontWeight: 600, borderRadius: '6px' }}
             onClick={() => onNavigateDetail(order._id)}
           >
-            Chi tiết &rarr;
+            <span>Chi tiết</span>
+            <ArrowRight size={13} aria-hidden="true" />
           </button>
         </div>
       </div>

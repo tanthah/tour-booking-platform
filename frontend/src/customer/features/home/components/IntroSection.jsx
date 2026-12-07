@@ -1,4 +1,4 @@
-import { Container, Row, Col, Spinner } from 'react-bootstrap';
+import { Container, Row, Col } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -10,6 +10,8 @@ import {
   ShieldCheck,
   Star,
 } from 'lucide-react';
+import LoadingState from '../../../shared/components/LoadingState';
+import { formatDate } from '../../../shared/utils/formatters';
 import SectionHeader from './SectionHeader';
 
 const TRUST_FEATURES = [
@@ -47,22 +49,18 @@ const IntroSection = ({
       <Container>
         <SectionHeader
           icon={<Newspaper size={20} />}
-          iconTone="blue"
+          iconTone="orange"
           title="Tin tức du lịch mới nhất"
           subtitle="Cẩm nang, kinh nghiệm du lịch và những điểm đến hot nhất không thể bỏ qua"
           viewAllTo="/tin-tuc"
         />
 
         {loading ? (
-          <div className="text-center py-5">
-            <Spinner animation="border" variant="warning" />
-          </div>
+          <LoadingState message="Đang tải tin tức..." minHeight="180px" />
         ) : featuredArticles.length > 0 ? (
           <Row className="gy-4">
             {featuredArticles.slice(0, 4).map((art) => {
-              const dateStr = art.published_at || art.created_at
-                ? new Date(art.published_at || art.created_at).toLocaleDateString('vi-VN')
-                : '';
+              const dateStr = formatDate(art.published_at || art.created_at);
               return (
                 <Col key={art._id || art.slug} lg={3} md={6} xs={12}>
                   <Link to={`/tin-tuc/${art.slug}`} className="home-news-card">
@@ -139,13 +137,10 @@ const IntroSection = ({
           title="Đánh giá từ khách hàng"
           subtitle="Cảm nhận thực tế từ những người đã trải nghiệm cùng TourGo"
           viewAllTo="/reviews"
-          viewAllLabel="Xem tất cả đánh giá"
         />
 
         {loading ? (
-          <div className="text-center py-5">
-            <Spinner animation="border" variant="warning" />
-          </div>
+          <LoadingState message="Đang tải đánh giá..." minHeight="180px" />
         ) : latestReviews.length > 0 ? (
           <Row className="gy-4">
             {latestReviews.map((rev) => {
@@ -154,9 +149,7 @@ const IntroSection = ({
               const reviewerName = reviewer.full_name || 'Khách hàng TourGo';
               const reviewerAvatar = reviewer.avatar_url;
               const ratingCount = Math.min(5, Math.max(1, Number(rev.rating) || 5));
-              const reviewDate = rev.created_at
-                ? new Date(rev.created_at).toLocaleDateString('vi-VN')
-                : '';
+              const reviewDate = formatDate(rev.created_at);
               const destinationName = tourInfo.destination_location || tourInfo.title || '';
 
               return (

@@ -1,10 +1,9 @@
 import { Calendar, MapPin, Sparkles, Quote } from 'lucide-react';
+import { formatDate } from '../../../shared/utils/formatters';
 
 function EcardViewer({ card }) {
   const tour = card?.tour_info || {};
-  const depDate = tour.departure_date
-    ? new Date(tour.departure_date).toLocaleDateString('vi-VN')
-    : '';
+  const depDate = tour.departure_date ? formatDate(tour.departure_date) : '';
 
   return (
     <>
@@ -15,7 +14,7 @@ function EcardViewer({ card }) {
           borderRadius: '24px',
           overflow: 'hidden',
           boxShadow: '0 20px 40px -15px rgba(0,0,0,0.2)',
-          backgroundColor: '#0f172a',
+          backgroundColor: 'var(--cust-navy)',
           height: '360px',
           marginBottom: '32px',
         }}
@@ -28,7 +27,7 @@ function EcardViewer({ card }) {
           />
         ) : (
           <div className="w-100 h-100 d-flex align-items-center justify-content-center text-white-50">
-            <Sparkles size={48} />
+            <Sparkles size={48} aria-hidden="true" />
           </div>
         )}
 
@@ -48,19 +47,19 @@ function EcardViewer({ card }) {
           <div className="d-flex align-items-center gap-2 mb-2">
             <span
               style={{
-                backgroundColor: '#ea580c',
+                backgroundColor: 'var(--cust-primary)',
                 color: '#fff',
-                fontSize: '11px',
-                fontWeight: 800,
+                fontSize: '0.6875rem',
+                fontWeight: 700,
                 padding: '4px 10px',
                 borderRadius: '6px',
-                letterSpacing: '1px',
+                letterSpacing: '0.06em',
                 textTransform: 'uppercase',
               }}
             >
               TourGo Souvenir
             </span>
-            <span style={{ fontSize: '13px', color: '#cbd5e1' }}>
+            <span style={{ fontSize: '0.8125rem', color: '#cbd5e1' }}>
               Mã tour: {tour.tour_code || 'TOUR'}
             </span>
           </div>
@@ -69,15 +68,15 @@ function EcardViewer({ card }) {
             {tour.tour_name}
           </h1>
 
-          <div className="d-flex flex-wrap gap-3 text-light" style={{ fontSize: '14px', opacity: 0.9 }}>
+          <div className="d-flex flex-wrap gap-3 text-light" style={{ fontSize: '0.875rem', opacity: 0.9 }}>
             {depDate && (
-              <span className="d-inline-flex align-items-center gap-1">
-                <Calendar size={16} color="#fb923c" /> Khởi hành: <strong>{depDate}</strong>
+              <span className="d-inline-flex align-items-center gap-1 tabular-nums">
+                <Calendar size={16} color="#fb923c" aria-hidden="true" /> Khởi hành: <strong>{depDate}</strong>
               </span>
             )}
             {tour.meeting_point && (
               <span className="d-inline-flex align-items-center gap-1">
-                <MapPin size={16} color="#fb923c" /> Tập trung: <strong>{tour.meeting_point}</strong>
+                <MapPin size={16} color="#fb923c" aria-hidden="true" /> Tập trung: <strong>{tour.meeting_point}</strong>
               </span>
             )}
           </div>
@@ -87,9 +86,9 @@ function EcardViewer({ card }) {
       {/* 2. Greeting Card */}
       <div
         style={{
-          backgroundColor: '#fff',
+          backgroundColor: 'var(--cust-surface)',
           borderRadius: '24px',
-          boxShadow: '0 10px 30px -10px rgba(0,0,0,0.08)',
+          boxShadow: 'var(--cust-shadow-md)',
           border: '1px solid #fed7aa',
           padding: '40px 32px',
           marginBottom: '40px',
@@ -102,35 +101,35 @@ function EcardViewer({ card }) {
             position: 'absolute',
             top: '24px',
             right: '24px',
-            opacity: 0.15,
+            opacity: 0.14,
             pointerEvents: 'none',
           }}
         >
-          <Sparkles size={110} color="#ea580c" />
+          <Sparkles size={110} color="var(--cust-primary)" aria-hidden="true" />
         </div>
 
         <div style={{ maxWidth: '720px', margin: '0 auto' }}>
           <div className="text-center mb-4">
             <span
               style={{
-                fontSize: '12px',
+                fontSize: '0.75rem',
                 fontWeight: 700,
-                color: '#ea580c',
-                letterSpacing: '2px',
+                color: 'var(--cust-primary-text)',
+                letterSpacing: '0.12em',
                 textTransform: 'uppercase',
               }}
             >
-              — THƯ CẢM ƠN & KỶ NIỆM —
+              — Thư cảm ơn & kỷ niệm —
             </span>
-            <h3 style={{ fontSize: '24px', fontWeight: 800, color: '#1e293b', marginTop: '6px' }}>
-              Kính gửi quý khách {card.recipient_name}
-            </h3>
+            <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--cust-text)', marginTop: '6px' }}>
+              Gửi bạn {card.recipient_name}
+            </h2>
           </div>
 
           <p
             style={{
-              color: '#334155',
-              fontSize: '16px',
+              color: 'var(--cust-text-secondary)',
+              fontSize: '1rem',
               lineHeight: 1.85,
               whiteSpace: 'pre-line',
               textAlign: 'justify',
@@ -143,8 +142,8 @@ function EcardViewer({ card }) {
           {card.personal_message && (
             <div
               style={{
-                backgroundColor: '#fff7ed',
-                borderLeft: '4px solid #ea580c',
+                backgroundColor: 'var(--cust-primary-soft)',
+                borderLeft: '4px solid var(--cust-primary)',
                 borderRadius: '0 14px 14px 0',
                 padding: '18px 22px',
                 marginBottom: '28px',
@@ -152,21 +151,21 @@ function EcardViewer({ card }) {
             >
               <div
                 className="d-flex align-items-center gap-2 mb-2 fw-bold"
-                style={{ fontSize: '13px', color: '#c2410c' }}
+                style={{ fontSize: '0.8125rem', color: 'var(--cust-primary-text)' }}
               >
-                <Quote size={16} /> LỜI NHẮN THÂN THƯƠNG TỪ ĐOÀN
+                <Quote size={16} aria-hidden="true" /> Lời nhắn thân thương từ đoàn
               </div>
-              <div style={{ color: '#9a3412', fontStyle: 'italic', fontSize: '15px', lineHeight: 1.7 }}>
+              <div style={{ color: 'var(--cust-primary-text-strong)', fontStyle: 'italic', fontSize: '0.95rem', lineHeight: 1.7 }}>
                 &ldquo;{card.personal_message}&rdquo;
               </div>
             </div>
           )}
 
-          <div className="text-end pt-3 border-top" style={{ color: '#64748b', fontSize: '13px' }}>
-            <div className="fw-bold text-dark" style={{ fontSize: '15px' }}>
+          <div className="text-end pt-3 border-top" style={{ color: 'var(--cust-muted)', fontSize: '0.8125rem' }}>
+            <div className="fw-bold" style={{ fontSize: '0.95rem', color: 'var(--cust-text)' }}>
               Đội ngũ TourGo & Hướng dẫn viên
             </div>
-            <div>Trân trọng cảm ơn quý khách!</div>
+            <div>Trân trọng cảm ơn bạn đã đồng hành cùng TourGo!</div>
           </div>
         </div>
       </div>
