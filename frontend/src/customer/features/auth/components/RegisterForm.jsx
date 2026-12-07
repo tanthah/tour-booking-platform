@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import userService from '../api/auth.api';
 
 /**
@@ -120,8 +121,9 @@ const RegisterForm = ({ onSwitchToLogin, onRegisterSuccess }) => {
       </div>
 
       {error && (
-        <div className="auth-alert error">
-          <span>⚠</span> {error}
+        <div className="auth-alert error" role="alert">
+          <AlertTriangle size={16} aria-hidden="true" />
+          <span>{error}</span>
         </div>
       )}
 
@@ -133,13 +135,17 @@ const RegisterForm = ({ onSwitchToLogin, onRegisterSuccess }) => {
             id="register-fullname"
             type="text"
             name="full_name"
+            autoComplete="name"
             className={`auth-form-input ${fieldErrors.full_name ? 'is-invalid' : ''}`}
             placeholder="Ví dụ: Lê Văn A"
             value={formData.full_name}
             onChange={handleChange}
           />
           {fieldErrors.full_name && (
-            <div className="auth-form-error">⚠ {fieldErrors.full_name}</div>
+            <div className="auth-form-error" role="alert">
+              <AlertTriangle size={13} aria-hidden="true" />
+              <span>{fieldErrors.full_name}</span>
+            </div>
           )}
         </div>
 
@@ -150,13 +156,18 @@ const RegisterForm = ({ onSwitchToLogin, onRegisterSuccess }) => {
             id="register-phone"
             type="tel"
             name="phone"
+            autoComplete="tel"
+            inputMode="tel"
             className={`auth-form-input ${fieldErrors.phone ? 'is-invalid' : ''}`}
             placeholder="Ví dụ: 0912345678"
             value={formData.phone}
             onChange={handleChange}
           />
           {fieldErrors.phone && (
-            <div className="auth-form-error">⚠ {fieldErrors.phone}</div>
+            <div className="auth-form-error" role="alert">
+              <AlertTriangle size={13} aria-hidden="true" />
+              <span>{fieldErrors.phone}</span>
+            </div>
           )}
         </div>
 
@@ -167,13 +178,17 @@ const RegisterForm = ({ onSwitchToLogin, onRegisterSuccess }) => {
             id="register-email"
             type="email"
             name="email"
+            autoComplete="email"
             className={`auth-form-input ${fieldErrors.email ? 'is-invalid' : ''}`}
             placeholder="Ví dụ: lovana@gmail.com"
             value={formData.email}
             onChange={handleChange}
           />
           {fieldErrors.email && (
-            <div className="auth-form-error">⚠ {fieldErrors.email}</div>
+            <div className="auth-form-error" role="alert">
+              <AlertTriangle size={13} aria-hidden="true" />
+              <span>{fieldErrors.email}</span>
+            </div>
           )}
         </div>
 
@@ -185,8 +200,9 @@ const RegisterForm = ({ onSwitchToLogin, onRegisterSuccess }) => {
               id="register-password"
               type={showPassword ? 'text' : 'password'}
               name="password"
+              autoComplete="new-password"
               className={`auth-form-input ${fieldErrors.password ? 'is-invalid' : ''}`}
-              placeholder="tối thiểu 8 kí tự"
+              placeholder="Tối thiểu 8 ký tự"
               value={formData.password}
               onChange={handleChange}
             />
@@ -194,13 +210,16 @@ const RegisterForm = ({ onSwitchToLogin, onRegisterSuccess }) => {
               type="button"
               className="password-toggle"
               onClick={() => setShowPassword(!showPassword)}
-              tabIndex={-1}
+              aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
-              {showPassword ? '🙈' : '👁'}
+              {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
             </button>
           </div>
           {fieldErrors.password && (
-            <div className="auth-form-error">⚠ {fieldErrors.password}</div>
+            <div className="auth-form-error" role="alert">
+              <AlertTriangle size={13} aria-hidden="true" />
+              <span>{fieldErrors.password}</span>
+            </div>
           )}
         </div>
 
@@ -212,6 +231,7 @@ const RegisterForm = ({ onSwitchToLogin, onRegisterSuccess }) => {
               id="register-confirm-password"
               type={showConfirmPassword ? 'text' : 'password'}
               name="confirm_password"
+              autoComplete="new-password"
               className={`auth-form-input ${fieldErrors.confirm_password ? 'is-invalid' : ''}`}
               placeholder="••••••"
               value={formData.confirm_password}
@@ -221,28 +241,30 @@ const RegisterForm = ({ onSwitchToLogin, onRegisterSuccess }) => {
               type="button"
               className="password-toggle"
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              tabIndex={-1}
+              aria-label={showConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
-              {showConfirmPassword ? '🙈' : '👁'}
+              {showConfirmPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
             </button>
           </div>
           {fieldErrors.confirm_password && (
-            <div className="auth-form-error">⚠ {fieldErrors.confirm_password}</div>
+            <div className="auth-form-error" role="alert">
+              <AlertTriangle size={13} aria-hidden="true" />
+              <span>{fieldErrors.confirm_password}</span>
+            </div>
           )}
         </div>
 
-
         <button type="submit" className="auth-submit-btn" disabled={loading}>
-          {loading && <span className="spinner" />}
-          {loading ? 'Đang đăng ký...' : 'Đăng Ký'}
+          {loading && <span className="spinner" aria-hidden="true" />}
+          <span>{loading ? 'Đang đăng ký...' : 'Đăng ký'}</span>
         </button>
       </form>
 
       <div className="auth-footer">
         Bạn đã có tài khoản?{' '}
-        <span className="auth-link" onClick={onSwitchToLogin}>
+        <button type="button" className="auth-link" onClick={onSwitchToLogin}>
           Đăng nhập
-        </span>
+        </button>
       </div>
     </div>
   );

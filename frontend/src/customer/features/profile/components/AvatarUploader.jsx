@@ -31,38 +31,41 @@ export default function AvatarUploader({
         {displayUrl ? (
           <img
             src={displayUrl}
-            alt="Avatar"
+            alt={`Ảnh đại diện ${user?.full_name || 'tài khoản'}`}
             className="rounded-circle object-fit-cover shadow-sm"
             style={{
-              width: '90px',
-              height: '90px',
-              border: hasPendingFile ? '3px solid #ea580c' : '3px solid #f1f5f9',
+              width: '88px',
+              height: '88px',
+              border: hasPendingFile ? '3px solid var(--cust-primary)' : '3px solid var(--cust-border-subtle)',
             }}
           />
         ) : (
           <div
             className="rounded-circle d-flex align-items-center justify-content-center shadow-sm"
             style={{
-              width: '90px',
-              height: '90px',
-              backgroundColor: '#eff6ff',
-              color: '#0066cc',
-              border: '3px solid #f1f5f9',
+              width: '88px',
+              height: '88px',
+              backgroundColor: 'var(--cust-primary)',
+              color: 'var(--cust-on-primary)',
+              fontWeight: 700,
+              fontSize: '1.75rem',
             }}
+            aria-hidden="true"
           >
-            <UserIcon size={40} />
+            {user?.full_name?.charAt(0)?.toUpperCase() || <UserIcon size={36} />}
           </div>
         )}
 
         <button
           type="button"
-          className="position-absolute bottom-0 end-0 btn btn-sm btn-light rounded-circle shadow-sm d-flex align-items-center justify-content-center"
-          style={{ width: '32px', height: '32px', padding: 0 }}
+          className="position-absolute bottom-0 end-0 btn btn-sm btn-secondary rounded-circle shadow-sm d-flex align-items-center justify-content-center"
+          style={{ width: '32px', height: '32px', minHeight: '32px', padding: 0 }}
           onClick={() => fileInputRef.current?.click()}
           disabled={uploading}
           title="Chọn ảnh đại diện mới"
+          aria-label="Chọn ảnh đại diện mới"
         >
-          {uploading ? <Spinner size="sm" animation="border" /> : <Camera size={16} color="#0066cc" />}
+          {uploading ? <Spinner size="sm" animation="border" /> : <Camera size={15} style={{ color: 'var(--cust-primary-text)' }} aria-hidden="true" />}
         </button>
 
         <input
@@ -81,13 +84,6 @@ export default function AvatarUploader({
             variant="primary"
             onClick={onConfirmUpload}
             disabled={uploading}
-            style={{
-              backgroundColor: '#ea580c',
-              borderColor: '#ea580c',
-              fontSize: '12px',
-              padding: '4px 12px',
-              borderRadius: '6px',
-            }}
           >
             {uploading ? (
               <>
@@ -102,17 +98,16 @@ export default function AvatarUploader({
             variant="outline-secondary"
             onClick={onCancelUpload}
             disabled={uploading}
-            style={{ fontSize: '12px', padding: '4px 10px', borderRadius: '6px' }}
           >
             Hủy
           </Button>
         </div>
       )}
 
-      <h5 className="mb-1" style={{ fontSize: '18px', fontWeight: 700, color: '#1e293b' }}>
+      <h5 className="mb-1" style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--cust-text)' }}>
         {user?.full_name}
       </h5>
-      <p className="text-muted mb-0" style={{ fontSize: '13px' }}>
+      <p className="text-muted mb-0" style={{ fontSize: '0.8125rem' }}>
         {user?.email}
       </p>
     </div>

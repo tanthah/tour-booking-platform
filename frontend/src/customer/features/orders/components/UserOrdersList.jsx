@@ -1,7 +1,11 @@
 import { useState, useEffect } from 'react';
-import { Spinner, Alert, Form, InputGroup } from 'react-bootstrap';
+import { Form, InputGroup } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
+import { X, ShoppingBag } from 'lucide-react';
 import ordersApi from '../api/orders.api';
+import LoadingState from '../../../shared/components/LoadingState';
+import ErrorState from '../../../shared/components/ErrorState';
+import EmptyState from '../../../shared/components/EmptyState';
 import OrderCard from './OrderCard';
 import OrderReviewModal from './OrderReviewModal';
 
@@ -87,25 +91,24 @@ const UserOrdersList = () => {
   });
 
   if (loading) {
-    return (
-      <div className="text-center py-5">
-        <Spinner animation="border" style={{ color: '#ea580c' }} />
-      </div>
-    );
+    return <LoadingState message="Đang tải đơn hàng của bạn..." minHeight="220px" />;
   }
 
-  if (errorMsg) return <Alert variant="danger">{errorMsg}</Alert>;
+  if (errorMsg) {
+    return <ErrorState title="Không thể tải đơn hàng" message={errorMsg} plain />;
+  }
 
   return (
     <div>
       <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-        <h4 className="mb-0" style={{ color: '#ea580c', fontWeight: 700 }}>
-          Đơn Hàng Của Tôi ({orders.length})
+        <h4 className="mb-0" style={{ color: 'var(--cust-primary-text)', fontWeight: 700 }}>
+          Đơn hàng của tôi ({orders.length})
         </h4>
         <div style={{ width: '260px' }}>
           <InputGroup size="sm">
             <Form.Control
               placeholder="Tìm theo mã đơn, tên tour..."
+              aria-label="Tìm kiếm đơn hàng"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -113,9 +116,10 @@ const UserOrdersList = () => {
               <button
                 type="button"
                 className="btn btn-outline-secondary"
+                aria-label="Xóa từ khóa tìm kiếm"
                 onClick={() => setSearchTerm('')}
               >
-                ✕
+                <X size={14} aria-hidden="true" />
               </button>
             )}
           </InputGroup>
@@ -123,7 +127,7 @@ const UserOrdersList = () => {
       </div>
 
       {/* Tabs lọc trạng thái đơn hàng */}
-      <div className="d-flex gap-2 mb-4 overflow-auto pb-1" style={{ borderBottom: '1px solid #e2e8f0' }}>
+      <div className="d-flex gap-2 mb-4 overflow-auto pb-1" style={{ borderBottom: '1px solid var(--cust-border)' }}>
         {FILTER_TABS.map((tab) => {
           const count = getTabCount(tab.id);
           const isActive = activeFilter === tab.id;
@@ -133,24 +137,24 @@ const UserOrdersList = () => {
               type="button"
               className="btn btn-sm d-flex align-items-center gap-2 text-nowrap"
               style={{
-                borderRadius: '8px',
+                borderRadius: 'var(--cust-radius-sm)',
                 border: 'none',
-                background: isActive ? '#fff7ed' : 'transparent',
-                color: isActive ? '#ea580c' : '#64748b',
+                backgroundColor: isActive ? 'var(--cust-primary-soft)' : 'transparent',
+                color: isActive ? 'var(--cust-primary-text)' : 'var(--cust-muted)',
                 fontWeight: isActive ? 700 : 500,
-                borderBottom: isActive ? '2px solid #ea580c' : '2px solid transparent',
-                padding: '8px 14px',
+                borderBottom: isActive ? '2px solid var(--cust-primary)' : '2px solid transparent',
+                padding: '6px 12px',
               }}
               onClick={() => setActiveFilter(tab.id)}
             >
               <span>{tab.label}</span>
               <span
                 style={{
-                  fontSize: '11px',
-                  padding: '2px 6px',
-                  borderRadius: '10px',
-                  background: isActive ? '#ea580c' : '#f1f5f9',
-                  color: isActive ? '#ffffff' : '#64748b',
+                  fontSize: '0.75rem',
+                  padding: '1px 7px',
+                  borderRadius: 'var(--cust-radius-full)',
+                  backgroundColor: isActive ? 'var(--cust-primary)' : 'var(--cust-surface-subtle)',
+                  color: isActive ? 'var(--cust-on-primary)' : 'var(--cust-muted)',
                 }}
               >
                 {count}
@@ -162,13 +166,19 @@ const UserOrdersList = () => {
 
       {/* Danh sách đơn hàng */}
       {filteredOrders.length === 0 ? (
-        <div className="text-center py-5 text-muted bg-light rounded-3">
-          <p className="mb-0" style={{ fontSize: '14px' }}>
-            {searchTerm
+        <EmptyState
+          icon={<ShoppingBag size={40} />}
+          title="Không có đơn hàng phù hợp"
+          description={
+            searchTerm
               ? `Không tìm thấy đơn hàng nào khớp với từ khóa "${searchTerm}".`
-              : `Không có đơn hàng nào ở trạng thái "${FILTER_TABS.find((t) => t.id === activeFilter)?.label}".`}
-          </p>
-        </div>
+              : `Không có đơn hàng nào ở trạng thái "${FILTER_TABS.find((t) => t.id === activeFilter)?.label}".`
+          }
+          actionLabel={searchTerm ? 'Xóa từ khóa' : 'Khám phá tour'}
+          onAction={searchTerm ? () => setSearchTerm('') : undefined}
+          actionTo={searchTerm ? undefined : '/tours'}
+          plain
+        />
       ) : (
         filteredOrders.map((order) => (
           <OrderCard

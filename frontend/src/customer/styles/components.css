@@ -1,0 +1,957 @@
+/* ==========================================================================
+   TourGo Customer Component Styles (v2.0)
+   - Override Bootstrap tập trung trong .customer-root, KHÔNG dùng ép buộc độ ưu tiên.
+   - Chứa shared UI: Buttons, Forms, Soft-Pill Badges, Cards, TourCard,
+     Profile Sidebar, System States (Loading/Empty/Error), Modal & Unified Toast.
+   ========================================================================== */
+
+/* ---------- 1. BUTTONS ---------- */
+.customer-root .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--cust-radius-md);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  transition:
+    background-color var(--cust-transition-fast),
+    border-color var(--cust-transition-fast),
+    color var(--cust-transition-fast),
+    box-shadow var(--cust-transition-fast),
+    transform var(--cust-transition-fast);
+}
+
+.customer-root .btn-sm {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 0.8125rem;
+  border-radius: 8px;
+  gap: 6px;
+}
+
+.customer-root .btn-lg {
+  min-height: 46px;
+  padding: 0 24px;
+  font-size: 0.9375rem;
+  border-radius: var(--cust-radius-md);
+  font-weight: 700;
+}
+
+/* Primary — Màu phẳng Cam Hoàng Hôn (#ea580c) */
+.customer-root .btn-primary {
+  --bs-btn-bg: var(--cust-primary);
+  --bs-btn-border-color: var(--cust-primary);
+  --bs-btn-color: var(--cust-on-primary);
+  --bs-btn-hover-bg: var(--cust-primary-hover);
+  --bs-btn-hover-border-color: var(--cust-primary-hover);
+  --bs-btn-hover-color: var(--cust-on-primary);
+  --bs-btn-active-bg: var(--cust-primary-active);
+  --bs-btn-active-border-color: var(--cust-primary-active);
+  --bs-btn-active-color: var(--cust-on-primary);
+  --bs-btn-disabled-bg: var(--cust-primary);
+  --bs-btn-disabled-border-color: var(--cust-primary);
+  --bs-btn-disabled-color: var(--cust-on-primary);
+  background-color: var(--cust-primary);
+  border-color: var(--cust-primary);
+  color: var(--cust-on-primary);
+  box-shadow: var(--cust-shadow-sm);
+}
+
+.customer-root .btn-primary:hover:not(:disabled) {
+  background-color: var(--cust-primary-hover);
+  border-color: var(--cust-primary-hover);
+  color: var(--cust-on-primary);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px var(--cust-primary-shadow);
+}
+
+.customer-root .btn-primary:active:not(:disabled) {
+  background-color: var(--cust-primary-active);
+  border-color: var(--cust-primary-active);
+  color: var(--cust-on-primary);
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+/* Outline Primary — Viền cam, chữ #c2410c đạt WCAG AA */
+.customer-root .btn-outline-primary {
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: var(--cust-primary);
+  --bs-btn-color: var(--cust-primary-text);
+  --bs-btn-hover-bg: var(--cust-primary-soft);
+  --bs-btn-hover-border-color: var(--cust-primary-hover);
+  --bs-btn-hover-color: var(--cust-primary-text-strong);
+  --bs-btn-active-bg: var(--cust-primary-soft-hover);
+  --bs-btn-active-border-color: var(--cust-primary-active);
+  --bs-btn-active-color: var(--cust-primary-text-strong);
+  --bs-btn-disabled-color: var(--cust-primary-text);
+  --bs-btn-disabled-border-color: var(--cust-primary-border);
+  background-color: transparent;
+  border: 1.5px solid var(--cust-primary);
+  color: var(--cust-primary-text);
+}
+
+.customer-root .btn-outline-primary:hover:not(:disabled) {
+  background-color: var(--cust-primary-soft);
+  border-color: var(--cust-primary-hover);
+  color: var(--cust-primary-text-strong);
+}
+
+.customer-root .btn-outline-primary.cust-btn-fill-hover:hover:not(:disabled) {
+  background-color: var(--cust-primary);
+  border-color: var(--cust-primary);
+  color: var(--cust-on-primary);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px var(--cust-primary-shadow);
+}
+
+/* Secondary Accent (Giỏ hàng / Tiếp tục xem tour) — Outline Xanh dương #2563eb */
+.customer-root .cust-btn-blue-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--cust-radius-md);
+  border: 1.5px solid var(--cust-secondary);
+  background-color: var(--cust-surface);
+  color: var(--cust-secondary);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--cust-transition-fast),
+    border-color var(--cust-transition-fast),
+    color var(--cust-transition-fast),
+    transform var(--cust-transition-fast);
+}
+
+.customer-root .cust-btn-blue-outline:hover:not(:disabled) {
+  background-color: var(--cust-secondary-soft);
+  border-color: var(--cust-secondary-hover);
+  color: var(--cust-secondary-hover);
+}
+
+.customer-root .cust-btn-blue-outline:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.customer-root .cust-btn-blue-outline:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Secondary Neutral */
+.customer-root .btn-secondary,
+.customer-root .btn-outline-secondary {
+  --bs-btn-bg: var(--cust-surface);
+  --bs-btn-border-color: var(--cust-border-strong);
+  --bs-btn-color: var(--cust-text-secondary);
+  --bs-btn-hover-bg: var(--cust-surface-hover);
+  --bs-btn-hover-border-color: var(--cust-muted-light);
+  --bs-btn-hover-color: var(--cust-text);
+  --bs-btn-active-bg: var(--cust-surface-subtle);
+  --bs-btn-active-border-color: var(--cust-muted-light);
+  --bs-btn-active-color: var(--cust-text);
+  background-color: var(--cust-surface);
+  border: 1px solid var(--cust-border-strong);
+  color: var(--cust-text-secondary);
+}
+
+.customer-root .btn-secondary:hover:not(:disabled),
+.customer-root .btn-outline-secondary:hover:not(:disabled) {
+  background-color: var(--cust-surface-hover);
+  border-color: var(--cust-muted-light);
+  color: var(--cust-text);
+}
+
+/* Danger */
+.customer-root .btn-danger {
+  --bs-btn-bg: var(--cust-danger);
+  --bs-btn-border-color: var(--cust-danger);
+  --bs-btn-color: var(--cust-text-inverse);
+  --bs-btn-hover-bg: var(--cust-danger-hover);
+  --bs-btn-hover-border-color: var(--cust-danger-hover);
+  --bs-btn-hover-color: var(--cust-text-inverse);
+  background-color: var(--cust-danger);
+  border-color: var(--cust-danger);
+  color: var(--cust-text-inverse);
+}
+
+.customer-root .btn-outline-danger {
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: var(--cust-danger);
+  --bs-btn-color: var(--cust-danger);
+  --bs-btn-hover-bg: var(--cust-danger-soft);
+  --bs-btn-hover-border-color: var(--cust-danger-hover);
+  --bs-btn-hover-color: var(--cust-danger-text);
+  background-color: transparent;
+  border-color: var(--cust-danger);
+  color: var(--cust-danger);
+}
+
+/* Ghost / Link */
+.customer-root .btn-link {
+  --bs-btn-color: var(--cust-primary-text);
+  --bs-btn-hover-color: var(--cust-primary-text-strong);
+  min-height: auto;
+  padding: 2px 4px;
+  color: var(--cust-primary-text);
+  text-decoration: none;
+  box-shadow: none;
+}
+
+.customer-root .btn-link:hover:not(:disabled) {
+  color: var(--cust-primary-text-strong);
+  text-decoration: underline;
+}
+
+.customer-root .btn:disabled,
+.customer-root .btn.disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+/* ---------- 2. FORMS & INPUTS ---------- */
+.customer-root .form-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--cust-text-secondary);
+  margin-bottom: 6px;
+}
+
+.customer-root .form-control,
+.customer-root .form-select {
+  min-height: 42px;
+  border-radius: var(--cust-radius-md);
+  border: 1px solid var(--cust-border-strong);
+  background-color: var(--cust-surface);
+  color: var(--cust-text);
+  font-size: 0.875rem;
+  transition: border-color var(--cust-transition-fast), box-shadow var(--cust-transition-fast);
+}
+
+.customer-root textarea.form-control {
+  min-height: 92px;
+}
+
+.customer-root .form-control-sm,
+.customer-root .form-select-sm {
+  min-height: 34px;
+  font-size: 0.8125rem;
+}
+
+.customer-root .form-control-lg,
+.customer-root .form-select-lg {
+  min-height: 48px;
+  font-size: 0.9375rem;
+}
+
+.customer-root .form-control::placeholder {
+  color: var(--cust-muted-light);
+}
+
+.customer-root .form-control:focus,
+.customer-root .form-select:focus {
+  border-color: var(--cust-primary);
+  box-shadow: 0 0 0 3px var(--cust-primary-ring);
+  outline: none;
+}
+
+.customer-root .form-control.is-invalid,
+.customer-root .form-select.is-invalid {
+  border-color: var(--cust-danger);
+}
+
+.customer-root .form-control.is-invalid:focus,
+.customer-root .form-select.is-invalid:focus {
+  border-color: var(--cust-danger);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14);
+}
+
+.customer-root .invalid-feedback {
+  color: var(--cust-danger);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.customer-root input[type='checkbox'],
+.customer-root input[type='radio'] {
+  accent-color: var(--cust-primary);
+}
+
+.customer-root .form-check-input:checked {
+  background-color: var(--cust-primary);
+  border-color: var(--cust-primary);
+}
+
+.customer-root .form-check-input:focus {
+  border-color: var(--cust-primary);
+  box-shadow: 0 0 0 3px var(--cust-primary-ring);
+}
+
+@media (max-width: 767.98px) {
+  .customer-root .form-control,
+  .customer-root .form-select {
+    font-size: 1rem;
+  }
+}
+
+/* ---------- 3. SOFT-PILL STATUS BADGES ---------- */
+.customer-root .cust-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--cust-radius-full);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.customer-root .cust-badge--tag {
+  border-radius: var(--cust-radius-sm);
+}
+
+.customer-root .cust-badge--primary {
+  background-color: var(--cust-primary-soft);
+  color: var(--cust-primary-text);
+  border-color: var(--cust-primary-border);
+}
+
+.customer-root .cust-badge--success {
+  background-color: var(--cust-success-soft);
+  color: var(--cust-success-text);
+  border-color: var(--cust-success-border);
+}
+
+.customer-root .cust-badge--warning {
+  background-color: var(--cust-warning-soft);
+  color: var(--cust-warning-text);
+  border-color: var(--cust-warning-border);
+}
+
+.customer-root .cust-badge--danger {
+  background-color: var(--cust-danger-soft);
+  color: var(--cust-danger-text);
+  border-color: var(--cust-danger-border);
+}
+
+.customer-root .cust-badge--info {
+  background-color: var(--cust-info-soft);
+  color: var(--cust-info-text);
+  border-color: var(--cust-info-border);
+}
+
+.customer-root .cust-badge--neutral {
+  background-color: var(--cust-surface-subtle);
+  color: var(--cust-text-secondary);
+  border-color: var(--cust-border);
+}
+
+/* ---------- 4. CARDS & CONTAINERS ---------- */
+.customer-root .cust-card {
+  background-color: var(--cust-surface);
+  border: 1px solid var(--cust-border);
+  border-radius: var(--cust-radius-lg);
+  box-shadow: var(--cust-shadow-sm);
+}
+
+.customer-root .cust-card-interactive {
+  background-color: var(--cust-surface);
+  border: 1px solid var(--cust-border);
+  border-radius: var(--cust-radius-lg);
+  box-shadow: var(--cust-shadow-sm);
+  transition:
+    transform var(--cust-transition-normal),
+    box-shadow var(--cust-transition-normal),
+    border-color var(--cust-transition-normal);
+}
+
+.customer-root .cust-card-interactive:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--cust-shadow-md);
+  border-color: var(--cust-primary-border);
+}
+
+.customer-root .cust-section-wrapper {
+  background-color: var(--cust-bg-page);
+  min-height: 75vh;
+  padding: 2rem 0 4rem;
+}
+
+/* ---------- 5. SHARED TOUR CARD ---------- */
+.customer-root .tour-card-item {
+  background: var(--cust-surface);
+  border: 1px solid var(--cust-border);
+  border-radius: var(--cust-radius-lg);
+  overflow: hidden;
+  box-shadow: var(--cust-shadow-sm);
+  transition: transform var(--cust-transition-normal), box-shadow var(--cust-transition-normal);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.customer-root .tour-card-item:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--cust-shadow-md);
+}
+
+.customer-root .tour-card-img-link {
+  text-decoration: none;
+  display: block;
+  position: relative;
+  overflow: hidden;
+  height: 100%;
+}
+
+.customer-root .tour-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--cust-transition-slow);
+}
+
+.customer-root .tour-card-item:hover .tour-card-img {
+  transform: scale(1.04);
+}
+
+.customer-root .tour-card-badge-sale {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  background-color: var(--cust-primary);
+  color: var(--cust-on-primary);
+  font-weight: 700;
+  font-size: 0.75rem;
+  padding: 4px 10px;
+  border-radius: var(--cust-radius-full);
+  box-shadow: var(--cust-shadow-sm);
+}
+
+.customer-root .tour-card-body {
+  padding: 14px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.customer-root .tour-card-title {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--cust-text);
+  line-height: 1.4;
+  margin-bottom: 4px;
+  min-height: 42px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transition: color var(--cust-transition-fast);
+}
+
+.customer-root .tour-card-title:hover {
+  color: var(--cust-primary-text);
+}
+
+.customer-root .tour-card-subline {
+  font-size: 0.75rem;
+  color: var(--cust-muted);
+  margin-bottom: 8px;
+  min-height: 18px;
+}
+
+.customer-root .tour-card-price-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+.customer-root .tour-card-price-new {
+  font-size: 1.125rem;
+  color: var(--cust-primary);
+  font-weight: 800;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.customer-root .tour-card-old-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.customer-root .tour-card-price-old {
+  font-size: 0.75rem;
+  color: var(--cust-muted-light);
+  text-decoration: line-through;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.customer-root .tour-card-discount-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: var(--cust-radius-full);
+  background-color: var(--cust-danger-soft);
+  color: var(--cust-danger-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.customer-root .tour-card-rating-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  margin-bottom: 10px;
+}
+
+.customer-root .tour-card-star {
+  color: var(--cust-star);
+  display: inline-flex;
+  align-items: center;
+}
+
+.customer-root .tour-card-rating-val {
+  color: var(--cust-text-secondary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.customer-root .tour-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--cust-border-subtle);
+}
+
+.customer-root .tour-card-footer-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.customer-root .tour-card-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: var(--cust-muted);
+  max-width: 100%;
+}
+
+.customer-root .tour-card-meta-chip svg {
+  flex-shrink: 0;
+  color: var(--cust-muted-light);
+}
+
+.customer-root .tour-card-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--cust-radius-full);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.customer-root .tour-card-tag-pill.is-hot {
+  background-color: var(--cust-primary-soft);
+  color: var(--cust-primary-text);
+}
+
+.customer-root .tour-card-tag-pill.is-sale {
+  background-color: var(--cust-danger-soft);
+  color: var(--cust-danger-text);
+}
+
+.customer-root .tour-card-tag-pill.is-available {
+  background-color: var(--cust-success-soft);
+  color: var(--cust-success-text);
+}
+
+.customer-root .tour-card-tag-pill.is-soldout {
+  background-color: var(--cust-surface-subtle);
+  color: var(--cust-muted);
+}
+
+/* ---------- 6. PROFILE SIDEBAR NAV (Không dùng ép buộc độ ưu tiên) ---------- */
+.customer-root .user-sidebar-nav.nav .nav-link {
+  color: var(--cust-text-secondary);
+  font-weight: 500;
+  font-size: 0.875rem;
+  border-radius: var(--cust-radius-md);
+  margin-bottom: 6px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  background-color: transparent;
+  border: 1px solid transparent;
+  transition:
+    background-color var(--cust-transition-fast),
+    color var(--cust-transition-fast),
+    border-color var(--cust-transition-fast);
+}
+
+.customer-root .user-sidebar-nav.nav .nav-link:hover:not(.active) {
+  background-color: var(--cust-primary-soft);
+  color: var(--cust-primary-text);
+  border-color: var(--cust-primary-border);
+}
+
+.customer-root .user-sidebar-nav.nav .nav-link.active {
+  background-color: var(--cust-primary);
+  color: var(--cust-on-primary);
+  font-weight: 700;
+  border-color: var(--cust-primary);
+  box-shadow: 0 4px 12px var(--cust-primary-shadow);
+}
+
+.customer-root .user-sidebar-nav.nav .nav-link.nav-link-logout {
+  color: var(--cust-danger);
+}
+
+.customer-root .user-sidebar-nav.nav .nav-link.nav-link-logout:hover {
+  background-color: var(--cust-danger-soft);
+  color: var(--cust-danger-hover);
+  border-color: var(--cust-danger-border);
+}
+
+/* ---------- 7. SPINNER & SYSTEM STATES ---------- */
+.customer-root .cust-spinner {
+  color: var(--cust-primary);
+}
+
+.customer-root .cust-state-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 40px 20px;
+  gap: 10px;
+  background-color: var(--cust-surface);
+  border: 1px solid var(--cust-border);
+  border-radius: var(--cust-radius-lg);
+}
+
+.customer-root .cust-state-box--plain {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.customer-root .cust-state-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cust-muted-light);
+}
+
+.customer-root .cust-state-icon--error {
+  color: var(--cust-danger);
+}
+
+.customer-root .cust-state-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--cust-text);
+}
+
+.customer-root .cust-state-desc {
+  margin: 0;
+  max-width: 440px;
+  font-size: 0.875rem;
+  color: var(--cust-muted);
+  line-height: 1.55;
+}
+
+/* ---------- 8. MODALS & CONFIRM DIALOG ---------- */
+.customer-root.modal {
+  z-index: var(--cust-z-modal);
+}
+
+.customer-root .modal-content {
+  border: 1px solid var(--cust-border);
+  border-radius: var(--cust-radius-lg);
+  box-shadow: var(--cust-shadow-lg);
+  overflow: hidden;
+}
+
+.customer-root .modal-header {
+  border-bottom: 1px solid var(--cust-border-subtle);
+  padding: 16px 20px;
+}
+
+.customer-root .modal-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--cust-text);
+}
+
+.customer-root .modal-body {
+  padding: 20px;
+  color: var(--cust-text-secondary);
+}
+
+.customer-root .modal-footer {
+  border-top: 1px solid var(--cust-border-subtle);
+  padding: 14px 20px;
+  gap: 8px;
+}
+
+.customer-root .cust-dialog-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.customer-root .cust-dialog-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--cust-radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.customer-root .cust-dialog-icon--danger {
+  background-color: var(--cust-danger-soft);
+  color: var(--cust-danger);
+}
+
+.customer-root .cust-dialog-icon--warning {
+  background-color: var(--cust-warning-soft);
+  color: var(--cust-warning-text);
+}
+
+.customer-root .cust-dialog-icon--primary {
+  background-color: var(--cust-primary-soft);
+  color: var(--cust-primary-text);
+}
+
+.customer-root .cust-dialog-desc {
+  font-size: 0.9375rem;
+  color: var(--cust-text-secondary);
+  line-height: 1.55;
+}
+
+/* ---------- 9. UNIFIED CUSTOMER TOAST HOST ---------- */
+.customer-root .cust-toast-host {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: var(--cust-z-toast);
+  width: min(400px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.customer-root .cust-toast-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  overflow: hidden;
+  padding: 14px 16px 17px;
+  background-color: var(--cust-surface);
+  border: 1px solid var(--cust-border);
+  border-left: 4px solid var(--cust-primary);
+  border-radius: var(--cust-radius-lg);
+  box-shadow: var(--cust-shadow-lg);
+  pointer-events: auto;
+  animation: cust-toast-enter var(--cust-transition-normal) both;
+}
+
+.customer-root .cust-toast-card--success {
+  border-left-color: var(--cust-success);
+}
+
+.customer-root .cust-toast-card--error {
+  border-left-color: var(--cust-danger);
+}
+
+.customer-root .cust-toast-card--warning {
+  border-left-color: var(--cust-warning);
+}
+
+.customer-root .cust-toast-card--info {
+  border-left-color: var(--cust-info);
+}
+
+.customer-root .cust-toast-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--cust-radius-md);
+  flex-shrink: 0;
+}
+
+.customer-root .cust-toast-icon--success {
+  background-color: var(--cust-success-soft);
+  color: var(--cust-success);
+}
+
+.customer-root .cust-toast-icon--error {
+  background-color: var(--cust-danger-soft);
+  color: var(--cust-danger);
+}
+
+.customer-root .cust-toast-icon--warning {
+  background-color: var(--cust-warning-soft);
+  color: var(--cust-warning-text);
+}
+
+.customer-root .cust-toast-icon--info,
+.customer-root .cust-toast-icon--realtime {
+  background-color: var(--cust-primary-soft);
+  color: var(--cust-primary-text);
+}
+
+.customer-root .cust-toast-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.customer-root .cust-toast-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.customer-root .cust-toast-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--cust-text);
+  line-height: 1.35;
+}
+
+.customer-root .cust-toast-kicker {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--cust-primary-text);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.customer-root .cust-toast-time {
+  font-size: 0.75rem;
+  color: var(--cust-muted-light);
+}
+
+.customer-root .cust-toast-message {
+  font-size: 0.8125rem;
+  color: var(--cust-text-secondary);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.customer-root .cust-toast-link {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.customer-root .cust-toast-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--cust-primary-text);
+}
+
+.customer-root .cust-toast-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px -6px 0 auto;
+  border: 0;
+  border-radius: var(--cust-radius-sm);
+  color: var(--cust-muted);
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--cust-transition-fast), color var(--cust-transition-fast);
+}
+
+.customer-root .cust-toast-close:hover {
+  background-color: var(--cust-surface-subtle);
+  color: var(--cust-text);
+}
+
+.customer-root .cust-toast-progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background-color: var(--cust-primary-soft-hover);
+}
+
+.customer-root .cust-toast-progress::after {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: var(--cust-accent-decorative);
+  transform-origin: left;
+  animation: cust-toast-timer var(--cust-toast-duration, 4000ms) linear forwards;
+}
+
+@keyframes cust-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cust-toast-timer {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (max-width: 575.98px) {
+  .customer-root .cust-toast-host {
+    top: 12px;
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100vw - 24px);
+  }
+}

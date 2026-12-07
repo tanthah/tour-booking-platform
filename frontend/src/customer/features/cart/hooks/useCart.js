@@ -1,11 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import cartApi from '../api/cart.api';
 import { getCustomerToken } from '../../../shared/constants/storageKeys';
+import { useCustomerFeedback } from '../../../shared/hooks/useCustomerFeedback';
 
 /**
  * Custom hook quản lý trạng thái và thao tác giỏ tour (Frontend Customer).
  */
 const useCart = () => {
+  const { showError, showSuccess } = useCustomerFeedback();
   const hasInitialToken = Boolean(getCustomerToken());
   const [cart, setCart] = useState(null);
   const [loading, setLoading] = useState(hasInitialToken);
@@ -44,7 +46,7 @@ const useCart = () => {
         setCart(res.data);
       }
     } catch (err) {
-      alert(err.message || 'Không thể cập nhật thông tin tour trong giỏ.');
+      showError(err.message || 'Không thể cập nhật thông tin tour trong giỏ.');
     } finally {
       setActionLoading(false);
     }
@@ -59,7 +61,7 @@ const useCart = () => {
         window.dispatchEvent(new Event('cartUpdated'));
       }
     } catch (err) {
-      alert(err.message || 'Không thể xóa tour khỏi giỏ hàng.');
+      showError(err.message || 'Không thể xóa tour khỏi giỏ hàng.');
     } finally {
       setActionLoading(false);
     }
@@ -82,9 +84,10 @@ const useCart = () => {
       } else {
         await fetchCart();
       }
+      showSuccess('Đã xóa toàn bộ tour trong giỏ hàng.');
       window.dispatchEvent(new Event('cartUpdated'));
     } catch (err) {
-      alert(err.message || 'Không thể xóa toàn bộ giỏ hàng.');
+      showError(err.message || 'Không thể xóa toàn bộ giỏ hàng.');
       await fetchCart();
     } finally {
       setActionLoading(false);

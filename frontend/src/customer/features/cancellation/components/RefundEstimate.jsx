@@ -1,3 +1,5 @@
+import { formatCurrency } from '../../../shared/utils/formatters';
+
 const CANCEL_POLICY_TIERS = [
   { label: 'Trước > 20 ngày', percent: 3, match: (d) => d > 20 },
   { label: 'Trước 16 – 20 ngày', percent: 25, match: (d) => d >= 16 && d <= 20 },
@@ -5,8 +7,6 @@ const CANCEL_POLICY_TIERS = [
   { label: 'Trước 6 – 10 ngày', percent: 75, match: (d) => d >= 6 && d <= 10 },
   { label: 'Trong vòng ≤ 5 ngày', percent: 100, match: (d) => d <= 5 },
 ];
-
-const formatCurrency = (val) => `${Number(val || 0).toLocaleString('vi-VN')} đ`;
 
 /**
  * Bảng ước tính phí hủy & số tiền hoàn dự kiến theo mốc ngày khởi hành (I.6 #6)

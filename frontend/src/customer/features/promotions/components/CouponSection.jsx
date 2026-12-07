@@ -1,7 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Row, Col, Spinner, Alert, Button, Badge } from 'react-bootstrap';
+import { Row, Col, Alert, Button } from 'react-bootstrap';
+import { Ticket, Flame, Zap, Clock, CheckCircle2, Tag, ArrowDown } from 'lucide-react';
 import CouponCard from './CouponCard';
 import { getPublicCoupons } from '../api/promotions.api';
+import StatusBadge from '../../../shared/components/StatusBadge';
+import LoadingState from '../../../shared/components/LoadingState';
+import EmptyState from '../../../shared/components/EmptyState';
+import ErrorState from '../../../shared/components/ErrorState';
 
 /**
  * CouponSection Component - Khối hiển thị danh sách các Mã Giảm Giá trên Trang Ưu Đãi
@@ -71,18 +76,18 @@ const CouponSection = ({ onSelectCoupon }) => {
   return (
     <section className="mb-5 pb-2">
       {/* Tiêu đề Section */}
-      <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4 gap-2">
+      <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4 gap-3">
         <div>
-          <div className="d-flex align-items-center gap-2 mb-1">
-            <span className="fs-4">🎟️</span>
-            <h2 className="fw-bold mb-0 text-dark" style={{ fontSize: '24px' }}>
-              Kho Mã Giảm Giá Đặc Quyền
+          <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
+            <Ticket size={22} color="var(--cust-primary)" aria-hidden="true" />
+            <h2 className="fw-bold mb-0" style={{ fontSize: '1.5rem', color: 'var(--cust-text)' }}>
+              Kho mã giảm giá đặc quyền
             </h2>
-            <Badge bg="warning" text="dark" className="px-2 py-1 fw-bold">
-              {coupons.length} Mã Hot
-            </Badge>
+            <StatusBadge tone="primary">
+              {coupons.length} mã ưu đãi
+            </StatusBadge>
           </div>
-          <p className="text-muted mb-0" style={{ fontSize: '14px' }}>
+          <p className="text-muted mb-0" style={{ fontSize: '0.875rem' }}>
             Lấy mã ngay để nhận ưu đãi trực tiếp khi thanh toán các tour du lịch
           </p>
         </div>
@@ -90,40 +95,39 @@ const CouponSection = ({ onSelectCoupon }) => {
         {/* Bộ lọc loại Coupon */}
         <div className="d-flex flex-wrap gap-2">
           <Button
-            variant={filterType === 'ALL' ? 'warning' : 'outline-secondary'}
+            variant={filterType === 'ALL' ? 'primary' : 'outline-secondary'}
             size="sm"
-            className="fw-bold px-3 py-1"
-            style={filterType === 'ALL' ? { backgroundColor: '#ea580c', borderColor: '#ea580c', color: '#fff' } : {}}
+            className="fw-semibold"
             onClick={() => setFilterType('ALL')}
           >
-            Tất Cả ({coupons.length})
+            Tất cả ({coupons.length})
           </Button>
           <Button
-            variant={filterType === 'HIGH_DISCOUNT' ? 'warning' : 'outline-secondary'}
+            variant={filterType === 'HIGH_DISCOUNT' ? 'primary' : 'outline-secondary'}
             size="sm"
-            className="fw-bold px-3 py-1"
-            style={filterType === 'HIGH_DISCOUNT' ? { backgroundColor: '#ea580c', borderColor: '#ea580c', color: '#fff' } : {}}
+            className="fw-semibold d-inline-flex align-items-center gap-1"
             onClick={() => setFilterType('HIGH_DISCOUNT')}
           >
-            🔥 Giảm từ 15%
+            <Flame size={14} aria-hidden="true" />
+            <span>Giảm từ 15%</span>
           </Button>
           <Button
-            variant={filterType === 'NO_MIN' ? 'warning' : 'outline-secondary'}
+            variant={filterType === 'NO_MIN' ? 'primary' : 'outline-secondary'}
             size="sm"
-            className="fw-bold px-3 py-1"
-            style={filterType === 'NO_MIN' ? { backgroundColor: '#ea580c', borderColor: '#ea580c', color: '#fff' } : {}}
+            className="fw-semibold d-inline-flex align-items-center gap-1"
             onClick={() => setFilterType('NO_MIN')}
           >
-            ⚡ Không giới hạn đơn
+            <Zap size={14} aria-hidden="true" />
+            <span>Không giới hạn đơn</span>
           </Button>
           <Button
-            variant={filterType === 'EXPIRING_SOON' ? 'warning' : 'outline-secondary'}
+            variant={filterType === 'EXPIRING_SOON' ? 'primary' : 'outline-secondary'}
             size="sm"
-            className="fw-bold px-3 py-1"
-            style={filterType === 'EXPIRING_SOON' ? { backgroundColor: '#ea580c', borderColor: '#ea580c', color: '#fff' } : {}}
+            className="fw-semibold d-inline-flex align-items-center gap-1"
             onClick={() => setFilterType('EXPIRING_SOON')}
           >
-            ⏳ Sắp hết hạn
+            <Clock size={14} aria-hidden="true" />
+            <span>Sắp hết hạn</span>
           </Button>
         </div>
       </div>
@@ -132,34 +136,32 @@ const CouponSection = ({ onSelectCoupon }) => {
       {copiedCode && (
         <Alert
           variant="success"
-          className="d-flex align-items-center justify-content-between py-2 px-3 shadow-sm mb-4"
-          style={{ borderRadius: '10px', borderLeft: '4px solid #16a34a' }}
+          className="d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 px-3 shadow-sm mb-4"
+          style={{ borderRadius: 'var(--cust-radius-sm)', borderLeft: '4px solid var(--cust-success)' }}
         >
-          <div>
-            🎉 <strong>Đã sao chép mã &quot;{copiedCode}&quot;!</strong> Mã đã sẵn sàng trong bộ nhớ tạm để bạn nhập tại bước Đặt tour.
+          <div className="d-flex align-items-center gap-2">
+            <CheckCircle2 size={18} color="var(--cust-success)" aria-hidden="true" />
+            <span>
+              <strong>Đã sao chép mã &quot;{copiedCode}&quot;.</strong> Bạn có thể dán mã tại bước đặt tour.
+            </span>
           </div>
           <Button
             variant="outline-success"
             size="sm"
-            className="fw-bold px-3"
+            className="fw-semibold d-inline-flex align-items-center gap-1"
             onClick={() => handleUseNow(copiedCode)}
           >
-            Chọn tour ngay ↓
+            <span>Chọn tour ngay</span>
+            <ArrowDown size={14} aria-hidden="true" />
           </Button>
         </Alert>
       )}
 
-      {/* Thông báo lỗi nếu có */}
-      {error && <Alert variant="danger" className="text-center">{error}</Alert>}
-
-      {/* Trạng thái tải dữ liệu */}
+      {/* Trạng thái tải dữ liệu / Lỗi / Danh sách */}
       {loading ? (
-        <div className="text-center py-4 bg-light rounded-3">
-          <Spinner animation="border" variant="warning" />
-          <p className="mt-2 text-muted mb-0" style={{ fontSize: '13px' }}>
-            Đang tải kho mã giảm giá...
-          </p>
-        </div>
+        <LoadingState compact message="Đang tải kho mã giảm giá..." />
+      ) : error ? (
+        <ErrorState title="Không thể tải mã giảm giá" message={error} onRetry={fetchCoupons} />
       ) : filteredCoupons.length > 0 ? (
         <Row className="gy-4">
           {filteredCoupons.map((coupon) => (
@@ -173,20 +175,14 @@ const CouponSection = ({ onSelectCoupon }) => {
           ))}
         </Row>
       ) : (
-        <div className="text-center py-4 bg-light rounded-3 p-3">
-          <span className="fs-2">🏷️</span>
-          <h5 className="fw-bold text-dark mt-2">Chưa có mã giảm giá trong danh mục này</h5>
-          <p className="text-muted mb-2" style={{ fontSize: '13px' }}>
-            Bạn hãy chuyển sang xem &quot;Tất Cả&quot; hoặc quay lại sau để nhận thêm ưu đãi.
-          </p>
-          <Button
-            variant="outline-secondary"
-            size="sm"
-            onClick={() => setFilterType('ALL')}
-          >
-            Xem tất cả mã
-          </Button>
-        </div>
+        <EmptyState
+          icon={<Tag size={36} />}
+          title="Chưa có mã giảm giá trong danh mục này"
+          description='Bạn hãy chuyển sang xem "Tất cả" hoặc quay lại sau để nhận thêm ưu đãi.'
+          actionLabel="Xem tất cả mã"
+          onAction={() => setFilterType('ALL')}
+          actionVariant="secondary"
+        />
       )}
     </section>
   );

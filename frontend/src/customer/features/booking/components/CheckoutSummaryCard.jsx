@@ -1,6 +1,8 @@
 import { Spinner } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
-import { Calendar, MapPin, Clock, Users, Bus, Tag } from 'lucide-react';
+import { Calendar, MapPin, Clock, Users, Tag, Sparkles, X, Receipt } from 'lucide-react';
+import StatusBadge from '../../../shared/components/StatusBadge';
+import { formatCurrency } from '../../../shared/utils/formatters';
 
 /**
  * CheckoutSummaryCard - Khối tóm tắt chi phí & Nút xác nhận đặt tour
@@ -46,9 +48,9 @@ const CheckoutSummaryCard = ({
   };
 
   return (
-    <div className="checkout-card" style={{ position: 'sticky', top: '120px' }}>
-      <h3 style={{ fontSize: '17px', fontWeight: 800, color: '#1e293b', marginBottom: '16px' }}>
-        Tóm Tắt Đơn Đặt ({selectedCartItems.length} tour)
+    <div className="checkout-card checkout-summary-sticky">
+      <h3 className="checkout-card-title">
+        Tóm tắt đơn đặt ({selectedCartItems.length} tour)
       </h3>
 
       <div className="mb-3" style={{ borderBottom: '1px solid #f1f5f9', paddingBottom: '12px' }}>
@@ -98,18 +100,18 @@ const CheckoutSummaryCard = ({
                 <Users size={13} color="#64748b" />
                 <span style={{ fontWeight: 600 }}>Chi tiết hành khách:</span>
               </div>
-              <div className="ps-3">
+              <div className="ps-3 tabular-nums">
                 <div>
-                  • {item.quantity_adult || 1} người lớn × {(item.price_adult || item.price || 0).toLocaleString('vi-VN')} đ
+                  • {item.quantity_adult || 1} người lớn × {formatCurrency(item.price_adult || item.price || 0)}
                 </div>
                 {item.quantity_child > 0 && (
                   <div>
-                    • {item.quantity_child} trẻ em × {(item.price_child ?? Math.round((item.price_adult || 0) * 0.6)).toLocaleString('vi-VN')} đ
+                    • {item.quantity_child} trẻ em × {formatCurrency(item.price_child ?? Math.round((item.price_adult || 0) * 0.6))}
                   </div>
                 )}
                 {item.quantity_baby > 0 && (
                   <div>
-                    • {item.quantity_baby} em bé × {(item.price_baby ?? Math.round((item.price_adult || 0) * 0.2)).toLocaleString('vi-VN')} đ
+                    • {item.quantity_baby} em bé × {formatCurrency(item.price_baby ?? Math.round((item.price_adult || 0) * 0.2))}
                   </div>
                 )}
               </div>
@@ -118,11 +120,11 @@ const CheckoutSummaryCard = ({
             {/* Thành tiền tour */}
             <div
               className="d-flex justify-content-between align-items-center mt-2 pt-2"
-              style={{ borderTop: '1px solid #e2e8f0' }}
+              style={{ borderTop: '1px solid var(--cust-border)' }}
             >
-              <span style={{ fontSize: '13px', fontWeight: 600, color: '#64748b' }}>Thành tiền:</span>
-              <span style={{ fontWeight: 800, fontSize: '14.5px', color: '#ea580c' }}>
-                {(item.item_total || 0).toLocaleString('vi-VN')} đ
+              <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--cust-muted)' }}>Thành tiền:</span>
+              <span className="tabular-nums" style={{ fontWeight: 800, fontSize: '0.9375rem', color: 'var(--cust-primary)' }}>
+                {formatCurrency(item.item_total || 0)}
               </span>
             </div>
           </div>
@@ -146,39 +148,42 @@ const CheckoutSummaryCard = ({
           {onRecommendCoupon && !appliedCoupon && (
             <button
               type="button"
-              className="btn btn-link p-0 text-decoration-none"
-              style={{ fontSize: '12px', color: '#ea580c', fontWeight: 700, cursor: 'pointer' }}
+              className="btn btn-link p-0 d-inline-flex align-items-center gap-1"
+              style={{ fontSize: '0.75rem', fontWeight: 700 }}
               onClick={onRecommendCoupon}
               title="Tìm mã giảm giá tiết kiệm nhất cho đơn này"
             >
-              ⚡ Gợi ý mã tốt nhất
+              <Sparkles size={13} aria-hidden="true" />
+              <span>Gợi ý mã tốt nhất</span>
             </button>
           )}
         </div>
 
         {appliedCoupon ? (
-          <div className="d-flex justify-content-between align-items-center bg-white p-2 rounded border">
-            <div>
-              <span className="badge bg-success me-2">{appliedCoupon}</span>
-              <span style={{ fontSize: '12.5px', color: '#16a34a', fontWeight: 600 }}>
-                Giảm: -{discount.toLocaleString('vi-VN')} đ
+          <div className="d-flex justify-content-between align-items-center bg-white p-2 rounded border gap-2">
+            <div className="d-flex align-items-center gap-2 flex-wrap">
+              <StatusBadge tone="success" variant="tag">{appliedCoupon}</StatusBadge>
+              <span className="tabular-nums" style={{ fontSize: '0.8125rem', color: 'var(--cust-success-text)', fontWeight: 600 }}>
+                Giảm: -{formatCurrency(discount)}
               </span>
             </div>
             <button
               type="button"
               className="btn btn-sm btn-outline-danger"
-              style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '4px' }}
               onClick={onRemoveCoupon}
               title="Xóa mã giảm giá"
             >
-              ✕ Bỏ mã
+              <X size={13} aria-hidden="true" />
+              <span>Bỏ mã</span>
             </button>
           </div>
         ) : (
           <div className="d-flex gap-2">
             <input
               type="text"
+              className="form-control form-control-sm"
               placeholder="VD: TOURMUAHE2024"
+              aria-label="Nhập mã giảm giá"
               value={couponCode}
               onChange={(e) => setCouponCode && setCouponCode(e.target.value)}
               onKeyDown={(e) => {
@@ -187,18 +192,11 @@ const CheckoutSummaryCard = ({
                   if (onApplyCoupon) onApplyCoupon();
                 }
               }}
-              style={{
-                flex: 1,
-                padding: '7px 10px',
-                border: '1px solid #cbd5e1',
-                borderRadius: '6px',
-                fontSize: '12.5px',
-              }}
+              style={{ fontFamily: 'var(--cust-font-mono)' }}
             />
             <button
               type="button"
-              className="btn btn-dark btn-sm"
-              style={{ fontSize: '12.5px', padding: '6px 14px', borderRadius: '6px', fontWeight: 600 }}
+              className="btn btn-secondary btn-sm flex-shrink-0"
               onClick={onApplyCoupon}
               disabled={!couponCode.trim()}
             >
@@ -222,61 +220,63 @@ const CheckoutSummaryCard = ({
       </div>
 
       {/* Chi tiết thanh toán */}
-      <div className="d-flex justify-content-between mb-2" style={{ fontSize: '14px', color: '#64748b' }}>
+      <div className="d-flex justify-content-between mb-2 tabular-nums" style={{ fontSize: '0.875rem', color: 'var(--cust-muted)' }}>
         <span>Tạm tính:</span>
-        <span style={{ fontWeight: 700, color: '#1e293b' }}>{subtotal.toLocaleString('vi-VN')} đ</span>
+        <span style={{ fontWeight: 700, color: 'var(--cust-text)' }}>{formatCurrency(subtotal)}</span>
       </div>
 
       {discount > 0 && (
-        <div className="d-flex justify-content-between mb-2" style={{ fontSize: '14px', color: '#16a34a' }}>
+        <div className="d-flex justify-content-between mb-2 tabular-nums" style={{ fontSize: '0.875rem', color: 'var(--cust-success-text)' }}>
           <span>Giảm giá ({appliedCoupon}):</span>
-          <span style={{ fontWeight: 700 }}>-{discount.toLocaleString('vi-VN')} đ</span>
+          <span style={{ fontWeight: 700 }}>-{formatCurrency(discount)}</span>
         </div>
       )}
 
       <div
-        className="d-flex justify-content-between pt-3 mb-2"
-        style={{ borderTop: '1px solid #e2e8f0', fontSize: '15px' }}
+        className="d-flex justify-content-between pt-3 mb-2 tabular-nums"
+        style={{ borderTop: '1px solid var(--cust-border)', fontSize: '0.9375rem' }}
       >
-        <span style={{ fontWeight: 700, color: '#1e293b' }}>Tổng đơn hàng:</span>
-        <span style={{ fontWeight: 800, fontSize: '17px', color: '#1e293b' }}>
-          {(totalAmount || 0).toLocaleString('vi-VN')} đ
+        <span style={{ fontWeight: 700, color: 'var(--cust-text)' }}>Tổng đơn hàng:</span>
+        <span style={{ fontWeight: 800, fontSize: '1.0625rem', color: 'var(--cust-text)' }}>
+          {formatCurrency(totalAmount || 0)}
         </span>
       </div>
 
       {/* Hiển thị số tiền thực tế cần thanh toán ngay */}
       {isDeposit ? (
-        <div className="deposit-info-box mb-4">
-          <div>🧾 Mức thanh toán: <strong>Đặt cọc 30%</strong></div>
-          <div className="mt-1">Thanh toán ngay: <span className="deposit-pay-now">{depositAmount.toLocaleString('vi-VN')} đ</span></div>
-          <div className="deposit-remaining">Còn lại: {remainingAmount.toLocaleString('vi-VN')} đ — hạn thanh toán đủ trước D-16</div>
+        <div className="deposit-info-box mb-4 tabular-nums">
+          <div className="d-flex align-items-center gap-1">
+            <Receipt size={15} style={{ color: 'var(--cust-primary-text)' }} aria-hidden="true" />
+            <span>Mức thanh toán: <strong>Đặt cọc 30%</strong></span>
+          </div>
+          <div className="mt-1">Thanh toán ngay: <span className="deposit-pay-now">{formatCurrency(depositAmount)}</span></div>
+          <div className="deposit-remaining">Còn lại: {formatCurrency(remainingAmount)} — hạn thanh toán đủ trước D-16</div>
         </div>
       ) : (
-        <div className="d-flex justify-content-between mb-4 pt-2" style={{ fontSize: '16px' }}>
-          <span style={{ fontWeight: 800, color: '#1e293b' }}>Thanh toán ngay:</span>
-          <span style={{ fontWeight: 900, fontSize: '20px', color: '#ea580c' }}>
-            {amountToPay.toLocaleString('vi-VN')} đ
+        <div className="d-flex justify-content-between mb-4 pt-2 tabular-nums" style={{ fontSize: '1rem' }}>
+          <span style={{ fontWeight: 800, color: 'var(--cust-text)' }}>Thanh toán ngay:</span>
+          <span style={{ fontWeight: 800, fontSize: '1.25rem', color: 'var(--cust-primary)' }}>
+            {formatCurrency(amountToPay)}
           </span>
         </div>
       )}
 
       <button
         type="submit"
-        className="checkout-btn-submit"
+        className="btn btn-primary checkout-btn-submit"
         disabled={submitting || selectedCartItems.length === 0 || !canBook}
-        style={!canBook ? { background: '#94a3b8', cursor: 'not-allowed' } : {}}
       >
         {submitting ? (
           <span className="d-flex align-items-center justify-content-center gap-2">
             <Spinner animation="border" size="sm" />
-            Đang xử lý đơn...
+            <span>Đang xử lý đơn...</span>
           </span>
         ) : !canBook ? (
           'Không thể đặt tour (còn dưới 5 ngày)'
         ) : isDeposit ? (
-          `Đặt Cọc ${depositAmount.toLocaleString('vi-VN')} đ Ngay`
+          `Đặt cọc ${formatCurrency(depositAmount)} ngay`
         ) : (
-          'Xác Nhận Đặt Tour'
+          'Xác nhận đặt tour'
         )}
       </button>
 

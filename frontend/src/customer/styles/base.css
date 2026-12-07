@@ -1,0 +1,141 @@
+/* ==========================================================================
+   TourGo Customer Base Styles — Scope chặt trong .customer-root
+   - Không dùng selector toàn cục (*, body, a, button, ul) để tránh rò rỉ sang Admin.
+   - Đảm bảo trợ năng: :focus-visible cam, ::selection cam nhạt, prefers-reduced-motion.
+   ========================================================================== */
+
+.customer-root {
+  min-height: 100vh;
+  background-color: var(--cust-bg-page);
+  color: var(--cust-text);
+  font-family: var(--cust-font-family);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.customer-root *,
+.customer-root *::before,
+.customer-root *::after {
+  box-sizing: border-box;
+}
+
+.customer-root ::selection {
+  background: var(--cust-primary-ring);
+  color: var(--cust-text);
+}
+
+/* Link mặc định trong Customer — dùng :where() để giữ specificity thấp (0,1,0), không đè Footer/Header/FloatingBar */
+.customer-root :where(a:not(.btn):not(.nav-link):not(.dropdown-item)) {
+  color: var(--cust-primary-text);
+  text-decoration: none;
+  transition: color var(--cust-transition-fast);
+}
+
+.customer-root :where(a:not(.btn):not(.nav-link):not(.dropdown-item):hover) {
+  color: var(--cust-primary-text-strong);
+}
+
+/* Vòng focus toàn cục cho điều hướng bàn phím (WCAG 2.2 AA) */
+.customer-root a:focus-visible,
+.customer-root button:focus-visible,
+.customer-root input:focus-visible,
+.customer-root select:focus-visible,
+.customer-root textarea:focus-visible,
+.customer-root [tabindex]:focus-visible {
+  outline: 2px solid var(--cust-primary);
+  outline-offset: 2px;
+}
+
+/* Số dạng bảng — bắt buộc cho giá tiền, bảng giá, giỏ hàng, thanh toán, đồng hồ đếm ngược */
+.customer-root .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hỗ trợ đọc đoạn văn dài (Tin tức / Chính sách / Mô tả) */
+.customer-root .cust-prose {
+  max-width: 720px;
+  line-height: 1.75;
+  color: var(--cust-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.customer-root .cust-prose a {
+  text-decoration: underline;
+}
+
+/* Tiện ích cắt dòng & hiệu ứng ảnh */
+.customer-root .hover-orange:hover {
+  color: var(--cust-primary-text);
+}
+
+.customer-root .line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.customer-root .line-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.customer-root .article-card {
+  border-radius: var(--cust-radius-lg);
+  border: 1px solid var(--cust-border);
+  box-shadow: var(--cust-shadow-sm);
+  transition: transform var(--cust-transition-normal), box-shadow var(--cust-transition-normal);
+}
+
+.customer-root .article-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--cust-shadow-md);
+}
+
+.customer-root .article-card-img {
+  transition: transform var(--cust-transition-slow);
+}
+
+.customer-root .article-card:hover .article-card-img {
+  transform: scale(1.04);
+}
+
+.customer-root .hover-zoom {
+  transition: transform var(--cust-transition-slow);
+}
+
+.customer-root .hover-zoom:hover {
+  transform: scale(1.03);
+}
+
+.customer-root .cust-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Tôn trọng cài đặt giảm chuyển động của hệ điều hành (áp dụng toàn phân hệ Customer) */
+@media (prefers-reduced-motion: reduce) {
+  .customer-root *,
+  .customer-root *::before,
+  .customer-root *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
+  }
+}

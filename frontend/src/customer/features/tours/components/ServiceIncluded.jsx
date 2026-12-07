@@ -9,7 +9,7 @@ const DEFAULT_INCLUDED = [
 ];
 
 const DEFAULT_EXCLUDED = [
-  'Thuế VAT (nếu quý khách có nhu cầu xuất hóa đơn)',
+  'Thuế VAT (nếu bạn có nhu cầu xuất hóa đơn)',
   'Chi phí ăn uống và phát sinh cá nhân ngoài chương trình',
   'Tiền tip (bồi dưỡng) cho lái xe và hướng dẫn viên',
   'Phụ thu phòng đơn (nếu có yêu cầu)',

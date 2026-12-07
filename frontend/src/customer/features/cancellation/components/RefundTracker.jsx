@@ -1,21 +1,19 @@
-import { Badge } from 'react-bootstrap';
+import StatusBadge from '../../../shared/components/StatusBadge';
+import { formatCurrency, formatDateTime } from '../../../shared/utils/formatters';
 
 const CANCEL_STATUS_LABEL = {
-  PENDING_REVIEW: { text: 'Chờ nhân viên tiếp nhận', bg: 'warning', textDark: true },
-  REVIEWED: { text: 'Đã kiểm tra · Chờ duyệt', bg: 'info', textDark: false },
-  APPROVED: { text: 'Đã phê duyệt hủy', bg: 'success', textDark: false },
-  REJECTED: { text: 'Yêu cầu bị từ chối', bg: 'danger', textDark: false },
+  PENDING_REVIEW: { text: 'Chờ nhân viên tiếp nhận', tone: 'warning' },
+  REVIEWED: { text: 'Đã kiểm tra · Chờ duyệt', tone: 'info' },
+  APPROVED: { text: 'Đã phê duyệt hủy', tone: 'success' },
+  REJECTED: { text: 'Yêu cầu bị từ chối', tone: 'danger' },
 };
 
 const REFUND_STATUS_LABEL = {
-  PENDING: { text: 'Chờ xử lý hoàn tiền', bg: 'warning', textDark: true },
-  PROCESSING: { text: 'Đang chuyển khoản hoàn tiền', bg: 'info', textDark: false },
-  COMPLETED: { text: 'Đã hoàn tiền thành công', bg: 'success', textDark: false },
-  FAILED: { text: 'Hoàn tiền thất bại', bg: 'danger', textDark: false },
+  PENDING: { text: 'Chờ xử lý hoàn tiền', tone: 'warning' },
+  PROCESSING: { text: 'Đang chuyển khoản hoàn tiền', tone: 'info' },
+  COMPLETED: { text: 'Đã hoàn tiền thành công', tone: 'success' },
+  FAILED: { text: 'Hoàn tiền thất bại', tone: 'danger' },
 };
-
-const formatCurrency = (val) => `${Number(val || 0).toLocaleString('vi-VN')} đ`;
-const formatDateTime = (val) => (val ? new Date(val).toLocaleString('vi-VN') : '-');
 
 /**
  * Thanh theo dõi tiến trình hủy tour & hoàn tiền cho khách hàng (I.6 #7)
@@ -64,30 +62,14 @@ const RefundTracker = ({ cancellationRequests = [], refunds = [] }) => {
   const refundMeta = linkedRefund ? REFUND_STATUS_LABEL[linkedRefund.status] : null;
 
   return (
-    <div
-      style={{
-        background: '#ffffff',
-        borderRadius: '16px',
-        padding: '24px',
-        marginBottom: '20px',
-        border: '1px solid #e2e8f0',
-      }}
-    >
+    <div className="cust-card p-4 mb-4">
       <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-        <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#1e293b', margin: 0 }}>
-          Tiến Trình Hủy Tour &amp; Hoàn Tiền
+        <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--cust-text)', margin: 0 }}>
+          Tiến trình hủy tour &amp; hoàn tiền
         </h3>
         <div className="d-flex gap-2 flex-wrap">
-          {reqMeta && (
-            <Badge bg={reqMeta.bg} text={reqMeta.textDark ? 'dark' : undefined}>
-              {reqMeta.text}
-            </Badge>
-          )}
-          {refundMeta && (
-            <Badge bg={refundMeta.bg} text={refundMeta.textDark ? 'dark' : undefined}>
-              {refundMeta.text}
-            </Badge>
-          )}
+          {reqMeta && <StatusBadge tone={reqMeta.tone}>{reqMeta.text}</StatusBadge>}
+          {refundMeta && <StatusBadge tone={refundMeta.tone}>{refundMeta.text}</StatusBadge>}
         </div>
       </div>
 

@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { Card, Badge, Button, ProgressBar } from 'react-bootstrap';
+import { Card, Button, ProgressBar } from 'react-bootstrap';
+import { Check, Copy, ArrowRight } from 'lucide-react';
+import StatusBadge from '../../../shared/components/StatusBadge';
+import { formatCurrency, formatDate } from '../../../shared/utils/formatters';
 
 /**
  * CouponCard Component - Thẻ hiển thị thông tin từng mã giảm giá (Voucher)
@@ -50,105 +53,61 @@ const CouponCard = ({ coupon, onCopied, onUseNow }) => {
   const remainingUsages = usage_limit !== null ? Math.max(0, usage_limit - used_count) : null;
   const usageRatio = usage_limit ? Math.min(100, Math.round((used_count / usage_limit) * 100)) : null;
 
-  // Format ngày hết hạn
-  const formatDate = (dateString) => {
-    if (!dateString) return '';
-    try {
-      const d = new Date(dateString);
-      return d.toLocaleDateString('vi-VN', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-      });
-    } catch {
-      return dateString;
-    }
-  };
-
   return (
-    <Card
-      className="h-100 shadow-sm border-0 position-relative overflow-hidden"
-      style={{
-        borderRadius: '16px',
-        background: '#ffffff',
-        border: '1px solid #fed7aa',
-        transition: 'transform 0.2s ease, box-shadow 0.2s ease',
-      }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.transform = 'translateY(-4px)';
-        e.currentTarget.style.boxShadow = '0 10px 25px -5px rgba(234, 88, 12, 0.15)';
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.transform = 'translateY(0)';
-        e.currentTarget.style.boxShadow = '0 1px 3px 0 rgba(0, 0, 0, 0.1)';
-      }}
-    >
-      {/* Ruy-băng / Dải màu cam nổi bật phía trên */}
-      <div
-        style={{
-          height: '6px',
-          background: 'linear-gradient(90deg, #ea580c 0%, #f97316 50%, #fbbf24 100%)',
-        }}
-      />
+    <Card className="cust-card cust-card-interactive h-100 position-relative overflow-hidden">
+      {/* Dải nhấn màu cam thương hiệu phía trên */}
+      <div style={{ height: '5px', backgroundColor: 'var(--cust-primary)' }} />
 
       <Card.Body className="p-3 d-flex flex-column justify-content-between">
         <div>
           {/* Header thẻ: Badge % giảm & Hạn dùng */}
-          <div className="d-flex justify-content-between align-items-center mb-2">
+          <div className="d-flex justify-content-between align-items-center mb-2 gap-2">
             <div className="d-flex align-items-center gap-1 flex-wrap">
-              <Badge
-                bg="danger"
-                className="px-2 py-1 fs-6 fw-bold"
-                style={{
-                  backgroundColor: '#ea580c',
-                  borderRadius: '8px',
-                  letterSpacing: '0.5px',
-                }}
-              >
-                GIẢM {discount_percent}%
-              </Badge>
+              <StatusBadge tone="primary" variant="tag">
+                Giảm {discount_percent}%
+              </StatusBadge>
               {user_target === 'NEW_USER' && (
-                <Badge bg="success" style={{ fontSize: '11px', borderRadius: '6px' }}>
+                <StatusBadge tone="success" variant="tag">
                   Khách mới
-                </Badge>
+                </StatusBadge>
               )}
               {applies_to === 'CATEGORY' && (
-                <Badge bg="info" text="dark" style={{ fontSize: '11px', borderRadius: '6px' }}>
+                <StatusBadge tone="info" variant="tag">
                   {applicable_categories.includes('DOMESTIC') ? 'Trong nước' : 'Nước ngoài'}
-                </Badge>
+                </StatusBadge>
               )}
               {applies_to === 'SEASON' && (
-                <Badge bg="warning" text="dark" style={{ fontSize: '11px', borderRadius: '6px' }}>
+                <StatusBadge tone="warning" variant="tag">
                   Mùa {applicable_seasons.join('/')}
-                </Badge>
+                </StatusBadge>
               )}
             </div>
 
-            <span className="text-muted" style={{ fontSize: '12px' }}>
+            <span className="text-muted tabular-nums flex-shrink-0" style={{ fontSize: '0.75rem' }}>
               HSD: {formatDate(end_at)}
             </span>
           </div>
 
           {/* Hộp hiển thị Mã Code & Nút Copy */}
           <div
-            className="d-flex align-items-center justify-content-between p-2 mb-3"
+            className="d-flex align-items-center justify-content-between p-2 px-3 mb-3"
             style={{
-              backgroundColor: '#fff7ed',
-              borderRadius: '10px',
-              border: '1.5px dashed #f97316',
+              backgroundColor: 'var(--cust-primary-soft)',
+              borderRadius: 'var(--cust-radius-sm)',
+              border: '1.5px dashed var(--cust-primary)',
             }}
           >
             <div>
-              <div className="text-muted" style={{ fontSize: '11px', textTransform: 'uppercase' }}>
-                MÃ GIẢM GIÁ
+              <div className="text-muted" style={{ fontSize: '0.6875rem', fontWeight: 600 }}>
+                Mã giảm giá
               </div>
               <div
                 className="fw-bold"
                 style={{
-                  fontFamily: 'monospace',
-                  fontSize: '18px',
-                  color: '#c2410c',
-                  letterSpacing: '1px',
+                  fontFamily: 'var(--cust-font-mono)',
+                  fontSize: '1.0625rem',
+                  color: 'var(--cust-primary-text)',
+                  letterSpacing: '0.06em',
                 }}
               >
                 {code}
@@ -156,37 +115,34 @@ const CouponCard = ({ coupon, onCopied, onUseNow }) => {
             </div>
 
             <Button
-              variant={copied ? 'success' : 'outline-warning'}
+              variant={copied ? 'success' : 'outline-primary'}
               size="sm"
               onClick={handleCopyCode}
-              className="fw-bold px-3 py-1"
-              style={{
-                borderRadius: '8px',
-                fontSize: '12px',
-                ...(copied
-                  ? {}
-                  : {
-                      borderColor: '#ea580c',
-                      color: '#ea580c',
-                    }),
-              }}
+              className="d-inline-flex align-items-center gap-1 fw-semibold"
             >
-              {copied ? '✓ Đã chép' : 'Sao chép'}
+              {copied ? (
+                <>
+                  <Check size={14} aria-hidden="true" />
+                  <span>Đã chép</span>
+                </>
+              ) : (
+                <>
+                  <Copy size={14} aria-hidden="true" />
+                  <span>Sao chép</span>
+                </>
+              )}
             </Button>
           </div>
 
           {/* Mô tả coupon */}
           {description && (
             <p
-              className="text-dark mb-3"
+              className="mb-3 line-clamp-2"
               style={{
-                fontSize: '13px',
-                lineHeight: '1.4',
-                minHeight: '36px',
-                display: '-webkit-box',
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: 'vertical',
-                overflow: 'hidden',
+                fontSize: '0.8125rem',
+                lineHeight: 1.5,
+                minHeight: '38px',
+                color: 'var(--cust-text-secondary)',
               }}
             >
               {description}
@@ -195,24 +151,24 @@ const CouponCard = ({ coupon, onCopied, onUseNow }) => {
 
           {/* Điều kiện áp dụng */}
           <div
-            className="p-2 mb-3 rounded-2"
+            className="p-2 px-3 mb-3 rounded-2"
             style={{
-              backgroundColor: '#f8fafc',
-              fontSize: '12px',
-              color: '#475569',
+              backgroundColor: 'var(--cust-surface-subtle)',
+              fontSize: '0.75rem',
+              color: 'var(--cust-text-secondary)',
             }}
           >
             <div className="d-flex justify-content-between mb-1">
               <span>Đơn tối thiểu:</span>
-              <strong className="text-dark">
-                {min_order_amount ? `${min_order_amount.toLocaleString('vi-VN')} đ` : 'Không giới hạn'}
+              <strong className="tabular-nums" style={{ color: 'var(--cust-text)' }}>
+                {min_order_amount ? formatCurrency(min_order_amount) : 'Không giới hạn'}
               </strong>
             </div>
 
             <div className="d-flex justify-content-between">
               <span>Giảm tối đa:</span>
-              <strong className="text-dark">
-                {max_discount_amount ? `${max_discount_amount.toLocaleString('vi-VN')} đ` : 'Không giới hạn'}
+              <strong className="tabular-nums" style={{ color: 'var(--cust-text)' }}>
+                {max_discount_amount ? formatCurrency(max_discount_amount) : 'Không giới hạn'}
               </strong>
             </div>
           </div>
@@ -220,15 +176,18 @@ const CouponCard = ({ coupon, onCopied, onUseNow }) => {
           {/* Thanh hiển thị tiến độ lượt sử dụng (nếu có giới hạn) */}
           {usage_limit !== null && (
             <div className="mb-3">
-              <div className="d-flex justify-content-between align-items-center mb-1" style={{ fontSize: '11px' }}>
-                <span className="text-muted">Đã dùng: {used_count}/{usage_limit}</span>
-                <span className="fw-bold" style={{ color: remainingUsages <= 10 ? '#dc2626' : '#ea580c' }}>
+              <div className="d-flex justify-content-between align-items-center mb-1" style={{ fontSize: '0.75rem' }}>
+                <span className="text-muted tabular-nums">Đã dùng: {used_count}/{usage_limit}</span>
+                <span
+                  className="fw-semibold tabular-nums"
+                  style={{ color: remainingUsages <= 10 ? 'var(--cust-danger)' : 'var(--cust-primary-text)' }}
+                >
                   Còn {remainingUsages} lượt
                 </span>
               </div>
               <ProgressBar
                 now={usageRatio}
-                style={{ height: '5px', borderRadius: '4px' }}
+                style={{ height: '6px', borderRadius: 'var(--cust-radius-full)' }}
                 variant={usageRatio >= 85 ? 'danger' : 'warning'}
               />
             </div>
@@ -237,21 +196,16 @@ const CouponCard = ({ coupon, onCopied, onUseNow }) => {
 
         {/* Nút Dùng ngay */}
         <Button
-          variant="warning"
+          variant="primary"
           size="sm"
-          className="w-100 fw-bold py-2 mt-auto text-white shadow-sm"
-          style={{
-            backgroundColor: '#ea580c',
-            borderColor: '#ea580c',
-            borderRadius: '10px',
-            fontSize: '13px',
-          }}
+          className="w-100 mt-auto d-inline-flex align-items-center justify-content-center gap-2 py-2"
           onClick={() => {
             handleCopyCode();
             if (onUseNow) onUseNow(code);
           }}
         >
-          Lấy mã & Xem tour áp dụng →
+          <span>Lấy mã & xem tour áp dụng</span>
+          <ArrowRight size={15} aria-hidden="true" />
         </Button>
       </Card.Body>
     </Card>

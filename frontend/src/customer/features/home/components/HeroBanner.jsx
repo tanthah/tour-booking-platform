@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Container, Row, Col, Form, Button } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 
 const DEFAULT_BANNERS = [
   {
@@ -122,7 +122,8 @@ const HeroBanner = ({ banners = [] }) => {
                   <Col xs={12}>
                     <Form.Control
                       type="text"
-                      placeholder="📍 Bạn muốn đi đâu? (Hà Nội, Hạ Long, Đà Nẵng, Phú Quốc, Bangkok...)"
+                      placeholder="Bạn muốn đi đâu? (Hà Nội, Hạ Long, Đà Nẵng, Phú Quốc, Bangkok...)"
+                      aria-label="Điểm đến muốn tìm"
                       value={destination}
                       onChange={(e) => setDestination(e.target.value)}
                       className="hero-search-input"
@@ -133,18 +134,20 @@ const HeroBanner = ({ banners = [] }) => {
                     <Form.Select
                       value={guests}
                       onChange={(e) => setGuests(e.target.value)}
+                      aria-label="Số lượng khách"
                       className="hero-search-select"
                     >
-                      <option value="1">👤 Số lượng: 1 khách</option>
-                      <option value="2">👤 2 khách</option>
-                      <option value="4">👤 3 - 5 khách</option>
-                      <option value="10">👤 Trên 5 khách</option>
+                      <option value="1">Số lượng: 1 khách</option>
+                      <option value="2">2 khách</option>
+                      <option value="4">3 - 5 khách</option>
+                      <option value="10">Trên 5 khách</option>
                     </Form.Select>
                   </Col>
 
                   <Col md={5} xs={12}>
                     <Form.Control
                       type="date"
+                      aria-label="Ngày khởi hành"
                       value={departureDate}
                       onChange={(e) => setDepartureDate(e.target.value)}
                       className="hero-search-input"
@@ -152,9 +155,9 @@ const HeroBanner = ({ banners = [] }) => {
                   </Col>
 
                   <Col md={3} xs={12}>
-                    <Button type="submit" className="hero-search-btn w-100">
-                      <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>
-                      Tìm Kiếm
+                    <Button type="submit" variant="primary" className="hero-search-btn w-100">
+                      <Search size={18} aria-hidden="true" />
+                      <span>Tìm kiếm</span>
                     </Button>
                   </Col>
                 </Row>

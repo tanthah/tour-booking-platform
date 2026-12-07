@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import userService from '../api/auth.api';
 
 /**
@@ -166,19 +167,21 @@ const OtpVerification = ({ email, onVerifySuccess, onSwitchToLogin }) => {
         <p>
           Mã xác thực 6 số đã được gửi tới
           <br />
-          <strong style={{ color: '#667eea' }}>{email}</strong>
+          <strong className="auth-email-highlight">{email}</strong>
         </p>
       </div>
 
       {error && (
-        <div className="auth-alert error">
-          <span>⚠</span> {error}
+        <div className="auth-alert error" role="alert">
+          <AlertTriangle size={16} aria-hidden="true" />
+          <span>{error}</span>
         </div>
       )}
 
       {success && (
-        <div className="auth-alert success">
-          <span>✓</span> {success}
+        <div className="auth-alert success" role="status">
+          <CheckCircle2 size={16} aria-hidden="true" />
+          <span>{success}</span>
         </div>
       )}
 
@@ -227,15 +230,15 @@ const OtpVerification = ({ email, onVerifySuccess, onSwitchToLogin }) => {
         </div>
 
         <button type="submit" className="auth-submit-btn" disabled={loading || otp.join('').length !== 6 || !!success}>
-          {loading && <span className="spinner" />}
-          {loading ? 'Đang xác thực...' : 'Xác nhận'}
+          {loading && <span className="spinner" aria-hidden="true" />}
+          <span>{loading ? 'Đang xác thực...' : 'Xác nhận'}</span>
         </button>
       </form>
 
       <div className="auth-footer">
-        <span className="auth-link" onClick={onSwitchToLogin}>
+        <button type="button" className="auth-link" onClick={onSwitchToLogin}>
           Quay lại đăng nhập
-        </span>
+        </button>
       </div>
     </div>
   );

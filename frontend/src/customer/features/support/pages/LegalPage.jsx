@@ -3,6 +3,7 @@ import { Container, Tabs, Tab } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
 import supportService from '../api/support.api';
 import PageSectionsView from '../components/PageSectionsView';
+import CustomerBreadcrumb from '../../../shared/components/CustomerBreadcrumb';
 
 const LegalPage = ({ defaultTab = 'terms' }) => {
   const navigate = useNavigate();
@@ -38,13 +39,18 @@ const LegalPage = ({ defaultTab = 'terms' }) => {
   };
 
   return (
-    <Container className="py-5" style={{ maxWidth: '960px' }}>
-      <Tabs activeKey={activeTab} onSelect={handleSelect} className="mb-4">
-        <Tab eventKey="terms" title="Điều khoản sử dụng" />
-        <Tab eventKey="privacy" title="Chính sách bảo mật" />
-      </Tabs>
-      <PageSectionsView page={page} loading={loading} error={error} />
-    </Container>
+    <div style={{ backgroundColor: 'var(--cust-bg-page)', minHeight: '75vh', paddingTop: '16px' }}>
+      <CustomerBreadcrumb
+        items={[{ label: activeTab === 'privacy' ? 'Chính sách bảo mật' : 'Điều khoản sử dụng' }]}
+      />
+      <Container className="pt-2 pb-5" style={{ maxWidth: '960px' }}>
+        <Tabs activeKey={activeTab} onSelect={handleSelect} className="mb-4">
+          <Tab eventKey="terms" title="Điều khoản sử dụng" />
+          <Tab eventKey="privacy" title="Chính sách bảo mật" />
+        </Tabs>
+        <PageSectionsView page={page} loading={loading} error={error} />
+      </Container>
+    </div>
   );
 };
 

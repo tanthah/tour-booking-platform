@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Container, Spinner, Alert, Button } from 'react-bootstrap';
+import { useParams, useNavigate } from 'react-router-dom';
+import { Container } from 'react-bootstrap';
 import { ArrowLeft } from 'lucide-react';
 import {
   getMyCardDetail,
@@ -11,10 +11,15 @@ import EcardViewer from '../components/EcardViewer';
 import PersonalPhotoGrid from '../components/PersonalPhotoGrid';
 import PhotoLightbox from '../components/PhotoLightbox';
 import DownloadButton from '../components/DownloadButton';
+import CustomerBreadcrumb from '../../../shared/components/CustomerBreadcrumb';
+import LoadingState from '../../../shared/components/LoadingState';
+import ErrorState from '../../../shared/components/ErrorState';
+import { useCustomerFeedback } from '../../../shared/hooks/useCustomerFeedback';
 
 function SouvenirCardViewPage() {
   const { identifier } = useParams();
   const navigate = useNavigate();
+  const { showError } = useCustomerFeedback();
 
   const [loading, setLoading] = useState(true);
   const [cardData, setCardData] = useState(null);
@@ -74,7 +79,7 @@ function SouvenirCardViewPage() {
         document.body.removeChild(a);
       }
     } catch (err) {
-      window.alert(err?.message || 'Lỗi khi tải ảnh');
+      showError(err?.message || 'Lỗi khi tải ảnh. Vui lòng thử lại.');
     }
   };
 
@@ -83,34 +88,25 @@ function SouvenirCardViewPage() {
       setDownloadingZip(true);
       await downloadPersonalAlbumZip(identifier);
     } catch (err) {
-      window.alert(err?.message || 'Lỗi khi nén tải bộ ảnh ZIP');
+      showError(err?.message || 'Lỗi khi nén tải bộ ảnh ZIP. Vui lòng thử lại.');
     } finally {
       setDownloadingZip(false);
     }
   };
 
   if (loading) {
-    return (
-      <div
-        className="d-flex flex-column justify-content-center align-items-center py-5"
-        style={{ minHeight: '60vh' }}
-      >
-        <Spinner animation="border" style={{ color: '#ea580c' }} />
-        <div className="mt-3 text-muted fw-semibold">Đang chuẩn bị thiệp kỷ niệm của bạn...</div>
-      </div>
-    );
+    return <LoadingState message="Đang chuẩn bị thiệp kỷ niệm của bạn..." minHeight="60vh" />;
   }
 
   if (error || !cardData) {
     return (
-      <Container className="py-5 text-center">
-        <Alert variant="danger" className="mx-auto" style={{ maxWidth: '540px' }}>
-          <h5>Không thể truy cập thiệp kỷ niệm</h5>
-          <p className="mb-3">{error || 'Thiệp không tồn tại hoặc bạn không có quyền xem.'}</p>
-          <Button as={Link} to="/ho-so-ca-nhan?tab=souvenirs" variant="outline-danger" size="sm">
-            Quay lại danh sách thiệp của tôi
-          </Button>
-        </Alert>
+      <Container className="py-5">
+        <ErrorState
+          title="Không thể truy cập thiệp kỷ niệm"
+          message={error || 'Thiệp không tồn tại hoặc bạn không có quyền xem.'}
+          actionTo="/ho-so-ca-nhan?tab=souvenirs"
+          actionLabel="Quay lại danh sách thiệp của tôi"
+        />
       </Container>
     );
   }
@@ -118,26 +114,35 @@ function SouvenirCardViewPage() {
   const { card } = cardData;
 
   return (
-    <div style={{ backgroundColor: '#f8fafc', minHeight: '100vh', paddingBottom: '80px' }}>
+    <div style={{ backgroundColor: 'var(--cust-bg-page)', minHeight: '100vh', paddingTop: '16px', paddingBottom: '80px' }}>
+      <CustomerBreadcrumb
+        items={[
+          { label: 'Hồ sơ cá nhân', to: '/ho-so-ca-nhan' },
+          { label: 'Thiệp kỷ niệm', to: '/ho-so-ca-nhan?tab=souvenirs' },
+          { label: card?.tour_info?.tour_name || 'Chi tiết thiệp' },
+        ]}
+      />
+
       <div
         style={{
-          backgroundColor: '#fff',
-          borderBottom: '1px solid #e2e8f0',
+          backgroundColor: 'var(--cust-surface)',
+          borderBottom: '1px solid var(--cust-border)',
           padding: '12px 0',
           position: 'sticky',
-          top: '72px',
-          zIndex: 100,
+          top: 'var(--cust-sticky-offset)',
+          zIndex: 'var(--cust-z-sticky)',
         }}
       >
         <Container className="d-flex justify-content-between align-items-center flex-wrap gap-2">
           <button
+            type="button"
             onClick={() => navigate('/ho-so-ca-nhan?tab=souvenirs')}
             style={{
               background: 'none',
               border: 'none',
-              color: '#ea580c',
+              color: 'var(--cust-primary-text)',
               fontWeight: 600,
-              fontSize: '14px',
+              fontSize: '0.875rem',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
@@ -145,7 +150,7 @@ function SouvenirCardViewPage() {
               padding: 0,
             }}
           >
-            <ArrowLeft size={18} /> Danh sách thiệp
+            <ArrowLeft size={18} aria-hidden="true" /> Danh sách thiệp
           </button>
 
           {card.allow_download && personalPhotos.length > 0 && (

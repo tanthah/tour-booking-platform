@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Container, Spinner } from 'react-bootstrap';
+import { Container } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -13,6 +13,7 @@ import {
   Plane,
   Sun,
 } from 'lucide-react';
+import LoadingState from '../../../shared/components/LoadingState';
 import SectionHeader from './SectionHeader';
 
 const DESTINATION_ICONS = [Compass, Landmark, Plane, Building2, Sun, Globe];
@@ -102,12 +103,11 @@ const FeaturedDestinations = ({ destinations = [], loading = false }) => {
           icon={<MapPin size={20} />}
           iconTone="orange"
           title="Khám phá điểm đến"
+          subtitle="Chọn ngay những địa danh du lịch nổi bật trong nước và quốc tế"
         />
 
         {loading ? (
-          <div className="text-center py-4">
-            <Spinner animation="border" variant="warning" />
-          </div>
+          <LoadingState message="Đang tải điểm đến..." minHeight="140px" />
         ) : destinationCards.length > 0 ? (
           <div className="home-category-carousel">
             {destScrollState.canPrev && (

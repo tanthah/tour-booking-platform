@@ -1,4 +1,7 @@
-import { Spinner, Alert } from 'react-bootstrap';
+import LoadingState from '../../../shared/components/LoadingState';
+import ErrorState from '../../../shared/components/ErrorState';
+import EmptyState from '../../../shared/components/EmptyState';
+import { formatDate } from '../../../shared/utils/formatters';
 
 const MAJOR_HEADING_RE = /^([IVXLCDM]+\)|[IVXLCDM]+\.\s|\d+\)\s|\d+\.\s)/;
 const BULLET_RE = /^(•|-|\+)\s+/;
@@ -13,25 +16,29 @@ const renderDocumentText = (text) => {
     if (MAJOR_HEADING_RE.test(line)) {
       const isRoman = /^[IVXLCDM]+(\)|\.)/.test(line);
       return (
-        <h5
+        <h2
           key={idx}
-          className={isRoman ? 'fw-bold text-dark mt-4 mb-2' : 'fw-semibold text-dark mt-3 mb-2'}
-          style={{ fontSize: isRoman ? '1.1rem' : '1rem' }}
+          className={isRoman ? 'fw-bold mt-4 mb-2' : 'fw-semibold mt-3 mb-2'}
+          style={{ fontSize: isRoman ? '1.125rem' : '1rem', color: 'var(--cust-text)' }}
         >
           {line}
-        </h5>
+        </h2>
       );
     }
     if (BULLET_RE.test(line)) {
       return (
-        <div key={idx} className="d-flex align-items-start gap-2 mb-2 ps-2 text-secondary" style={{ lineHeight: 1.75 }}>
-          <span className="fw-bold text-dark">•</span>
+        <div
+          key={idx}
+          className="d-flex align-items-start gap-2 mb-2 ps-2"
+          style={{ lineHeight: 1.75, color: 'var(--cust-text-secondary)' }}
+        >
+          <span className="fw-bold" style={{ color: 'var(--cust-primary)' }}>•</span>
           <span>{line.replace(BULLET_RE, '')}</span>
         </div>
       );
     }
     return (
-      <p key={idx} className="mb-2 text-secondary" style={{ lineHeight: 1.75 }}>
+      <p key={idx} className="mb-2" style={{ lineHeight: 1.75, color: 'var(--cust-text-secondary)' }}>
         {line}
       </p>
     );
@@ -40,19 +47,20 @@ const renderDocumentText = (text) => {
 
 const PageSectionsView = ({ page, loading, error }) => {
   if (loading) {
-    return (
-      <div className="text-center py-5">
-        <Spinner animation="border" variant="primary" />
-      </div>
-    );
+    return <LoadingState message="Đang tải nội dung..." />;
   }
 
   if (error) {
-    return <Alert variant="danger">{error}</Alert>;
+    return <ErrorState title="Không thể tải nội dung" message={error} />;
   }
 
   if (!page) {
-    return <Alert variant="warning">Nội dung trang hiện chưa khả dụng.</Alert>;
+    return (
+      <EmptyState
+        title="Nội dung hiện chưa khả dụng"
+        description="Thông tin cho mục này đang được cập nhật. Vui lòng quay lại sau."
+      />
+    );
   }
 
   const documentText =
@@ -61,24 +69,26 @@ const PageSectionsView = ({ page, loading, error }) => {
       : (page.sections || []).map((s) => `${s.heading}\n${s.body}`).join('\n\n');
 
   return (
-    <article className="bg-white rounded-3 shadow-sm p-4 p-md-5 border">
+    <article className="cust-card p-4 p-md-5">
       <header className="border-bottom pb-3 mb-4">
-        <h1 className="fw-bold mb-2" style={{ fontSize: '1.85rem' }}>
+        <h1 className="fw-bold mb-2" style={{ fontSize: '1.85rem', color: 'var(--cust-text)' }}>
           {page.title}
         </h1>
         {page.subtitle && (
-          <p className="text-muted mb-2" style={{ fontSize: '1.02rem', lineHeight: 1.6 }}>
+          <p className="text-muted mb-2" style={{ fontSize: '1rem', lineHeight: 1.6 }}>
             {page.subtitle}
           </p>
         )}
         {page.updated_at && (
-          <small className="text-secondary">
-            Cập nhật lần cuối: {new Date(page.updated_at).toLocaleDateString('vi-VN')}
+          <small className="text-muted tabular-nums">
+            Cập nhật lần cuối: {formatDate(page.updated_at)}
           </small>
         )}
       </header>
 
-      <div style={{ fontSize: '0.98rem' }}>{renderDocumentText(documentText)}</div>
+      <div className="cust-prose" style={{ fontSize: '0.975rem' }}>
+        {renderDocumentText(documentText)}
+      </div>
     </article>
   );
 };

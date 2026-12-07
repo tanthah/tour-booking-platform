@@ -10,13 +10,14 @@ const CountdownTimer = ({ remainingSeconds, label = 'Mã QR sẽ hết hạn sau
 
   return (
     <div className="mb-3">
-      {label && <div style={{ fontSize: '0.85rem', color: '#64748b' }}>{label}</div>}
+      {label && <div style={{ fontSize: '0.8125rem', color: 'var(--cust-muted)' }}>{label}</div>}
       <div
+        className="tabular-nums"
         style={{
           fontSize: '1.5rem',
           fontWeight: 700,
-          color: isWarning ? '#dc2626' : '#2563eb',
-          fontFamily: 'monospace',
+          color: isWarning ? 'var(--cust-danger)' : 'var(--cust-secondary)',
+          fontFamily: 'var(--cust-font-mono)',
         }}
       >
         {formatSeconds(remainingSeconds)}

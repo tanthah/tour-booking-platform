@@ -57,9 +57,9 @@ const OrderReviewModal = ({ reviewTarget, onClose, onSubmitted }) => {
   };
 
   return (
-    <Modal show={Boolean(reviewTarget)} onHide={() => !submittingReview && onClose?.()} centered>
+    <Modal show={Boolean(reviewTarget)} onHide={() => !submittingReview && onClose?.()} centered className="customer-root">
       <Modal.Header closeButton>
-        <Modal.Title style={{ fontSize: '17px', fontWeight: 700 }}>
+        <Modal.Title>
           Đánh giá chuyến đi
         </Modal.Title>
       </Modal.Header>
@@ -144,9 +144,8 @@ const OrderReviewModal = ({ reviewTarget, onClose, onSubmitted }) => {
           </Button>
           <Button
             type="submit"
-            variant="warning"
+            variant="primary"
             size="sm"
-            className="text-white fw-semibold"
             disabled={submittingReview}
           >
             {submittingReview ? 'Đang gửi...' : 'Gửi đánh giá'}

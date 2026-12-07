@@ -14,6 +14,7 @@ import {
   Ban,
 } from 'lucide-react';
 import FavoriteButton from '../../wishlist/components/FavoriteButton';
+import { formatCurrency, formatDate, formatTime, formatDateTime } from '../../../shared/utils/formatters';
 
 const getRemainingSlots = (dep) => {
   if (!dep) return 0;
@@ -71,16 +72,16 @@ const TourBookingCard = ({
   return (
     <div className="tour-booking-card">
       <h3 className="tour-booking-title">
-        <Calendar size={20} />
-        <span>Chuyến Đi Của Bạn</span>
+        <Calendar size={20} aria-hidden="true" />
+        <span>Chuyến đi của bạn</span>
       </h3>
 
       {/* 1. LỊCH KHỞI HÀNH */}
       <div className="tour-departure-schedule mb-3">
         <div className="d-flex justify-content-between align-items-center mb-2">
           <h4 className="tour-departure-heading m-0">
-            <Calendar size={16} className="text-warning me-1" />
-            Lịch Khởi Hành
+            <Calendar size={16} style={{ color: 'var(--cust-primary)' }} aria-hidden="true" />
+            <span>Lịch khởi hành</span>
           </h4>
           <span className="tour-departure-count-pill">
             {openDepartures.length} đợt còn chỗ
@@ -96,8 +97,8 @@ const TourBookingCard = ({
               const isLow = isDepartureLowSeat(dep);
               const depDate = new Date(dep.start_datetime || dep.departure_date);
               const dayOfWeek = depDate.toLocaleDateString('vi-VN', { weekday: 'short' });
-              const dateStr = depDate.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
-              const timeStr = depDate.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+              const dateStr = formatDate(depDate);
+              const timeStr = formatTime(depDate);
               const meetingPoint = dep.meeting_point || dep.meeting_point_address;
 
               return (
@@ -111,14 +112,15 @@ const TourBookingCard = ({
                       <div className="d-flex align-items-center gap-1 flex-wrap">
                         <span className="tour-departure-weekday">{dayOfWeek}</span>
                         <strong className="tour-departure-date">{dateStr}</strong>
-                        <span className="text-muted" style={{ fontSize: '12px' }}>({timeStr})</span>
+                        <span className="text-muted tabular-nums" style={{ fontSize: '0.75rem' }}>({timeStr})</span>
                         {isSelected && isAvailable && (
-                          <CheckCircle2 size={14} className="text-success" />
+                          <CheckCircle2 size={14} className="text-success" aria-hidden="true" />
                         )}
                       </div>
                       {meetingPoint && (
                         <div className="tour-departure-subinfo text-truncate" title={meetingPoint}>
-                          📍 Tập trung: {meetingPoint}
+                          <MapPin size={12} aria-hidden="true" />
+                          <span>Tập trung: {meetingPoint}</span>
                         </div>
                       )}
                     </div>
@@ -137,8 +139,8 @@ const TourBookingCard = ({
             })}
           </div>
         ) : (
-          <div className="alert alert-warning py-2 px-3 m-0" style={{ fontSize: '12.5px' }}>
-            Hiện chưa có đợt khởi hành nào. Quý khách vui lòng liên hệ tư vấn.
+          <div className="alert alert-warning py-2 px-3 m-0" style={{ fontSize: '0.8125rem' }}>
+            Hiện chưa có đợt khởi hành nào. Bạn vui lòng liên hệ tư vấn để được hỗ trợ.
           </div>
         )}
 
@@ -158,9 +160,7 @@ const TourBookingCard = ({
                     onClick={() => setSelectedDeparture(alternativeDeparture)}
                   >
                     Chọn ngày còn chỗ gần nhất (
-                    {new Date(
-                      alternativeDeparture.start_datetime || alternativeDeparture.departure_date
-                    ).toLocaleDateString('vi-VN')}
+                    {formatDate(alternativeDeparture.start_datetime || alternativeDeparture.departure_date)}
                     )
                   </button>
                 )}
@@ -229,11 +229,8 @@ const TourBookingCard = ({
               <span className="tour-booking-info-label">
                 <Clock size={14} /> Thời gian bắt đầu:
               </span>
-              <strong className="tour-booking-info-val">
-                {new Date(selectedDeparture.start_datetime || selectedDeparture.departure_date).toLocaleString('vi-VN', {
-                  dateStyle: 'short',
-                  timeStyle: 'short',
-                })}
+              <strong className="tour-booking-info-val tabular-nums">
+                {formatDateTime(selectedDeparture.start_datetime || selectedDeparture.departure_date)}
               </strong>
             </div>
             {(selectedDeparture.meeting_point || selectedDeparture.meeting_point_address) && (
@@ -256,7 +253,7 @@ const TourBookingCard = ({
 
       {/* 3. BỘ CHỌN SỐ LƯỢNG HÀNH KHÁCH */}
       <div className="mb-3">
-        <div className="tour-booking-pax-heading">Số Lượng Hành Khách</div>
+        <div className="tour-booking-pax-heading">Số lượng hành khách</div>
 
         {[
           {
@@ -315,8 +312,8 @@ const TourBookingCard = ({
               </button>
             </div>
 
-            <span className="tour-booking-pax-price">
-              {row.qty} x {row.price.toLocaleString('vi-VN')} đ
+            <span className="tour-booking-pax-price tabular-nums">
+              {row.qty} × {formatCurrency(row.price)}
             </span>
           </div>
         ))}
@@ -325,46 +322,47 @@ const TourBookingCard = ({
       {/* 4. TỔNG CỘNG VÀ NÚT HÀNH ĐỘNG */}
       <div className="tour-booking-total-row">
         <span className="tour-booking-total-label">Tổng cộng:</span>
-        <span className="tour-booking-total">{totalPrice.toLocaleString('vi-VN')} đ</span>
+        <span className="tour-booking-total tabular-nums">{formatCurrency(totalPrice)}</span>
       </div>
 
       <div className="d-flex gap-2 mt-3 align-items-center">
         <FavoriteButton tour={tour} className="tour-booking-wishlist-btn" />
 
         <Button
+          variant="primary"
           onClick={handleBuyNow}
-          className="tour-booking-buy-btn flex-grow-1 d-flex justify-content-center align-items-center gap-2 m-0"
+          className="tour-booking-buy-btn flex-grow-1 m-0"
           disabled={!selectedIsBookable || isBusy}
         >
-          <CreditCard size={17} />
+          <CreditCard size={17} aria-hidden="true" />
           <span>
             {!selectedDeparture
-              ? 'Chọn Ngày Khởi Hành'
+              ? 'Chọn ngày khởi hành'
               : selectedIsFull
-              ? 'Đã Hết Chỗ — Chọn Ngày Khác'
+              ? 'Đã hết chỗ — chọn ngày khác'
               : buyingNow
               ? 'Đang chuyển...'
               : 'Thanh toán ngay'}
           </span>
-          {selectedIsBookable && !buyingNow && <ArrowRight size={16} />}
+          {selectedIsBookable && !buyingNow && <ArrowRight size={16} aria-hidden="true" />}
         </Button>
       </div>
 
       <button
         type="button"
         onClick={handleAddToCart}
-        className="tour-booking-cart-btn mt-2"
+        className="cust-btn-blue-outline tour-booking-cart-btn mt-2"
         disabled={!selectedIsBookable || isBusy}
       >
-        <ShoppingCart size={17} />
+        <ShoppingCart size={17} aria-hidden="true" />
         <span>
           {selectedIsFull
-            ? 'Vui Lòng Chọn Ngày Khác'
+            ? 'Vui lòng chọn ngày khác'
             : addingToCart
             ? 'Đang thêm...'
             : isAddedToCart
-            ? 'Đã Thêm Vào Giỏ Hàng'
-            : 'Thêm Vào Giỏ Hàng'}
+            ? 'Đã thêm vào giỏ hàng'
+            : 'Thêm vào giỏ hàng'}
         </span>
       </button>
     </div>

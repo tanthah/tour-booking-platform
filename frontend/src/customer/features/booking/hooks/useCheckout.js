@@ -13,10 +13,13 @@ import {
   checkDepositEligibility,
 } from '../components/checkoutHelpers';
 import { createZaloPayPayment } from '../../payment/api/payment.api';
+import { useCustomerFeedback } from '../../../shared/hooks/useCustomerFeedback';
+import { formatCurrency } from '../../../shared/utils/formatters';
 
 export const useCheckout = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const { showWarning } = useCustomerFeedback();
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -47,7 +50,7 @@ export const useCheckout = () => {
   useEffect(() => {
     const token = getCustomerToken();
     if (!token) {
-      alert('Vui lòng đăng nhập để tiến hành đặt tour.');
+      showWarning('Vui lòng đăng nhập để tiến hành đặt tour.');
       navigate('/gio-hang');
       return;
     }
@@ -88,7 +91,7 @@ export const useCheckout = () => {
     };
 
     initCheckout();
-  }, [location.state, navigate]);
+  }, [location.state, navigate, showWarning]);
 
   const handleCustomerInfoChange = (field, value) => {
     setCustomerInfo((prev) => {
@@ -169,7 +172,7 @@ export const useCheckout = () => {
       const data = await validateAndApplyCoupon(axiosClient, { code, subtotal, selectedCartItems });
       setDiscount(data.discountAmount || 0);
       setAppliedCoupon(code);
-      setCouponMessage(`Áp dụng "${code}" (-${data.coupon?.discount_percent}%) thành công! Giảm ${(data.discountAmount || 0).toLocaleString('vi-VN')} đ`);
+      setCouponMessage(`Áp dụng "${code}" (-${data.coupon?.discount_percent}%) thành công! Giảm ${formatCurrency(data.discountAmount || 0)}`);
       setCouponError(false);
     } catch (err) {
       setDiscount(0);
@@ -187,7 +190,7 @@ export const useCheckout = () => {
         setCouponCode(b.code);
         setDiscount(b.discount_amount || 0);
         setAppliedCoupon(b.code);
-        setCouponMessage(`Đã áp dụng mã tốt nhất "${b.code}" (-${b.discount_percent}%). Giảm ${(b.discount_amount || 0).toLocaleString('vi-VN')} đ`);
+        setCouponMessage(`Đã áp dụng mã tốt nhất "${b.code}" (-${b.discount_percent}%). Giảm ${formatCurrency(b.discount_amount || 0)}`);
         setCouponError(false);
       } else {
         setCouponMessage('Chưa có mã giảm giá phù hợp cho tour trong đơn.');

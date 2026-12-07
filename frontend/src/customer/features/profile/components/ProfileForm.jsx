@@ -146,17 +146,7 @@ export default function ProfileForm({ email, formData, loading, onChange, onSubm
         </Row>
 
         <div className="text-end">
-          <Button
-            type="submit"
-            disabled={loading}
-            style={{
-              backgroundColor: '#ea580c',
-              borderColor: '#ea580c',
-              fontWeight: 600,
-              padding: '10px 24px',
-              borderRadius: '8px',
-            }}
-          >
+          <Button type="submit" variant="primary" disabled={loading}>
             {loading ? <Spinner size="sm" animation="border" /> : 'Lưu thay đổi'}
           </Button>
         </div>

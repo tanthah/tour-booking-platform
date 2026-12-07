@@ -55,7 +55,7 @@ const ItineraryTimeline = ({ itinerary = [] }) => (
       <div className="text-center py-5 text-muted">
         <Calendar size={36} className="text-warning mb-2" />
         <p style={{ fontSize: '14px' }}>
-          Lịch trình chi tiết đang được cập nhật. Quý khách vui lòng liên hệ tư vấn viên để nhận lộ trình cụ thể.
+          Lịch trình chi tiết đang được cập nhật. Bạn vui lòng liên hệ tư vấn viên để nhận lộ trình cụ thể.
         </p>
       </div>
     )}

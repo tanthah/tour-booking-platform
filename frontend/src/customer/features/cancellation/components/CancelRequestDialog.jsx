@@ -14,10 +14,18 @@ const CancelRequestDialog = ({
   cancelling,
 }) => {
   return (
-    <Modal show={show} onHide={onHide} centered size="md">
-      <Modal.Header closeButton>
-        <Modal.Title style={{ fontSize: '17px', fontWeight: 700 }}>
-          Gửi Yêu Cầu Hủy Tour
+    <Modal
+      show={show}
+      onHide={() => !cancelling && onHide?.()}
+      centered
+      size="md"
+      backdrop={cancelling ? 'static' : true}
+      keyboard={!cancelling}
+      className="customer-root"
+    >
+      <Modal.Header closeButton={!cancelling}>
+        <Modal.Title>
+          Gửi yêu cầu hủy tour
         </Modal.Title>
       </Modal.Header>
       <Modal.Body style={{ fontSize: '14px' }}>
@@ -45,7 +53,7 @@ const CancelRequestDialog = ({
           Đóng
         </Button>
         <Button variant="danger" onClick={handleConfirmCancel} disabled={cancelling}>
-          {cancelling ? 'Đang gửi yêu cầu...' : 'Gửi Yêu Cầu Hủy'}
+          {cancelling ? 'Đang gửi yêu cầu...' : 'Gửi yêu cầu hủy'}
         </Button>
       </Modal.Footer>
     </Modal>

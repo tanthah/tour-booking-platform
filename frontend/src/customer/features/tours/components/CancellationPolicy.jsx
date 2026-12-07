@@ -32,10 +32,10 @@ const CancellationPolicy = ({ notes, specialConditions }) => (
       </h4>
       <ul style={{ margin: 0, paddingLeft: '22px', color: '#334155', fontSize: '14.5px', lineHeight: 1.8 }}>
         <li style={{ marginBottom: '8px' }}>
-          <strong>Giấy tờ tùy thân:</strong> Quý khách vui lòng mang theo Căn cước công dân hoặc Hộ chiếu gốc còn hạn trên 6 tháng. Trẻ em mang theo bản sao Giấy khai sinh.
+          <strong>Giấy tờ tùy thân:</strong> Bạn vui lòng mang theo Căn cước công dân hoặc Hộ chiếu gốc còn hạn trên 6 tháng. Trẻ em mang theo bản sao Giấy khai sinh.
         </li>
         <li style={{ marginBottom: '8px' }}>
-          <strong>Thời gian tập trung:</strong> Quý khách có mặt tại điểm đón trước giờ khởi hành tối thiểu 20–30 phút để chuẩn bị thủ tục xuất phát.
+          <strong>Thời gian tập trung:</strong> Bạn vui lòng có mặt tại điểm đón trước giờ khởi hành tối thiểu 20–30 phút để chuẩn bị thủ tục xuất phát.
         </li>
         <li style={{ marginBottom: '8px' }}>
           <strong>Chính sách hoàn hủy:</strong> Áp dụng theo quy chế đặt và hủy tour của công ty. Vui lòng liên hệ trung tâm hỗ trợ để nắm chi tiết từng mốc thời gian.

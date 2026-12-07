@@ -6,7 +6,9 @@ import AuthModal from '../features/auth/components/AuthModal';
 import useAuthModal from '../features/auth/hooks/useAuthModal';
 import apiClient from '../shared/lib/api-client';
 import ScrollToTop from '../shared/components/ScrollToTop';
-import NotificationToast from '../features/notifications/components/NotificationToast';
+import CustomerToastHost from '../shared/components/CustomerToastHost';
+import ConfirmDialog from '../shared/components/ConfirmDialog';
+import { useCustomerFeedback } from '../shared/hooks/useCustomerFeedback';
 import CustomerProviders from './providers';
 import CustomerRouter from './router';
 import {
@@ -14,6 +16,25 @@ import {
   clearCustomerSession,
 } from '../shared/constants/storageKeys';
 import '../styles/index.css';
+
+function CustomerFeedbackOverlays() {
+  const { confirmState, resolveConfirm } = useCustomerFeedback();
+  return (
+    <>
+      <CustomerToastHost />
+      <ConfirmDialog
+        show={Boolean(confirmState?.show)}
+        title={confirmState?.title}
+        description={confirmState?.description}
+        confirmText={confirmState?.confirmText}
+        cancelText={confirmState?.cancelText}
+        variant={confirmState?.variant}
+        onClose={() => resolveConfirm(false)}
+        onConfirm={() => resolveConfirm(true)}
+      />
+    </>
+  );
+}
 
 /**
  * Root Component của phân hệ Khách hàng (tách biệt hoàn toàn khỏi AdminApp).
@@ -58,7 +79,7 @@ export default function CustomerApp() {
   }, []);
 
   return (
-    <>
+    <div className="customer-root">
       <ScrollToTop />
       <CustomerProviders user={user}>
         <Header
@@ -68,10 +89,10 @@ export default function CustomerApp() {
           onLogout={handleLogout}
           settings={settings}
         />
-        <NotificationToast />
-        <div style={{ paddingTop: '102px', minHeight: 'calc(100vh - 350px)' }}>
+        <CustomerFeedbackOverlays />
+        <main className="customer-main">
           <CustomerRouter user={user} setUser={setUser} settings={settings} />
-        </div>
+        </main>
         <FloatingSocialBar settings={settings} />
         <Footer settings={settings} />
       </CustomerProviders>
@@ -84,6 +105,6 @@ export default function CustomerApp() {
         onSwitchView={switchView}
         onLoginSuccess={handleLoginSuccess}
       />
-    </>
+    </div>
   );
 }

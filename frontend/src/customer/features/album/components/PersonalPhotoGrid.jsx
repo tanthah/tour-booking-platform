@@ -1,28 +1,27 @@
-import { Row, Col, Badge } from 'react-bootstrap';
+import { Row, Col } from 'react-bootstrap';
 import { Heart, Download, Lock } from 'lucide-react';
+import StatusBadge from '../../../shared/components/StatusBadge';
 
 function PersonalPhotoGrid({ photos = [], allowDownload = true, onOpenLightbox, onDownloadPhoto }) {
   return (
     <div style={{ marginBottom: '48px' }}>
       <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
         <div>
-          <div className="d-flex align-items-center gap-2">
-            <Heart size={22} color="#ec4899" fill="#ec4899" />
-            <h3 style={{ fontSize: '20px', fontWeight: 800, color: '#1e293b', margin: 0 }}>
-              Khoảnh Khắc Của Riêng Bạn
-            </h3>
-            <Badge bg="danger" pill style={{ fontSize: '12px' }}>
-              {photos.length} ảnh
-            </Badge>
+          <div className="d-flex align-items-center gap-2 flex-wrap">
+            <Heart size={22} color="#ec4899" fill="#ec4899" aria-hidden="true" />
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--cust-text)', margin: 0 }}>
+              Khoảnh khắc của riêng bạn
+            </h2>
+            <StatusBadge tone="danger">{photos.length} ảnh</StatusBadge>
           </div>
-          <p className="text-muted mb-0 mt-1 d-flex align-items-center gap-1" style={{ fontSize: '13px' }}>
-            <Lock size={13} /> Bộ ảnh riêng tư được chọn lọc và gắn riêng cho tài khoản của bạn.
+          <p className="text-muted mb-0 mt-1 d-flex align-items-center gap-1" style={{ fontSize: '0.8125rem' }}>
+            <Lock size={13} aria-hidden="true" /> Bộ ảnh riêng tư được chọn lọc và gắn riêng cho tài khoản của bạn.
           </p>
         </div>
       </div>
 
       {photos.length === 0 ? (
-        <div className="text-center py-5 bg-white rounded-4 text-muted shadow-sm">
+        <div className="cust-card text-center py-5 text-muted">
           Chưa có ảnh cá nhân nào được gắn cho thiệp này.
         </div>
       ) : (
@@ -33,15 +32,13 @@ function PersonalPhotoGrid({ photos = [], allowDownload = true, onOpenLightbox, 
                 style={{
                   position: 'relative',
                   height: '190px',
-                  borderRadius: '16px',
+                  borderRadius: 'var(--cust-radius-md)',
                   overflow: 'hidden',
-                  backgroundColor: '#e2e8f0',
+                  backgroundColor: 'var(--cust-surface-subtle)',
                   cursor: 'pointer',
-                  boxShadow: '0 4px 10px rgba(0,0,0,0.06)',
-                  transition: 'transform 0.2s',
+                  boxShadow: 'var(--cust-shadow-sm)',
+                  transition: 'transform 0.2s ease',
                 }}
-                onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.02)')}
-                onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1)')}
                 onClick={() => onOpenLightbox(photo, idx)}
               >
                 <img
@@ -65,7 +62,7 @@ function PersonalPhotoGrid({ photos = [], allowDownload = true, onOpenLightbox, 
                       left: '10px',
                       right: allowDownload ? '44px' : '10px',
                       color: '#fff',
-                      fontSize: '12px',
+                      fontSize: '0.75rem',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
@@ -77,8 +74,10 @@ function PersonalPhotoGrid({ photos = [], allowDownload = true, onOpenLightbox, 
 
                 {allowDownload && (
                   <button
+                    type="button"
                     onClick={(e) => onDownloadPhoto(e, photo)}
                     title="Tải ảnh này về máy"
+                    aria-label="Tải ảnh này về máy"
                     style={{
                       position: 'absolute',
                       bottom: '8px',
@@ -91,11 +90,11 @@ function PersonalPhotoGrid({ photos = [], allowDownload = true, onOpenLightbox, 
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: '#1e293b',
+                      color: 'var(--cust-text)',
                       boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
                     }}
                   >
-                    <Download size={14} />
+                    <Download size={14} aria-hidden="true" />
                   </button>
                 )}
               </div>

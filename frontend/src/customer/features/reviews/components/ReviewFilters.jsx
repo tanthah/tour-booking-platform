@@ -1,5 +1,6 @@
-import { Row, Col, Form, InputGroup, Button, Badge } from 'react-bootstrap';
+import { Row, Col, Form, InputGroup, Button } from 'react-bootstrap';
 import { Search, X, SlidersHorizontal } from 'lucide-react';
+import StatusBadge from '../../../shared/components/StatusBadge';
 
 /**
  * Thanh tìm kiếm tour, lọc theo mức sao (1–5) và sắp xếp cho trang /reviews
@@ -82,7 +83,7 @@ const ReviewFilters = ({
       {tourId && (
         <div className="mb-3 d-flex align-items-center gap-2 flex-wrap">
           <span className="small text-muted">Đang lọc theo tour:</span>
-          <Badge bg="warning" text="dark" className="d-inline-flex align-items-center gap-2 px-3 py-2 fw-semibold">
+          <StatusBadge tone="primary" className="px-3 py-1">
             <span>
               {selectedTour?.code ? `[${selectedTour.code}] ` : ''}
               {selectedTour?.title || tourId}
@@ -90,12 +91,12 @@ const ReviewFilters = ({
             <button
               type="button"
               onClick={onClearTourFilter}
-              className="btn btn-link p-0 border-0 text-dark d-inline-flex"
+              className="btn btn-link p-0 border-0 d-inline-flex ms-1"
               aria-label="Bỏ lọc theo tour"
             >
-              <X size={14} />
+              <X size={14} aria-hidden="true" />
             </button>
-          </Badge>
+          </StatusBadge>
         </div>
       )}
 
@@ -104,7 +105,7 @@ const ReviewFilters = ({
         <span className="small fw-semibold text-secondary me-1">Mức sao:</span>
         <button
           type="button"
-          className={`btn btn-sm ${rating === null ? 'btn-warning text-white fw-semibold' : 'btn-outline-secondary'}`}
+          className={`btn btn-sm ${rating === null ? 'btn-primary' : 'btn-outline-secondary'}`}
           onClick={() => onRatingChange(null)}
         >
           Tất cả ({totalReviews})
@@ -116,7 +117,7 @@ const ReviewFilters = ({
             <button
               key={star}
               type="button"
-              className={`btn btn-sm ${isActive ? 'btn-warning text-white fw-semibold' : 'btn-outline-secondary'}`}
+              className={`btn btn-sm ${isActive ? 'btn-primary' : 'btn-outline-secondary'}`}
               onClick={() => onRatingChange(star)}
             >
               {star} sao ({count})

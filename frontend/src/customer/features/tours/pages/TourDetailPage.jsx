@@ -1,18 +1,21 @@
 import { useState } from 'react';
-import { Container, Row, Col, Button, Spinner, Alert } from 'react-bootstrap';
-import { Link, useParams } from 'react-router-dom';
+import { Container, Row, Col } from 'react-bootstrap';
+import { useParams } from 'react-router-dom';
 import {
   MapPin,
   Calendar,
   Star,
   MessageSquare,
   ShieldCheck,
-  Home,
   Headphones,
   Briefcase,
   Phone,
 } from 'lucide-react';
 import useTourDetail from '../hooks/useTourDetail';
+import CustomerBreadcrumb from '../../../shared/components/CustomerBreadcrumb';
+import LoadingState from '../../../shared/components/LoadingState';
+import ErrorState from '../../../shared/components/ErrorState';
+import { formatDate } from '../../../shared/utils/formatters';
 import TourGallery from '../components/TourGallery';
 import DepartureCalendar from '../components/DepartureCalendar';
 import TourHighlightsSection from '../components/TourHighlightsSection';
@@ -53,26 +56,30 @@ const TourDetailPage = () => {
 
   if (loading) {
     return (
-      <div style={{ backgroundColor: '#ffffff', minHeight: '60vh' }} className="d-flex justify-content-center align-items-center">
-        <Spinner animation="border" variant="warning" />
+      <div className="tour-detail-page">
+        <LoadingState message="Đang tải thông tin tour..." minHeight="60vh" />
       </div>
     );
   }
 
   if (error || !tour) {
     return (
-      <Container className="py-5 text-center">
-        <Alert variant="danger">{error || 'Không tìm thấy tour yêu cầu.'}</Alert>
-        <Link to="/tour-trong-nuoc">
-          <Button variant="warning">Quay lại danh sách tour</Button>
-        </Link>
-      </Container>
+      <div className="tour-detail-page">
+        <Container className="py-5">
+          <ErrorState
+            title="Không tìm thấy tour"
+            message={error || 'Không tìm thấy tour yêu cầu.'}
+            actionTo="/tours"
+            actionLabel="Quay lại danh sách tour"
+          />
+        </Container>
+      </div>
     );
   }
 
   const galleryImages = [tour.main_image, ...(tour.gallery || [])].filter(Boolean);
   const selectedDepartureDateLabel = selectedDeparture
-    ? new Date(selectedDeparture.start_datetime || selectedDeparture.departure_date).toLocaleDateString('vi-VN')
+    ? formatDate(selectedDeparture.start_datetime || selectedDeparture.departure_date, 'Liên hệ')
     : 'Liên hệ';
   const totalReviews = reviewsData.stats?.totalReviews || 0;
   const hasReviews = totalReviews > 0;
@@ -80,17 +87,16 @@ const TourDetailPage = () => {
 
   return (
     <div className="tour-detail-page">
-      <div className="tour-detail-breadcrumb-wrap">
-        <div className="tour-breadcrumb-clean">
-          <Link to="/" className="d-inline-flex align-items-center gap-1"><Home size={13} /><span>Trang Chủ</span></Link>
-          <span className="mx-2 text-muted">/</span>
-          <Link to={tour.category === 'DOMESTIC' ? '/tour-trong-nuoc' : '/tour-nuoc-ngoai'}>
-            {tour.category === 'DOMESTIC' ? 'Tour Trong Nước' : 'Tour Nước Ngoài'}
-          </Link>
-          <span className="mx-2 text-muted">/</span>
-          <span className="text-dark fw-semibold">{tour.title}</span>
-        </div>
-      </div>
+      <CustomerBreadcrumb
+        boxed
+        items={[
+          {
+            label: tour.category === 'DOMESTIC' ? 'Tour trong nước' : 'Tour nước ngoài',
+            to: tour.category === 'DOMESTIC' ? '/tour-trong-nuoc' : '/tour-nuoc-ngoai',
+          },
+          { label: tour.title },
+        ]}
+      />
 
       <section className="tour-detail-banner">
         <img src={bannerDetailImg} alt={tour.title} className="tour-detail-banner-img" />
