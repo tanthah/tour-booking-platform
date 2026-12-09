@@ -56,17 +56,36 @@ class NewsCategoryService {
     const limitNum = Math.max(1, Math.min(100, Number(limit) || 20));
     const skip = (pageNum - 1) * limitNum;
 
-    const [categories, total] = await Promise.all([
+    const [categories, total, summaryAgg] = await Promise.all([
       ArticleCategory.find(filter)
         .sort({ created_at: -1 })
         .skip(skip)
         .limit(limitNum)
         .lean(),
       ArticleCategory.countDocuments(filter),
+      ArticleCategory.aggregate([
+        { $match: { deleted_at: null } },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: 1 },
+            active: { $sum: { $cond: [{ $eq: ['$is_active', true] }, 1, 0] } },
+            inactive: { $sum: { $cond: [{ $eq: ['$is_active', false] }, 1, 0] } },
+          },
+        },
+      ]),
     ]);
+
+    const rawSummary = summaryAgg[0] || {};
+    const summary = {
+      total: rawSummary.total || 0,
+      active: rawSummary.active || 0,
+      inactive: rawSummary.inactive || 0,
+    };
 
     return {
       categories,
+      summary,
       pagination: {
         page: pageNum,
         limit: limitNum,

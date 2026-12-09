@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Edit2, Trash2, Calendar, Eye, RefreshCw } from 'lucide-react';
+import { Plus, Edit2, Trash2, Calendar, Eye, RefreshCw, Map, CheckCircle, FileText, XCircle } from 'lucide-react';
 import axiosAdmin from '../../../shared/lib/api-client';
 import { parseAdminError, getErrorMessage, isCanceledError } from '../../../shared/lib/error-handler';
 import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
@@ -9,6 +9,7 @@ import {
   AdminPageHeader,
   AdminFilterBar,
   AdminDataTable,
+  AdminSummaryCards,
   StatusBadge,
   ActionButtons,
   ConfirmDialog,
@@ -35,6 +36,7 @@ function Tours() {
   const { showSuccess, showError } = useAdminFeedback();
 
   const [tours, setTours] = useState([]);
+  const [summary, setSummary] = useState({ total: 0, active: 0, draft: 0, inactive: 0, hot: 0 });
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -79,7 +81,19 @@ function Tours() {
         if (search.trim()) params.search = search.trim();
 
         const res = await axiosAdmin.get('/tours', { params, signal });
-        setTours(res.data?.tours || []);
+        const list = res.data?.tours || [];
+        setTours(list);
+        if (res.data?.summary) {
+          setSummary(res.data.summary);
+        } else {
+          setSummary({
+            total: res.data?.pagination?.total ?? list.length,
+            active: list.filter((t) => t.status === 'ACTIVE').length,
+            draft: list.filter((t) => t.status === 'DRAFT').length,
+            inactive: list.filter((t) => t.status === 'INACTIVE').length,
+            hot: list.filter((t) => t.is_hot).length,
+          });
+        }
         setPagination({
           total: res.data?.pagination?.total || 0,
           totalPages: res.data?.pagination?.totalPages || 1,
@@ -281,6 +295,61 @@ function Tours() {
             </Can>
           </>
         }
+      />
+
+      <AdminSummaryCards
+        loading={loading && tours.length === 0}
+        items={[
+          {
+            key: 'total',
+            label: 'Tổng số Tour',
+            value: summary.total,
+            subtext: summary.hot > 0 ? `${summary.hot} tour nổi bật (HOT)` : 'Toàn hệ thống',
+            icon: Map,
+            tone: 'primary',
+            active: statusFilter === '',
+            onClick: () => {
+              setStatusFilter('');
+              setPage(1);
+            },
+          },
+          {
+            key: 'active',
+            label: 'Đang hoạt động',
+            value: summary.active,
+            icon: CheckCircle,
+            tone: 'success',
+            active: statusFilter === 'ACTIVE',
+            onClick: () => {
+              setStatusFilter(statusFilter === 'ACTIVE' ? '' : 'ACTIVE');
+              setPage(1);
+            },
+          },
+          {
+            key: 'draft',
+            label: 'Bản nháp',
+            value: summary.draft,
+            icon: FileText,
+            tone: 'warning',
+            active: statusFilter === 'DRAFT',
+            onClick: () => {
+              setStatusFilter(statusFilter === 'DRAFT' ? '' : 'DRAFT');
+              setPage(1);
+            },
+          },
+          {
+            key: 'inactive',
+            label: 'Ngừng hoạt động',
+            value: summary.inactive,
+            icon: XCircle,
+            tone: 'danger',
+            active: statusFilter === 'INACTIVE',
+            onClick: () => {
+              setStatusFilter(statusFilter === 'INACTIVE' ? '' : 'INACTIVE');
+              setPage(1);
+            },
+          },
+        ]}
       />
 
       <AdminFilterBar

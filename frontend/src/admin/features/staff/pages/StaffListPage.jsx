@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Users,
   Crown,
+  CheckCircle2,
 } from 'lucide-react';
 import staffApi from '../api/staff.api';
 import rbacApi from '../../rbac/api/rbac.api';
@@ -21,6 +22,7 @@ import {
   AdminPageHeader,
   AdminFilterBar,
   AdminDataTable,
+  AdminSummaryCards,
   StatusBadge,
   ReasonDialog,
 } from '../../../shared/components';
@@ -39,6 +41,14 @@ export default function StaffListPage() {
   const { showSuccess, showError } = useAdminFeedback();
 
   const [items, setItems] = useState([]);
+  const [summary, setSummary] = useState({
+    total: 0,
+    active: 0,
+    locked: 0,
+    inactive: 0,
+    heads: 0,
+    admins: 0,
+  });
   const [departments, setDepartments] = useState([]);
   const [catalog, setCatalog] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -95,7 +105,20 @@ export default function StaffListPage() {
 
         const res = await staffApi.listStaff(params);
         if (!active) return;
-        setItems(res?.data?.items || []);
+        const list = res?.data?.items || [];
+        setItems(list);
+        if (res?.data?.summary) {
+          setSummary(res.data.summary);
+        } else {
+          setSummary({
+            total: res?.data?.pagination?.total ?? list.length,
+            active: list.filter((u) => u.status === 'ACTIVE').length,
+            locked: list.filter((u) => u.status === 'LOCKED').length,
+            inactive: list.filter((u) => u.status === 'INACTIVE').length,
+            heads: list.filter((u) => u.position === 'HEAD').length,
+            admins: list.filter((u) => u.role_id?.code === 'admin').length,
+          });
+        }
         setPagination(normalizePagination(res?.data?.pagination, { page, limit: 15 }));
       } catch (err) {
         if (!active || isCanceledError(err)) return;
@@ -279,6 +302,66 @@ export default function StaffListPage() {
             </Can>
           </>
         }
+      />
+
+      <AdminSummaryCards
+        loading={loading && items.length === 0}
+        items={[
+          {
+            key: 'total',
+            label: 'Tổng nhân sự',
+            value: summary.total,
+            subtext: summary.admins > 0 ? `Gồm ${summary.admins} Quản trị viên` : 'Toàn hệ thống',
+            icon: Users,
+            tone: 'primary',
+            active: statusFilter === '' && positionFilter === '',
+            onClick: () => {
+              setStatusFilter('');
+              setPositionFilter('');
+              setPage(1);
+            },
+          },
+          {
+            key: 'active',
+            label: 'Đang hoạt động',
+            value: summary.active,
+            icon: CheckCircle2,
+            tone: 'success',
+            active: statusFilter === 'ACTIVE' && positionFilter === '',
+            onClick: () => {
+              setPositionFilter('');
+              setStatusFilter(statusFilter === 'ACTIVE' ? '' : 'ACTIVE');
+              setPage(1);
+            },
+          },
+          {
+            key: 'heads',
+            label: 'Trưởng phòng',
+            value: summary.heads,
+            icon: Crown,
+            tone: 'purple',
+            active: positionFilter === 'HEAD',
+            onClick: () => {
+              setStatusFilter('');
+              setPositionFilter(positionFilter === 'HEAD' ? '' : 'HEAD');
+              setPage(1);
+            },
+          },
+          {
+            key: 'locked',
+            label: 'Bị khóa / Tạm ngưng',
+            value: summary.locked + summary.inactive,
+            subtext: `${summary.locked} bị khóa · ${summary.inactive} vô hiệu`,
+            icon: Lock,
+            tone: 'danger',
+            active: statusFilter === 'LOCKED',
+            onClick: () => {
+              setPositionFilter('');
+              setStatusFilter(statusFilter === 'LOCKED' ? '' : 'LOCKED');
+              setPage(1);
+            },
+          },
+        ]}
       />
 
       <AdminFilterBar

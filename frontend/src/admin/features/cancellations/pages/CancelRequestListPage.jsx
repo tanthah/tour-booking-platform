@@ -19,7 +19,7 @@ import {
   AdminPageHeader,
   AdminFilterBar,
   AdminDataTable,
-  StatCard,
+  AdminSummaryCards,
   StatusBadge,
 } from '../../../shared/components';
 import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
@@ -320,27 +320,63 @@ export default function CancelRequestListPage() {
         }
       />
 
-      <div className="admin-grid-4" style={{ marginBottom: '18px' }}>
-        <StatCard
-          label="Chờ kiểm tra (Bước 1)"
-          value={summary.pending_review}
-          icon={Clock}
-          tone="warning"
-        />
-        <StatCard
-          label="Đã kiểm tra · Chờ duyệt (Bước 2)"
-          value={summary.reviewed}
-          icon={ClipboardCheck}
-          tone="info"
-        />
-        <StatCard
-          label="Đã duyệt hủy"
-          value={summary.approved}
-          icon={CheckCircle2}
-          tone="success"
-        />
-        <StatCard label="Đã từ chối" value={summary.rejected} icon={XCircle} tone="danger" />
-      </div>
+      <AdminSummaryCards
+        loading={loading && items.length === 0}
+        items={[
+          {
+            key: 'pending_review',
+            label: 'Chờ kiểm tra (Bước 1)',
+            value: summary.pending_review,
+            icon: Clock,
+            tone: 'warning',
+            active: activeTab === 'CANCELLATIONS' && statusFilter === 'PENDING_REVIEW',
+            onClick: () => {
+              setActiveTab('CANCELLATIONS');
+              setStatusFilter(statusFilter === 'PENDING_REVIEW' ? '' : 'PENDING_REVIEW');
+              setCancelPage(1);
+            },
+          },
+          {
+            key: 'reviewed',
+            label: 'Đã kiểm tra · Chờ duyệt (Bước 2)',
+            value: summary.reviewed,
+            icon: ClipboardCheck,
+            tone: 'info',
+            active: activeTab === 'CANCELLATIONS' && statusFilter === 'REVIEWED',
+            onClick: () => {
+              setActiveTab('CANCELLATIONS');
+              setStatusFilter(statusFilter === 'REVIEWED' ? '' : 'REVIEWED');
+              setCancelPage(1);
+            },
+          },
+          {
+            key: 'approved',
+            label: 'Đã duyệt hủy',
+            value: summary.approved,
+            icon: CheckCircle2,
+            tone: 'success',
+            active: activeTab === 'CANCELLATIONS' && statusFilter === 'APPROVED',
+            onClick: () => {
+              setActiveTab('CANCELLATIONS');
+              setStatusFilter(statusFilter === 'APPROVED' ? '' : 'APPROVED');
+              setCancelPage(1);
+            },
+          },
+          {
+            key: 'rejected',
+            label: 'Đã từ chối',
+            value: summary.rejected,
+            icon: XCircle,
+            tone: 'danger',
+            active: activeTab === 'CANCELLATIONS' && statusFilter === 'REJECTED',
+            onClick: () => {
+              setActiveTab('CANCELLATIONS');
+              setStatusFilter(statusFilter === 'REJECTED' ? '' : 'REJECTED');
+              setCancelPage(1);
+            },
+          },
+        ]}
+      />
 
       <div className="admin-tabs" style={{ marginBottom: '16px' }}>
         <button

@@ -17,7 +17,7 @@ const STATUS_MAP = {
   resolved: { label: 'Đã xử lý', tone: 'success' },
 };
 
-const ContactManagementTab = () => {
+const ContactManagementTab = ({ onChanged }) => {
   const { showSuccess, showError } = useAdminFeedback();
 
   const [contacts, setContacts] = useState([]);
@@ -74,6 +74,7 @@ const ContactManagementTab = () => {
       showSuccess('Cập nhật trạng thái liên hệ thành công!');
       setSelected(null);
       setReloadKey((k) => k + 1);
+      onChanged?.();
     } catch (err) {
       const msg = parseAdminError(err, 'Cập nhật thất bại.').message;
       setSaveError(msg);

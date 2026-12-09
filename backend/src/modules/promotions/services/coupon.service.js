@@ -52,14 +52,46 @@ class CouponService {
       ];
     }
 
+    const now = new Date();
     const skip = (Number(page) - 1) * Number(limit);
-    const [coupons, total] = await Promise.all([
+    const [coupons, total, summaryAgg] = await Promise.all([
       Coupon.find(filter).sort({ created_at: -1 }).skip(skip).limit(Number(limit)).lean(),
       Coupon.countDocuments(filter),
+      Coupon.aggregate([
+        { $match: { deleted_at: null } },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: 1 },
+            active_valid: {
+              $sum: {
+                $cond: [
+                  { $and: [{ $eq: ['$status', 'ACTIVE'] }, { $gte: ['$end_at', now] }] },
+                  1,
+                  0,
+                ],
+              },
+            },
+            inactive: { $sum: { $cond: [{ $eq: ['$status', 'INACTIVE'] }, 1, 0] } },
+            expired: { $sum: { $cond: [{ $lt: ['$end_at', now] }, 1, 0] } },
+            total_used: { $sum: { $ifNull: ['$used_count', 0] } },
+          },
+        },
+      ]),
     ]);
+
+    const rawSummary = summaryAgg[0] || {};
+    const summary = {
+      total: rawSummary.total || 0,
+      active_valid: rawSummary.active_valid || 0,
+      inactive: rawSummary.inactive || 0,
+      expired: rawSummary.expired || 0,
+      total_used: rawSummary.total_used || 0,
+    };
 
     return {
       coupons,
+      summary,
       pagination: { page: Number(page), limit: Number(limit), total, totalPages: Math.ceil(total / Number(limit)) },
     };
   }

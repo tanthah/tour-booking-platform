@@ -7,11 +7,13 @@ import {
   RefreshCw,
   CheckCircle2,
   Clock,
+  Sparkles,
 } from 'lucide-react';
 import {
   AdminPageHeader,
   AdminFilterBar,
   AdminDataTable,
+  AdminSummaryCards,
   StatusBadge,
   ConfirmDialog,
 } from '../../../shared/components';
@@ -28,6 +30,12 @@ function SouvenirDepartures() {
 
   const [loading, setLoading] = useState(true);
   const [departures, setDepartures] = useState([]);
+  const [summary, setSummary] = useState({
+    total_departures: 0,
+    with_album: 0,
+    without_album: 0,
+    published_cards: 0,
+  });
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [search, setSearch] = useState('');
@@ -50,7 +58,19 @@ function SouvenirDepartures() {
         });
         if (!active) return;
         if (res?.success) {
-          setDepartures(res.data.items || []);
+          const list = res.data.items || [];
+          setDepartures(list);
+          if (res.data.summary) {
+            setSummary(res.data.summary);
+          } else {
+            const withAlbum = list.filter((d) => d.has_album).length;
+            setSummary({
+              total_departures: res.data.pagination?.total ?? list.length,
+              with_album: withAlbum,
+              without_album: list.length - withAlbum,
+              published_cards: list.reduce((sum, d) => sum + (d.published_cards_count || 0), 0),
+            });
+          }
           setPagination(normalizePagination(res.data.pagination, { page, limit: 10 }));
         }
       } catch (err) {
@@ -266,6 +286,40 @@ function SouvenirDepartures() {
             <span>Làm mới</span>
           </button>
         }
+      />
+
+      <AdminSummaryCards
+        loading={loading && departures.length === 0}
+        items={[
+          {
+            key: 'total',
+            label: 'Đợt khởi hành hoàn thành',
+            value: summary.total_departures,
+            icon: Camera,
+            tone: 'primary',
+          },
+          {
+            key: 'with_album',
+            label: 'Đã tạo Album',
+            value: summary.with_album,
+            icon: CheckCircle2,
+            tone: 'success',
+          },
+          {
+            key: 'without_album',
+            label: 'Chưa tạo Album',
+            value: summary.without_album,
+            icon: Clock,
+            tone: 'warning',
+          },
+          {
+            key: 'published',
+            label: 'Thiệp đã phát hành',
+            value: summary.published_cards,
+            icon: Sparkles,
+            tone: 'info',
+          },
+        ]}
       />
 
       <AdminFilterBar

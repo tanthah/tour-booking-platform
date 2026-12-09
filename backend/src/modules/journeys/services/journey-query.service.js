@@ -244,26 +244,37 @@ class JourneyQueryService {
   async getAssignedJourneys(staffUser, queryParams = {}) {
     const { status, date, from_date, to_date, search, page = 1, limit = 20 } = queryParams;
 
-    const filter = {
+    const baseFilter = {
       deleted_at: null,
       $or: [{ guide_id: staffUser._id }, { 'assigned_guides.guide_id': staffUser._id }],
     };
 
-    if (status && status !== 'ALL') {
-      filter.status = status;
-    }
-
-    const journeys = await TourJourney.find(filter)
+    const journeys = await TourJourney.find(baseFilter)
       .populate('tour_id', 'code title duration destination_location main_image')
       .populate('departure_id', 'start_datetime meeting_point total_slots booked_slots status')
       .populate('guide_id', 'full_name phone email avatar_url')
       .sort({ created_at: -1 })
       .lean();
 
+    const validJourneys = journeys.filter((j) => j.departure_id && j.tour_id);
+    const summary = {
+      total: validJourneys.length,
+      not_started: 0,
+      in_progress: 0,
+      completed: 0,
+      cancelled: 0,
+    };
+    for (const j of validJourneys) {
+      if (j.status === 'NOT_STARTED') summary.not_started += 1;
+      else if (j.status === 'IN_PROGRESS') summary.in_progress += 1;
+      else if (j.status === 'COMPLETED') summary.completed += 1;
+      else if (j.status === 'CANCELLED') summary.cancelled += 1;
+    }
+
     const todayLocal = toLocalDateStr(new Date());
 
-    const filtered = journeys.filter((j) => {
-      if (!j.departure_id || !j.tour_id) return false;
+    const filtered = validJourneys.filter((j) => {
+      if (status && status !== 'ALL' && j.status !== status) return false;
       const depLocal = toLocalDateStr(j.departure_id.start_datetime);
 
       if (date && depLocal !== date) return false;
@@ -310,6 +321,7 @@ class JourneyQueryService {
 
     return {
       items,
+      summary,
       pagination: {
         page: pageNum,
         limit: limitNum,

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, UserCheck, Eye, AlertTriangle, XCircle, RefreshCw, Compass } from 'lucide-react';
+import { Plus, UserCheck, Eye, AlertTriangle, XCircle, RefreshCw, Compass, Navigation, Clock, CheckCircle2 } from 'lucide-react';
 import {
   listAllJourneysAdmin,
   getAssignedJourneysStaff,
@@ -12,6 +12,7 @@ import AssignGuideModal from '../components/AssignGuideModal';
 import CreateJourneyModal from '../components/CreateJourneyModal';
 import {
   AdminPageHeader,
+  AdminSummaryCards,
   StatusBadge,
   LoadingState,
   ErrorState,
@@ -35,6 +36,14 @@ function JourneyList({ mode = 'auto' }) {
   const isAdminMode = mode === 'admin' || (mode === 'auto' && isAdminUser);
 
   const [journeys, setJourneys] = useState([]);
+  const [summary, setSummary] = useState({
+    total: 0,
+    not_started: 0,
+    in_progress: 0,
+    completed: 0,
+    cancelled: 0,
+    needs_attention: 0,
+  });
   const [guides, setGuides] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -86,11 +95,39 @@ function JourneyList({ mode = 'auto' }) {
           if (attentionOnly) params.attention_only = true;
           const listRes = await listAllJourneysAdmin(params);
           if (!active) return;
-          setJourneys(listRes?.data?.items || []);
+          const list = listRes?.data?.items || [];
+          setJourneys(list);
+          if (listRes?.data?.summary) {
+            setSummary(listRes.data.summary);
+          } else {
+            setSummary({
+              total: list.length,
+              not_started: list.filter((j) => j.status === 'NOT_STARTED').length,
+              in_progress: list.filter((j) => j.status === 'IN_PROGRESS').length,
+              completed: list.filter((j) => j.status === 'COMPLETED').length,
+              cancelled: list.filter((j) => j.status === 'CANCELLED').length,
+              needs_attention: list.filter(
+                (j) => j.alerts?.needs_attention || j.alerts?.has_schedule_changes,
+              ).length,
+            });
+          }
         } else {
           const res = await getAssignedJourneysStaff(params);
           if (!active) return;
-          setJourneys(res?.data?.items || []);
+          const list = res?.data?.items || [];
+          setJourneys(list);
+          if (res?.data?.summary) {
+            setSummary({ needs_attention: 0, ...res.data.summary });
+          } else {
+            setSummary({
+              total: list.length,
+              not_started: list.filter((j) => j.status === 'NOT_STARTED').length,
+              in_progress: list.filter((j) => j.status === 'IN_PROGRESS').length,
+              completed: list.filter((j) => j.status === 'COMPLETED').length,
+              cancelled: list.filter((j) => j.status === 'CANCELLED').length,
+              needs_attention: 0,
+            });
+          }
         }
       } catch (err) {
         if (!active || isCanceledError(err)) return;
@@ -149,6 +186,108 @@ function JourneyList({ mode = 'auto' }) {
               </button>
             )}
           </>
+        }
+      />
+
+      <AdminSummaryCards
+        loading={loading && journeys.length === 0}
+        items={
+          isAdminMode
+            ? [
+                {
+                  key: 'total',
+                  label: 'Tổng hành trình',
+                  value: summary.total,
+                  subtext:
+                    summary.not_started > 0 ? `${summary.not_started} chưa bắt đầu` : 'Toàn hệ thống',
+                  icon: Compass,
+                  tone: 'primary',
+                  active: statusFilter === 'ALL' && !attentionOnly,
+                  onClick: () => {
+                    setStatusFilter('ALL');
+                    setAttentionOnly(false);
+                  },
+                },
+                {
+                  key: 'in_progress',
+                  label: 'Đang diễn ra',
+                  value: summary.in_progress,
+                  icon: Navigation,
+                  tone: 'accent',
+                  active: statusFilter === 'IN_PROGRESS' && !attentionOnly,
+                  onClick: () => {
+                    setAttentionOnly(false);
+                    setStatusFilter(statusFilter === 'IN_PROGRESS' ? 'ALL' : 'IN_PROGRESS');
+                  },
+                },
+                {
+                  key: 'attention',
+                  label: 'Cần chú ý / Bất thường',
+                  value: summary.needs_attention,
+                  subtext: 'Chưa gán HDV, trễ giờ hoặc đổi lịch',
+                  icon: AlertTriangle,
+                  tone: 'danger',
+                  active: attentionOnly,
+                  onClick: () => {
+                    setStatusFilter('ALL');
+                    setAttentionOnly(!attentionOnly);
+                  },
+                },
+                {
+                  key: 'completed',
+                  label: 'Hoàn thành',
+                  value: summary.completed,
+                  subtext: summary.cancelled > 0 ? `${summary.cancelled} đã hủy` : '',
+                  icon: CheckCircle2,
+                  tone: 'success',
+                  active: statusFilter === 'COMPLETED' && !attentionOnly,
+                  onClick: () => {
+                    setAttentionOnly(false);
+                    setStatusFilter(statusFilter === 'COMPLETED' ? 'ALL' : 'COMPLETED');
+                  },
+                },
+              ]
+            : [
+                {
+                  key: 'total',
+                  label: 'Hành trình được giao',
+                  value: summary.total,
+                  icon: Compass,
+                  tone: 'primary',
+                  active: statusFilter === 'ALL',
+                  onClick: () => setStatusFilter('ALL'),
+                },
+                {
+                  key: 'not_started',
+                  label: 'Chưa bắt đầu',
+                  value: summary.not_started,
+                  icon: Clock,
+                  tone: 'warning',
+                  active: statusFilter === 'NOT_STARTED',
+                  onClick: () =>
+                    setStatusFilter(statusFilter === 'NOT_STARTED' ? 'ALL' : 'NOT_STARTED'),
+                },
+                {
+                  key: 'in_progress',
+                  label: 'Đang diễn ra',
+                  value: summary.in_progress,
+                  icon: Navigation,
+                  tone: 'accent',
+                  active: statusFilter === 'IN_PROGRESS',
+                  onClick: () =>
+                    setStatusFilter(statusFilter === 'IN_PROGRESS' ? 'ALL' : 'IN_PROGRESS'),
+                },
+                {
+                  key: 'completed',
+                  label: 'Hoàn thành',
+                  value: summary.completed,
+                  icon: CheckCircle2,
+                  tone: 'success',
+                  active: statusFilter === 'COMPLETED',
+                  onClick: () =>
+                    setStatusFilter(statusFilter === 'COMPLETED' ? 'ALL' : 'COMPLETED'),
+                },
+              ]
         }
       />
 

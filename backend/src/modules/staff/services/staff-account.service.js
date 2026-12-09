@@ -76,11 +76,15 @@ class StaffAccountService {
    * Danh sách tài khoản Nhân viên & Admin (tách riêng khỏi Khách hàng — FR-ST-02)
    */
   async listStaff({ page = 1, limit = 20, department_id, position, status, search } = {}) {
-    const customerRole = await Role.findOne({ code: 'customer' }).lean();
-    const filter = { deleted_at: null };
+    const [customerRole, adminRole] = await Promise.all([
+      Role.findOne({ code: 'customer' }).lean(),
+      Role.findOne({ code: 'admin' }).lean(),
+    ]);
+    const baseFilter = { deleted_at: null };
     if (customerRole) {
-      filter.role_id = { $ne: customerRole._id };
+      baseFilter.role_id = { $ne: customerRole._id };
     }
+    const filter = { ...baseFilter };
 
     if (department_id) filter.department_id = department_id;
     if (position) filter.position = position;
@@ -95,7 +99,7 @@ class StaffAccountService {
     const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10) || 20));
     const skip = (pageNum - 1) * limitNum;
 
-    const [users, total] = await Promise.all([
+    const [users, total, summaryAgg] = await Promise.all([
       User.find(filter)
         .populate('role_id', 'code name')
         .populate('department_id', 'code name is_active')
@@ -106,10 +110,37 @@ class StaffAccountService {
         .limit(limitNum)
         .lean(),
       User.countDocuments(filter),
+      User.aggregate([
+        { $match: baseFilter },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: 1 },
+            active: { $sum: { $cond: [{ $eq: ['$status', 'ACTIVE'] }, 1, 0] } },
+            locked: { $sum: { $cond: [{ $eq: ['$status', 'LOCKED'] }, 1, 0] } },
+            inactive: { $sum: { $cond: [{ $eq: ['$status', 'INACTIVE'] }, 1, 0] } },
+            heads: { $sum: { $cond: [{ $eq: ['$position', 'HEAD'] }, 1, 0] } },
+            admins: adminRole
+              ? { $sum: { $cond: [{ $eq: ['$role_id', adminRole._id] }, 1, 0] } }
+              : { $sum: 0 },
+          },
+        },
+      ]),
     ]);
+
+    const rawSummary = summaryAgg[0] || {};
+    const summary = {
+      total: rawSummary.total || 0,
+      active: rawSummary.active || 0,
+      locked: rawSummary.locked || 0,
+      inactive: rawSummary.inactive || 0,
+      heads: rawSummary.heads || 0,
+      admins: rawSummary.admins || 0,
+    };
 
     return {
       items: users,
+      summary,
       pagination: {
         page: pageNum,
         limit: limitNum,

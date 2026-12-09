@@ -158,21 +158,43 @@ class NewsWorkflowService {
     const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10) || 15));
     const skip = (pageNum - 1) * limitNum;
 
-    const [articles, total] = await Promise.all([
-      Article.find(filter)
-        .populate('category_id', 'name slug')
-        .populate('draft_version.category_id', 'name slug')
-        .populate('created_by', 'full_name email')
-        .populate('assigned_to', 'full_name email')
-        .sort({ 'draft_version.submitted_at': -1, submitted_at: -1 })
-        .skip(skip)
-        .limit(limitNum)
-        .lean(),
-      Article.countDocuments(filter),
-    ]);
+    const [articles, total, newArticlesCount, draftRevisionsCount, approvedWaitingCount] =
+      await Promise.all([
+        Article.find(filter)
+          .populate('category_id', 'name slug')
+          .populate('draft_version.category_id', 'name slug')
+          .populate('created_by', 'full_name email')
+          .populate('assigned_to', 'full_name email')
+          .sort({ 'draft_version.submitted_at': -1, submitted_at: -1 })
+          .skip(skip)
+          .limit(limitNum)
+          .lean(),
+        Article.countDocuments(filter),
+        Article.countDocuments({ deleted_at: null, status: 'PENDING_REVIEW' }),
+        Article.countDocuments({
+          deleted_at: null,
+          status: 'PUBLISHED',
+          'draft_version.status': 'PENDING_REVIEW',
+        }),
+        Article.countDocuments({
+          deleted_at: null,
+          $or: [
+            { status: 'APPROVED' },
+            { status: 'PUBLISHED', 'draft_version.status': 'APPROVED' },
+          ],
+        }),
+      ]);
+
+    const summary = {
+      total_pending: newArticlesCount + draftRevisionsCount,
+      new_articles: newArticlesCount,
+      draft_revisions: draftRevisionsCount,
+      approved_waiting_publish: approvedWaitingCount,
+    };
 
     return {
       articles,
+      summary,
       pagination: {
         page: pageNum,
         limit: limitNum,

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Inbox, RefreshCw } from 'lucide-react';
+import { Plus, Inbox, RefreshCw, FileText, CheckCircle2, Clock, Edit3 } from 'lucide-react';
 import newsApi from '../api/news.api';
 import ArticleTable from '../components/ArticleTable';
 import ArticleReviewActionModal from '../components/ArticleReviewActionModal';
@@ -9,6 +9,7 @@ import VersionCompare from '../components/VersionCompare';
 import {
   AdminPageHeader,
   AdminFilterBar,
+  AdminSummaryCards,
   ConfirmDialog,
 } from '../../../shared/components';
 import { usePermission } from '../../../shared/hooks/usePermission';
@@ -21,6 +22,15 @@ function ArticleManagement() {
   const { showSuccess, showError } = useAdminFeedback();
 
   const [articles, setArticles] = useState([]);
+  const [summary, setSummary] = useState({
+    total: 0,
+    published: 0,
+    pending_review: 0,
+    draft: 0,
+    changes_requested: 0,
+    approved: 0,
+    archived: 0,
+  });
   const [categories, setCategories] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
@@ -71,7 +81,21 @@ function ArticleManagement() {
           category_id: categoryId,
         });
         if (!active) return;
-        setArticles(res.data?.articles || []);
+        const list = res.data?.articles || [];
+        setArticles(list);
+        if (res.data?.summary) {
+          setSummary(res.data.summary);
+        } else {
+          setSummary({
+            total: res.data?.pagination?.total ?? list.length,
+            published: list.filter((a) => a.status === 'PUBLISHED').length,
+            pending_review: list.filter((a) => a.status === 'PENDING_REVIEW').length,
+            draft: list.filter((a) => a.status === 'DRAFT').length,
+            changes_requested: list.filter((a) => a.status === 'CHANGES_REQUESTED').length,
+            approved: list.filter((a) => a.status === 'APPROVED').length,
+            archived: list.filter((a) => a.status === 'ARCHIVED').length,
+          });
+        }
         setPagination(normalizePagination(res.data?.pagination, { page, limit: 10 }));
       } catch (err) {
         if (!active || isCanceledError(err)) return;
@@ -171,6 +195,66 @@ function ArticleManagement() {
             )}
           </>
         }
+      />
+
+      <AdminSummaryCards
+        loading={loading && articles.length === 0}
+        items={[
+          {
+            key: 'total',
+            label: 'Tổng bài viết',
+            value: summary.total,
+            subtext: summary.approved > 0 ? `${summary.approved} đã duyệt chờ đăng` : 'Toàn hệ thống',
+            icon: FileText,
+            tone: 'primary',
+            active: status === '',
+            onClick: () => {
+              setStatus('');
+              setPage(1);
+            },
+          },
+          {
+            key: 'published',
+            label: 'Đã xuất bản',
+            value: summary.published,
+            icon: CheckCircle2,
+            tone: 'success',
+            active: status === 'PUBLISHED',
+            onClick: () => {
+              setStatus(status === 'PUBLISHED' ? '' : 'PUBLISHED');
+              setPage(1);
+            },
+          },
+          {
+            key: 'pending',
+            label: 'Chờ duyệt',
+            value: summary.pending_review,
+            icon: Clock,
+            tone: 'warning',
+            active: status === 'PENDING_REVIEW',
+            onClick: () => {
+              setStatus(status === 'PENDING_REVIEW' ? '' : 'PENDING_REVIEW');
+              setPage(1);
+            },
+          },
+          {
+            key: 'draft',
+            label: 'Bản nháp & Cần sửa',
+            value: summary.draft + summary.changes_requested,
+            subtext:
+              summary.changes_requested > 0
+                ? `${summary.changes_requested} bài cần chỉnh sửa`
+                : 'Đang soạn thảo',
+            icon: Edit3,
+            tone: 'neutral',
+            active: status === 'DRAFT' || status === 'CHANGES_REQUESTED',
+            onClick: () => {
+              const target = summary.changes_requested > 0 ? 'CHANGES_REQUESTED' : 'DRAFT';
+              setStatus(status === target ? '' : target);
+              setPage(1);
+            },
+          },
+        ]}
       />
 
       <AdminFilterBar

@@ -1,12 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Edit2, Trash2, RefreshCw } from 'lucide-react';
+import { Plus, Edit2, Trash2, RefreshCw, Grid, CheckCircle, FolderTree, EyeOff } from 'lucide-react';
 import axiosAdmin from '../../../shared/lib/api-client';
 import { parseAdminError, getErrorMessage } from '../../../shared/lib/error-handler';
 import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
 import {
   AdminPageHeader,
   AdminDataTable,
+  AdminSummaryCards,
   StatusBadge,
   ActionButtons,
   ConfirmDialog,
@@ -27,6 +28,7 @@ function Categories() {
   const { showSuccess, showError } = useAdminFeedback();
 
   const [categories, setCategories] = useState([]);
+  const [summary, setSummary] = useState({ total: 0, active: 0, inactive: 0, root: 0, child: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -37,7 +39,20 @@ function Categories() {
       setLoading(true);
       setError(null);
       const res = await axiosAdmin.get(API_URL);
-      setCategories(res.data?.categories || res.data || []);
+      const list = res.data?.categories || res.data || [];
+      setCategories(list);
+      if (res.data?.summary) {
+        setSummary(res.data.summary);
+      } else {
+        const rootCount = list.filter((c) => !c.parent_id).length;
+        setSummary({
+          total: list.length,
+          active: list.filter((c) => c.status === 'ACTIVE').length,
+          inactive: list.filter((c) => c.status === 'INACTIVE').length,
+          root: rootCount,
+          child: list.length - rootCount,
+        });
+      }
     } catch (err) {
       setError(parseAdminError(err, 'Không thể tải danh sách danh mục'));
     } finally {
@@ -172,6 +187,41 @@ function Categories() {
             </button>
           </>
         }
+      />
+
+      <AdminSummaryCards
+        loading={loading && categories.length === 0}
+        items={[
+          {
+            key: 'total',
+            label: 'Tổng danh mục',
+            value: summary.total,
+            icon: Grid,
+            tone: 'primary',
+          },
+          {
+            key: 'active',
+            label: 'Đang hoạt động',
+            value: summary.active,
+            icon: CheckCircle,
+            tone: 'success',
+          },
+          {
+            key: 'root',
+            label: 'Danh mục gốc',
+            value: summary.root,
+            subtext: `${summary.child} danh mục con`,
+            icon: FolderTree,
+            tone: 'info',
+          },
+          {
+            key: 'inactive',
+            label: 'Ngừng hoạt động',
+            value: summary.inactive,
+            icon: EyeOff,
+            tone: 'neutral',
+          },
+        ]}
       />
 
       <AdminDataTable

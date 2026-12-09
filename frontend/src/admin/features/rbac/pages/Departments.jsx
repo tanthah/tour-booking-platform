@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Building2, Eye, Power, RefreshCw } from 'lucide-react';
+import { Plus, Building2, Eye, Power, RefreshCw, CheckCircle2, Users } from 'lucide-react';
 import rbacApi from '../api/rbac.api';
 import Can from '../../../shared/components/Can';
 import { PERMISSIONS } from '../../../shared/constants/permission-keys';
@@ -8,6 +8,7 @@ import {
   AdminPageHeader,
   AdminFilterBar,
   AdminDataTable,
+  AdminSummaryCards,
   StatusBadge,
   AdminModal,
   ConfirmDialog,
@@ -21,6 +22,13 @@ export default function Departments() {
   const { showSuccess, showError } = useAdminFeedback();
 
   const [items, setItems] = useState([]);
+  const [summary, setSummary] = useState({
+    total: 0,
+    active: 0,
+    inactive: 0,
+    with_head: 0,
+    total_members: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -48,7 +56,19 @@ export default function Departments() {
         if (statusFilter !== '') params.is_active = statusFilter;
         const res = await rbacApi.listDepartments(params);
         if (!active) return;
-        setItems(res?.data?.items || []);
+        const list = res?.data?.items || [];
+        setItems(list);
+        if (res?.data?.summary) {
+          setSummary(res.data.summary);
+        } else {
+          setSummary({
+            total: list.length,
+            active: list.filter((d) => d.is_active).length,
+            inactive: list.filter((d) => !d.is_active).length,
+            with_head: list.filter((d) => Boolean(d.head_id)).length,
+            total_members: list.reduce((sum, d) => sum + (d.member_count || 0), 0),
+          });
+        }
       } catch (err) {
         if (!active || isCanceledError(err)) return;
         setError(parseAdminError(err, 'Không thể tải danh sách phòng ban').message);
@@ -221,6 +241,47 @@ export default function Departments() {
             </Can>
           </>
         }
+      />
+
+      <AdminSummaryCards
+        loading={loading && items.length === 0}
+        items={[
+          {
+            key: 'total',
+            label: 'Tổng phòng ban',
+            value: summary.total,
+            icon: Building2,
+            tone: 'primary',
+            active: statusFilter === '',
+            onClick: () => setStatusFilter(''),
+          },
+          {
+            key: 'active',
+            label: 'Đang hoạt động',
+            value: summary.active,
+            icon: CheckCircle2,
+            tone: 'success',
+            active: statusFilter === 'true',
+            onClick: () => setStatusFilter(statusFilter === 'true' ? '' : 'true'),
+          },
+          {
+            key: 'inactive',
+            label: 'Tạm ngưng',
+            value: summary.inactive,
+            icon: Power,
+            tone: 'danger',
+            active: statusFilter === 'false',
+            onClick: () => setStatusFilter(statusFilter === 'false' ? '' : 'false'),
+          },
+          {
+            key: 'members',
+            label: 'Tổng nhân sự thuộc phòng',
+            value: summary.total_members,
+            subtext: `${summary.with_head}/${summary.total} phòng đã có Trưởng phòng`,
+            icon: Users,
+            tone: 'info',
+          },
+        ]}
       />
 
       <AdminFilterBar

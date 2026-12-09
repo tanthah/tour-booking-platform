@@ -5,7 +5,7 @@ import {
   AdminDataTable,
   AdminFilterBar,
   AdminPageHeader,
-  StatCard,
+  AdminSummaryCards,
   StatusBadge,
 } from '../../../shared/components';
 import { parseAdminError, getErrorMessage } from '../../../shared/lib/error-handler';
@@ -264,12 +264,59 @@ function ReviewManagementPage() {
         }
       />
 
-      <div className="admin-grid-4 mb-4">
-        <StatCard label="Tổng đánh giá" value={summary.total} icon={MessageSquare} tone="primary" />
-        <StatCard label="Đang hiển thị" value={summary.approved} icon={CheckCircle} tone="success" />
-        <StatCard label="Chờ duyệt" value={summary.pending} icon={Clock} tone="warning" />
-        <StatCard label="Đã ẩn" value={summary.rejected} icon={EyeOff} tone="neutral" />
-      </div>
+      <AdminSummaryCards
+        loading={loading && reviews.length === 0}
+        items={[
+          {
+            key: 'total',
+            label: 'Tổng đánh giá',
+            value: summary.total,
+            icon: MessageSquare,
+            tone: 'primary',
+            active: filterStatus === '',
+            onClick: () => {
+              setFilterStatus('');
+              setPage(1);
+            },
+          },
+          {
+            key: 'approved',
+            label: 'Đang hiển thị',
+            value: summary.approved,
+            icon: CheckCircle,
+            tone: 'success',
+            active: filterStatus === 'approved',
+            onClick: () => {
+              setFilterStatus(filterStatus === 'approved' ? '' : 'approved');
+              setPage(1);
+            },
+          },
+          {
+            key: 'pending',
+            label: 'Chờ duyệt',
+            value: summary.pending,
+            icon: Clock,
+            tone: 'warning',
+            active: filterStatus === 'pending',
+            onClick: () => {
+              setFilterStatus(filterStatus === 'pending' ? '' : 'pending');
+              setPage(1);
+            },
+          },
+          {
+            key: 'rejected',
+            label: 'Đã ẩn',
+            value: summary.rejected,
+            icon: EyeOff,
+            tone: 'neutral',
+            active: filterStatus === 'rejected',
+            onClick: () => {
+              setFilterStatus(filterStatus === 'rejected' ? '' : 'rejected');
+              setPage(1);
+            },
+          },
+        ]}
+      />
 
       <AdminFilterBar
         searchValue={searchText}

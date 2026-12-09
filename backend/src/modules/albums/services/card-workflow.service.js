@@ -337,7 +337,7 @@ class CardWorkflowService {
     const query = { status: 'PENDING_REVIEW', deleted_at: null };
     if (options.album_id) query.album_id = options.album_id;
 
-    const [total, cards] = await Promise.all([
+    const [total, cards, statusAgg] = await Promise.all([
       SouvenirCard.countDocuments(query),
       SouvenirCard.find(query)
         .populate('album_id', 'title')
@@ -346,10 +346,32 @@ class CardWorkflowService {
         .skip(skip)
         .limit(limit)
         .lean(),
+      SouvenirCard.aggregate([
+        { $match: { deleted_at: null } },
+        { $group: { _id: '$status', count: { $sum: 1 } } },
+      ]),
     ]);
+
+    const summary = {
+      pending_review: 0,
+      approved: 0,
+      revision_requested: 0,
+      published: 0,
+    };
+    const keyMap = {
+      PENDING_REVIEW: 'pending_review',
+      APPROVED: 'approved',
+      REVISION_REQUESTED: 'revision_requested',
+      PUBLISHED: 'published',
+    };
+    statusAgg.forEach((item) => {
+      const key = keyMap[item._id];
+      if (key) summary[key] = item.count;
+    });
 
     return {
       cards,
+      summary,
       pagination: {
         page,
         limit,

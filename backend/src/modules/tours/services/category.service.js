@@ -52,7 +52,7 @@ class CategoryService {
       { created_at: -1 };
 
     const skip = (Number(page) - 1) * Number(limit);
-    const [categories, total] = await Promise.all([
+    const [categories, total, summaryAgg] = await Promise.all([
       Category.find(filter)
         .populate('parent_id', 'name')
         .sort(sortOption)
@@ -60,10 +60,33 @@ class CategoryService {
         .limit(Number(limit))
         .lean(),
       Category.countDocuments(filter),
+      Category.aggregate([
+        { $match: { deleted_at: null } },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: 1 },
+            active: { $sum: { $cond: [{ $eq: ['$status', 'ACTIVE'] }, 1, 0] } },
+            inactive: { $sum: { $cond: [{ $eq: ['$status', 'INACTIVE'] }, 1, 0] } },
+            root: { $sum: { $cond: [{ $eq: [{ $ifNull: ['$parent_id', null] }, null] }, 1, 0] } },
+            child: { $sum: { $cond: [{ $ne: [{ $ifNull: ['$parent_id', null] }, null] }, 1, 0] } },
+          },
+        },
+      ]),
     ]);
+
+    const rawSummary = summaryAgg[0] || {};
+    const summary = {
+      total: rawSummary.total || 0,
+      active: rawSummary.active || 0,
+      inactive: rawSummary.inactive || 0,
+      root: rawSummary.root || 0,
+      child: rawSummary.child || 0,
+    };
 
     return {
       categories,
+      summary,
       pagination: {
         page: Number(page),
         limit: Number(limit),

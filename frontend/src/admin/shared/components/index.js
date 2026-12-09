@@ -18,4 +18,5 @@ export { default as ConfirmDialog } from './ConfirmDialog';
 export { default as PromptDialog } from './PromptDialog';
 export { default as ReasonDialog } from './ReasonDialog';
 export { default as StatCard } from './StatCard';
+export { default as AdminSummaryCards } from './AdminSummaryCards';
 export { default as AdminBreadcrumb } from './AdminBreadcrumb';

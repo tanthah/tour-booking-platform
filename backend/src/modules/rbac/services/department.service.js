@@ -23,7 +23,7 @@ class DepartmentService {
     const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10) || 20));
     const skip = (pageNum - 1) * limitNum;
 
-    const [departments, total, memberCounts] = await Promise.all([
+    const [departments, total, memberCounts, deptSummaryAgg] = await Promise.all([
       Department.find(filter)
         .populate('head_id', 'full_name email phone status')
         .sort({ created_at: 1 })
@@ -35,12 +35,37 @@ class DepartmentService {
         { $match: { deleted_at: null, department_id: { $ne: null } } },
         { $group: { _id: '$department_id', count: { $sum: 1 } } },
       ]),
+      Department.aggregate([
+        { $match: { deleted_at: null } },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: 1 },
+            active: { $sum: { $cond: [{ $eq: ['$is_active', true] }, 1, 0] } },
+            inactive: { $sum: { $cond: [{ $eq: ['$is_active', false] }, 1, 0] } },
+            with_head: { $sum: { $cond: [{ $ne: [{ $ifNull: ['$head_id', null] }, null] }, 1, 0] } },
+          },
+        },
+      ]),
     ]);
 
     const countMap = {};
+    let totalMembers = 0;
     memberCounts.forEach((m) => {
-      if (m._id) countMap[m._id.toString()] = m.count;
+      if (m._id) {
+        countMap[m._id.toString()] = m.count;
+        totalMembers += m.count;
+      }
     });
+
+    const rawDeptSummary = deptSummaryAgg[0] || {};
+    const summary = {
+      total: rawDeptSummary.total || 0,
+      active: rawDeptSummary.active || 0,
+      inactive: rawDeptSummary.inactive || 0,
+      with_head: rawDeptSummary.with_head || 0,
+      total_members: totalMembers,
+    };
 
     const items = departments.map((dept) => ({
       ...dept,
@@ -51,6 +76,7 @@ class DepartmentService {
 
     return {
       items,
+      summary,
       pagination: {
         page: pageNum,
         limit: limitNum,
