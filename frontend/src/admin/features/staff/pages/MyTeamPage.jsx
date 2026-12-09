@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { UserCog, UserPlus, Save, Package, History, Crown, RefreshCw } from 'lucide-react';
+import { UserCog, UserPlus, Save, Package, History, Crown, RefreshCw, Users, ShieldCheck, ShieldAlert, Key } from 'lucide-react';
 import staffApi from '../api/staff.api';
 import rbacApi from '../../rbac/api/rbac.api';
 import PermissionMatrix from '../../rbac/components/PermissionMatrix';
@@ -9,6 +9,7 @@ import { PERMISSIONS } from '../../../shared/constants/permission-keys';
 import { usePermission } from '../../../shared/hooks/usePermission';
 import {
   AdminPageHeader,
+  AdminSummaryCards,
   LoadingState,
   ErrorState,
   EmptyState,
@@ -247,6 +248,8 @@ export default function MyTeamPage() {
   const dept = teamData?.department;
   const members = teamData?.members || [];
   const presets = dept?.presets || [];
+  const membersWithPerms = members.filter((m) => (m.effective_permissions_count || 0) > 0).length;
+  const membersWithoutPerms = members.length - membersWithPerms;
 
   return (
     <div>
@@ -291,6 +294,41 @@ export default function MyTeamPage() {
             </Can>
           </>
         }
+      />
+
+      <AdminSummaryCards
+        loading={loading && members.length === 0}
+        items={[
+          {
+            key: 'members',
+            label: 'Tổng thành viên phòng',
+            value: members.length,
+            icon: Users,
+            tone: 'primary',
+          },
+          {
+            key: 'with_perms',
+            label: 'Đã được cấp quyền',
+            value: membersWithPerms,
+            icon: ShieldCheck,
+            tone: 'success',
+          },
+          {
+            key: 'without_perms',
+            label: 'Chưa có quyền',
+            value: membersWithoutPerms,
+            icon: ShieldAlert,
+            tone: 'warning',
+          },
+          {
+            key: 'grantable',
+            label: 'Quyền có thể ủy quyền',
+            value: grantable.length,
+            subtext: `${presets.length} gói quyền gợi ý`,
+            icon: Key,
+            tone: 'purple',
+          },
+        ]}
       />
 
       {activeView === 'history' ? (

@@ -42,7 +42,8 @@ class AdminCustomersService {
     const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10) || 20));
     const skip = (pageNum - 1) * limitNum;
 
-    const [users, total] = await Promise.all([
+    const baseFilter = { deleted_at: null, ...roleFilter };
+    const [users, total, statusAgg] = await Promise.all([
       User.find(filter)
         .populate('role_id', 'code name')
         .select('-password_hash')
@@ -51,10 +52,34 @@ class AdminCustomersService {
         .limit(limitNum)
         .lean(),
       User.countDocuments(filter),
+      User.aggregate([
+        { $match: baseFilter },
+        { $group: { _id: '$status', count: { $sum: 1 } } },
+      ]),
     ]);
+
+    const summary = {
+      total: 0,
+      active: 0,
+      pending_verification: 0,
+      locked: 0,
+      inactive: 0,
+    };
+    const keyMap = {
+      ACTIVE: 'active',
+      PENDING_VERIFICATION: 'pending_verification',
+      LOCKED: 'locked',
+      INACTIVE: 'inactive',
+    };
+    statusAgg.forEach((item) => {
+      summary.total += item.count;
+      const key = keyMap[item._id];
+      if (key) summary[key] = item.count;
+    });
 
     return {
       items: users,
+      summary,
       pagination: {
         page: pageNum,
         limit: limitNum,

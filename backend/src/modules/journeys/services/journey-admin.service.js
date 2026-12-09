@@ -30,19 +30,14 @@ class JourneyAdminService {
       limit = 20,
     } = queryParams;
 
-    const filter = { deleted_at: null };
-    if (tour_id) filter.tour_id = tour_id;
-    if (guide_id) filter.guide_id = guide_id;
-    if (status && status !== 'ALL') filter.status = status;
-
-    const journeys = await TourJourney.find(filter)
+    const allJourneys = await TourJourney.find({ deleted_at: null })
       .populate('tour_id', 'code title duration destination_location main_image')
       .populate('departure_id', 'start_datetime meeting_point total_slots booked_slots status')
       .populate('guide_id', 'full_name phone email avatar_url')
       .sort({ created_at: -1 })
       .lean();
 
-    const journeyIds = journeys.map((j) => j._id);
+    const journeyIds = allJourneys.map((j) => j._id);
     const [allStops, changeCounts] = await Promise.all([
       JourneyStop.find({ journey_id: { $in: journeyIds } }).sort({ order: 1 }).lean(),
       JourneyLog.aggregate([
@@ -71,7 +66,7 @@ class JourneyAdminService {
     const todayLocal = toLocalDateStr(new Date());
     const nowMs = Date.now();
 
-    const enriched = journeys
+    const allEnriched = allJourneys
       .filter((j) => j.tour_id && j.departure_id)
       .map((j) => {
         const stops = stopsMap.get(j._id.toString()) || [];
@@ -96,26 +91,49 @@ class JourneyAdminService {
             needs_attention: notStartedOnDay || longRunning || !j.guide_id,
           },
         };
-      })
-      .filter((j) => {
-        const depLocal = toLocalDateStr(j.departure_id.start_datetime);
-        if (date && depLocal !== date) return false;
-        if (from_date && depLocal < from_date) return false;
-        if (to_date && depLocal > to_date) return false;
-
-        if (attention_only === 'true' || attention_only === true) {
-          if (!j.alerts.needs_attention && !j.alerts.has_schedule_changes) return false;
-        }
-
-        if (search && search.trim()) {
-          const kw = search.trim().toLowerCase();
-          const matchTour = j.tour_id.title?.toLowerCase().includes(kw) || j.tour_id.code?.toLowerCase().includes(kw);
-          const matchGuide = j.guide_id?.full_name?.toLowerCase().includes(kw);
-          if (!matchTour && !matchGuide) return false;
-        }
-
-        return true;
       });
+
+    const summary = {
+      total: allEnriched.length,
+      not_started: 0,
+      in_progress: 0,
+      completed: 0,
+      cancelled: 0,
+      needs_attention: 0,
+    };
+    for (const j of allEnriched) {
+      if (j.status === 'NOT_STARTED') summary.not_started += 1;
+      else if (j.status === 'IN_PROGRESS') summary.in_progress += 1;
+      else if (j.status === 'COMPLETED') summary.completed += 1;
+      else if (j.status === 'CANCELLED') summary.cancelled += 1;
+      if (j.alerts.needs_attention || j.alerts.has_schedule_changes) {
+        summary.needs_attention += 1;
+      }
+    }
+
+    const enriched = allEnriched.filter((j) => {
+      if (tour_id && String(j.tour_id._id) !== String(tour_id)) return false;
+      if (guide_id && String(j.guide_id?._id || '') !== String(guide_id)) return false;
+      if (status && status !== 'ALL' && j.status !== status) return false;
+
+      const depLocal = toLocalDateStr(j.departure_id.start_datetime);
+      if (date && depLocal !== date) return false;
+      if (from_date && depLocal < from_date) return false;
+      if (to_date && depLocal > to_date) return false;
+
+      if (attention_only === 'true' || attention_only === true) {
+        if (!j.alerts.needs_attention && !j.alerts.has_schedule_changes) return false;
+      }
+
+      if (search && search.trim()) {
+        const kw = search.trim().toLowerCase();
+        const matchTour = j.tour_id.title?.toLowerCase().includes(kw) || j.tour_id.code?.toLowerCase().includes(kw);
+        const matchGuide = j.guide_id?.full_name?.toLowerCase().includes(kw);
+        if (!matchTour && !matchGuide) return false;
+      }
+
+      return true;
+    });
 
     const total = enriched.length;
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -124,6 +142,7 @@ class JourneyAdminService {
 
     return {
       items,
+      summary,
       pagination: {
         page: pageNum,
         limit: limitNum,

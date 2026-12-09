@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { CheckCircle, XCircle, Eye, RefreshCw } from 'lucide-react';
+import { CheckCircle, XCircle, Eye, RefreshCw, Clock, Sparkles, AlertTriangle } from 'lucide-react';
 import {
   AdminPageHeader,
   AdminDataTable,
+  AdminSummaryCards,
   ConfirmDialog,
   ReasonDialog,
 } from '../../../shared/components';
@@ -19,6 +20,12 @@ function SouvenirReviewQueue() {
 
   const [loading, setLoading] = useState(true);
   const [cards, setCards] = useState([]);
+  const [summary, setSummary] = useState({
+    pending_review: 0,
+    approved: 0,
+    revision_requested: 0,
+    published: 0,
+  });
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [error, setError] = useState(null);
@@ -38,7 +45,18 @@ function SouvenirReviewQueue() {
         const res = await getPendingReviews({ page, limit: 10 });
         if (!active) return;
         if (res?.success) {
-          setCards(res.data.cards || []);
+          const list = res.data.cards || [];
+          setCards(list);
+          if (res.data.summary) {
+            setSummary(res.data.summary);
+          } else {
+            setSummary({
+              pending_review: res.data.pagination?.total ?? list.length,
+              approved: 0,
+              revision_requested: 0,
+              published: 0,
+            });
+          }
           setPagination(normalizePagination(res.data.pagination, { page, limit: 10 }));
         }
       } catch (err) {
@@ -182,6 +200,40 @@ function SouvenirReviewQueue() {
             <span>Làm mới</span>
           </button>
         }
+      />
+
+      <AdminSummaryCards
+        loading={loading && cards.length === 0}
+        items={[
+          {
+            key: 'pending',
+            label: 'Đang chờ duyệt',
+            value: summary.pending_review,
+            icon: Clock,
+            tone: 'warning',
+          },
+          {
+            key: 'approved',
+            label: 'Đã duyệt (chờ phát hành)',
+            value: summary.approved,
+            icon: CheckCircle,
+            tone: 'info',
+          },
+          {
+            key: 'revision',
+            label: 'Yêu cầu chỉnh sửa',
+            value: summary.revision_requested,
+            icon: AlertTriangle,
+            tone: 'danger',
+          },
+          {
+            key: 'published',
+            label: 'Đã phát hành',
+            value: summary.published,
+            icon: Sparkles,
+            tone: 'success',
+          },
+        ]}
       />
 
       <AdminDataTable

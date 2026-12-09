@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { UserCheck, Eye, Lock, Unlock, UserPlus, RefreshCw } from 'lucide-react';
+import { UserCheck, Eye, Lock, Unlock, UserPlus, RefreshCw, Users, CheckCircle, Clock } from 'lucide-react';
 import customersApi from '../api/customers.api';
 import rbacApi from '../../rbac/api/rbac.api';
 import AssignDepartmentModal from '../../staff/components/AssignDepartmentModal';
@@ -12,6 +12,7 @@ import {
   AdminDataTable,
   AdminFilterBar,
   AdminPageHeader,
+  AdminSummaryCards,
   Can,
   ReasonDialog,
   StatusBadge,
@@ -30,6 +31,12 @@ export default function CustomerListPage() {
   const { showSuccess, showError } = useAdminFeedback();
 
   const [items, setItems] = useState([]);
+  const [summary, setSummary] = useState({
+    total: 0,
+    active: 0,
+    pending_verification: 0,
+    locked: 0,
+  });
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -62,7 +69,18 @@ export default function CustomerListPage() {
         if (statusFilter) params.status = statusFilter;
 
         const res = await customersApi.listCustomers(params);
-        setItems(res?.data?.items || []);
+        const list = res?.data?.items || [];
+        setItems(list);
+        if (res?.data?.summary) {
+          setSummary(res.data.summary);
+        } else {
+          setSummary({
+            total: res?.data?.pagination?.total ?? list.length,
+            active: list.filter((c) => c.status === 'ACTIVE').length,
+            pending_verification: list.filter((c) => c.status === 'PENDING_VERIFICATION').length,
+            locked: list.filter((c) => c.status === 'LOCKED').length,
+          });
+        }
         setPagination(res?.data?.pagination || { page, limit: 15, total: 0, total_pages: 1 });
       } catch (err) {
         setError(parseAdminError(err, 'Không thể tải danh sách khách hàng'));
@@ -187,6 +205,49 @@ export default function CustomerListPage() {
             <span>Làm mới</span>
           </button>
         }
+      />
+
+      <AdminSummaryCards
+        loading={loading && items.length === 0}
+        items={[
+          {
+            key: 'total',
+            label: 'Tổng khách hàng',
+            value: summary.total,
+            icon: Users,
+            tone: 'primary',
+            active: statusFilter === '',
+            onClick: () => setStatusFilter(''),
+          },
+          {
+            key: 'active',
+            label: 'Đang hoạt động',
+            value: summary.active,
+            icon: CheckCircle,
+            tone: 'success',
+            active: statusFilter === 'ACTIVE',
+            onClick: () => setStatusFilter(statusFilter === 'ACTIVE' ? '' : 'ACTIVE'),
+          },
+          {
+            key: 'pending',
+            label: 'Chờ xác thực',
+            value: summary.pending_verification,
+            icon: Clock,
+            tone: 'warning',
+            active: statusFilter === 'PENDING_VERIFICATION',
+            onClick: () =>
+              setStatusFilter(statusFilter === 'PENDING_VERIFICATION' ? '' : 'PENDING_VERIFICATION'),
+          },
+          {
+            key: 'locked',
+            label: 'Tài khoản bị khóa',
+            value: summary.locked,
+            icon: Lock,
+            tone: 'danger',
+            active: statusFilter === 'LOCKED',
+            onClick: () => setStatusFilter(statusFilter === 'LOCKED' ? '' : 'LOCKED'),
+          },
+        ]}
       />
 
       <AdminFilterBar

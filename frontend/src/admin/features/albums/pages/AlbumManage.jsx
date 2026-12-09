@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Camera, ArrowLeft, Users, CreditCard, RefreshCw } from 'lucide-react';
+import { Camera, ArrowLeft, Users, CreditCard, RefreshCw, Image, MapPin, User } from 'lucide-react';
 import {
   AdminPageHeader,
-  StatCard,
+  AdminSummaryCards,
   LoadingState,
   ErrorState,
   ConfirmDialog,
@@ -409,16 +409,21 @@ function AlbumManage() {
       />
 
       {/* Stats Cards */}
-      <div className="admin-grid-4" style={{ marginBottom: '20px' }}>
-        <StatCard label="Tổng số ảnh" value={photo_stats.TOTAL} tone="neutral" />
-        <StatCard label="Ảnh tập thể đoàn" value={photo_stats.GROUP} tone="primary" />
-        <StatCard
-          label="Địa điểm & Hoạt động"
-          value={photo_stats.LOCATION + photo_stats.ACTIVITY}
-          tone="success"
-        />
-        <StatCard label="Ảnh riêng khách hàng" value={photo_stats.PERSONAL} tone="info" />
-      </div>
+      <AdminSummaryCards
+        ariaLabel="Thống kê kho ảnh Album"
+        items={[
+          { key: 'total', label: 'Tổng số ảnh', value: photo_stats.TOTAL, icon: Image, tone: 'neutral' },
+          { key: 'group', label: 'Ảnh tập thể đoàn', value: photo_stats.GROUP, icon: Users, tone: 'primary' },
+          {
+            key: 'location',
+            label: 'Địa điểm & Hoạt động',
+            value: photo_stats.LOCATION + photo_stats.ACTIVITY,
+            icon: MapPin,
+            tone: 'success',
+          },
+          { key: 'personal', label: 'Ảnh riêng khách hàng', value: photo_stats.PERSONAL, icon: User, tone: 'info' },
+        ]}
+      />
 
       {/* Tabs Menu */}
       <div className="admin-tabs" style={{ marginBottom: '20px' }}>

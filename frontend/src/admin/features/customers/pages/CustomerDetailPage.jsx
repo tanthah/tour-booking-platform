@@ -16,13 +16,13 @@ import { parseAdminError, getErrorMessage } from '../../../shared/lib/error-hand
 import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
 import {
   AdminPageHeader,
+  AdminSummaryCards,
   Can,
   EmptyState,
   ErrorState,
   GlobalAlert,
   LoadingState,
   ReasonDialog,
-  StatCard,
   StatusBadge,
 } from '../../../shared/components';
 
@@ -177,26 +177,34 @@ export default function CustomerDetailPage() {
         </div>
       ) : (
         <div className="admin-stack-md">
-          <div className="admin-estimate-grid">
-            <StatCard
-              label="Tổng đơn đặt tour"
-              value={customer.stats?.total_orders ?? customer.orders?.length ?? 0}
-              icon={Package}
-              tone="primary"
-            />
-            <StatCard
-              label="Giao dịch thanh toán"
-              value={customer.stats?.total_payments ?? customer.payments?.length ?? 0}
-              icon={CreditCard}
-              tone="info"
-            />
-            <StatCard
-              label="Tổng chi tiêu"
-              value={`${(customer.stats?.total_spent || 0).toLocaleString('vi-VN')} đ`}
-              icon={Wallet}
-              tone="accent"
-            />
-          </div>
+          <AdminSummaryCards
+            className="mb-0"
+            columns={3}
+            ariaLabel="Thống kê giao dịch khách hàng"
+            items={[
+              {
+                key: 'orders',
+                label: 'Tổng đơn đặt tour',
+                value: customer.stats?.total_orders ?? customer.orders?.length ?? 0,
+                icon: Package,
+                tone: 'primary',
+              },
+              {
+                key: 'payments',
+                label: 'Giao dịch thanh toán',
+                value: customer.stats?.total_payments ?? customer.payments?.length ?? 0,
+                icon: CreditCard,
+                tone: 'info',
+              },
+              {
+                key: 'spent',
+                label: 'Tổng chi tiêu',
+                value: `${(customer.stats?.total_spent || 0).toLocaleString('vi-VN')} đ`,
+                icon: Wallet,
+                tone: 'accent',
+              },
+            ]}
+          />
 
           <div className="card">
             <div className="d-flex align-items-center gap-3 mb-3 flex-wrap">

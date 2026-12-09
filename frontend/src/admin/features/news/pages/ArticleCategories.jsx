@@ -1,12 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Form } from 'react-bootstrap';
-import { Plus, Edit2, Trash2, CheckCircle, XCircle, RefreshCw } from 'lucide-react';
+import { Plus, Edit2, Trash2, CheckCircle, XCircle, RefreshCw, Grid } from 'lucide-react';
 import articleService from '../api/news.api';
 import { parseAdminError, getErrorMessage } from '../../../shared/lib/error-handler';
 import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
 import {
   AdminPageHeader,
   AdminDataTable,
+  AdminSummaryCards,
   ActionButtons,
   AdminModal,
   ConfirmDialog,
@@ -17,6 +18,7 @@ function ArticleCategories() {
   const { showSuccess, showError } = useAdminFeedback();
 
   const [categories, setCategories] = useState([]);
+  const [summary, setSummary] = useState({ total: 0, active: 0, inactive: 0 });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -36,7 +38,18 @@ function ArticleCategories() {
       setLoading(true);
       setError(null);
       const res = await articleService.getCategories();
-      setCategories(res.data?.categories || []);
+      const list = res.data?.categories || [];
+      setCategories(list);
+      if (res.data?.summary) {
+        setSummary(res.data.summary);
+      } else {
+        const activeCount = list.filter((c) => c.is_active).length;
+        setSummary({
+          total: list.length,
+          active: activeCount,
+          inactive: list.length - activeCount,
+        });
+      }
     } catch (err) {
       setError(parseAdminError(err, 'Không thể tải danh mục tin tức'));
     } finally {
@@ -97,6 +110,11 @@ function ArticleCategories() {
       setCategories((prev) =>
         prev.map((c) => (c._id === category._id ? { ...c, is_active: !c.is_active } : c))
       );
+      setSummary((prev) => ({
+        ...prev,
+        active: prev.active + (category.is_active ? -1 : 1),
+        inactive: prev.inactive + (category.is_active ? 1 : -1),
+      }));
       showSuccess(
         `Đã ${!category.is_active ? 'kích hoạt' : 'tạm ẩn'} danh mục "${category.name}".`
       );
@@ -211,6 +229,34 @@ function ArticleCategories() {
             </button>
           </>
         }
+      />
+
+      <AdminSummaryCards
+        columns={3}
+        loading={loading && categories.length === 0}
+        items={[
+          {
+            key: 'total',
+            label: 'Tổng danh mục',
+            value: summary.total,
+            icon: Grid,
+            tone: 'primary',
+          },
+          {
+            key: 'active',
+            label: 'Đang hiển thị',
+            value: summary.active,
+            icon: CheckCircle,
+            tone: 'success',
+          },
+          {
+            key: 'inactive',
+            label: 'Đang tạm ẩn',
+            value: summary.inactive,
+            icon: XCircle,
+            tone: 'neutral',
+          },
+        ]}
       />
 
       <AdminDataTable

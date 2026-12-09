@@ -27,11 +27,38 @@ const getAllOrdersAdmin = async (queryParams) => {
     ];
   }
 
-  const [orders, total] = await Promise.all([
+  const [orders, total, statusAgg] = await Promise.all([
     Order.find(filter).select('-booking_customers.id_number').sort({ created_at: -1 }).skip(skip).limit(limit).lean(),
     Order.countDocuments(filter),
+    Order.aggregate([
+      { $group: { _id: '$order_status', count: { $sum: 1 } } },
+    ]),
   ]);
-  return { orders, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+
+  const summary = {
+    total: 0,
+    pending_payment: 0,
+    deposit_confirmed: 0,
+    confirmed: 0,
+    awaiting_staff: 0,
+    completed: 0,
+    cancelled: 0,
+  };
+  const keyMap = {
+    PENDING_PAYMENT: 'pending_payment',
+    DEPOSIT_CONFIRMED: 'deposit_confirmed',
+    CONFIRMED: 'confirmed',
+    AWAITING_STAFF: 'awaiting_staff',
+    COMPLETED: 'completed',
+    CANCELLED: 'cancelled',
+  };
+  statusAgg.forEach((item) => {
+    summary.total += item.count;
+    const key = keyMap[item._id];
+    if (key) summary[key] = item.count;
+  });
+
+  return { orders, summary, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
 };
 
 const getOrderDetailAdmin = async (orderId) => {

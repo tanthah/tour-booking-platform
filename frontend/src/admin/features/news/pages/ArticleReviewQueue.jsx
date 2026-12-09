@@ -8,6 +8,8 @@ import {
   ArrowLeft,
   RefreshCw,
   GitCompare,
+  FilePlus,
+  Clock,
 } from 'lucide-react';
 import articleService from '../api/news.api';
 import ArticleReviewActionModal from '../components/ArticleReviewActionModal';
@@ -17,6 +19,7 @@ import {
   AdminPageHeader,
   AdminFilterBar,
   AdminDataTable,
+  AdminSummaryCards,
   StatusBadge,
 } from '../../../shared/components';
 import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
@@ -27,6 +30,12 @@ function ArticleReviewQueue() {
   const { showSuccess } = useAdminFeedback();
 
   const [articles, setArticles] = useState([]);
+  const [summary, setSummary] = useState({
+    total_pending: 0,
+    new_articles: 0,
+    draft_revisions: 0,
+    approved_waiting_publish: 0,
+  });
   const [categories, setCategories] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
@@ -74,7 +83,19 @@ function ArticleReviewQueue() {
           category_id: categoryId,
         });
         if (!active) return;
-        setArticles(res.data?.articles || []);
+        const list = res.data?.articles || [];
+        setArticles(list);
+        if (res.data?.summary) {
+          setSummary(res.data.summary);
+        } else {
+          const revisions = list.filter((a) => a.status === 'PUBLISHED' && Boolean(a.draft_version)).length;
+          setSummary({
+            total_pending: res.data?.pagination?.total ?? list.length,
+            new_articles: list.length - revisions,
+            draft_revisions: revisions,
+            approved_waiting_publish: 0,
+          });
+        }
         setPagination(normalizePagination(res.data?.pagination, { page, limit: 10 }));
       } catch (err) {
         if (!active || isCanceledError(err)) return;
@@ -244,6 +265,40 @@ function ArticleReviewQueue() {
             </button>
           </>
         }
+      />
+
+      <AdminSummaryCards
+        loading={loading && articles.length === 0}
+        items={[
+          {
+            key: 'total_pending',
+            label: 'Tổng bài chờ duyệt',
+            value: summary.total_pending,
+            icon: Clock,
+            tone: 'warning',
+          },
+          {
+            key: 'new_articles',
+            label: 'Bài viết mới chờ duyệt',
+            value: summary.new_articles,
+            icon: FilePlus,
+            tone: 'primary',
+          },
+          {
+            key: 'revisions',
+            label: 'Bản chỉnh sửa bài đã đăng',
+            value: summary.draft_revisions,
+            icon: GitCompare,
+            tone: 'info',
+          },
+          {
+            key: 'approved',
+            label: 'Đã duyệt chờ xuất bản',
+            value: summary.approved_waiting_publish,
+            icon: CheckCircle,
+            tone: 'success',
+          },
+        ]}
       />
 
       <AdminFilterBar

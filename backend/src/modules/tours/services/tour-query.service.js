@@ -351,7 +351,7 @@ class TourQueryService {
     const sortOption = this._buildSortOption(sort);
     const skip = (safePage - 1) * safeLimit;
 
-    const [tours, total] = await Promise.all([
+    const [tours, total, summaryAgg] = await Promise.all([
       Tour.find(filter)
         .populate('category_id', 'name slug parent_id')
         .sort(sortOption)
@@ -359,10 +359,33 @@ class TourQueryService {
         .limit(safeLimit)
         .lean(),
       Tour.countDocuments(filter),
+      Tour.aggregate([
+        { $match: { deleted_at: null } },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: 1 },
+            active: { $sum: { $cond: [{ $eq: ['$status', 'ACTIVE'] }, 1, 0] } },
+            draft: { $sum: { $cond: [{ $eq: ['$status', 'DRAFT'] }, 1, 0] } },
+            inactive: { $sum: { $cond: [{ $eq: ['$status', 'INACTIVE'] }, 1, 0] } },
+            hot: { $sum: { $cond: [{ $eq: ['$is_hot', true] }, 1, 0] } },
+          },
+        },
+      ]),
     ]);
+
+    const rawSummary = summaryAgg[0] || {};
+    const summary = {
+      total: rawSummary.total || 0,
+      active: rawSummary.active || 0,
+      draft: rawSummary.draft || 0,
+      inactive: rawSummary.inactive || 0,
+      hot: rawSummary.hot || 0,
+    };
 
     return {
       tours,
+      summary,
       pagination: {
         page: safePage,
         limit: safeLimit,

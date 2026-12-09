@@ -1144,7 +1144,11 @@
   margin-top: 18px;
 }
 
-/* StatCard */
+/* AdminSummaryCards & StatCard */
+.admin-summary-cards {
+  margin-bottom: 20px;
+}
+
 .admin-stat-card {
   display: flex;
   align-items: flex-start;
@@ -1157,12 +1161,25 @@
   box-shadow: var(--admin-shadow-sm);
   text-align: left;
   width: 100%;
-  transition: border-color var(--admin-transition-fast), box-shadow var(--admin-transition-fast);
+  transition:
+    border-color var(--admin-transition-fast),
+    box-shadow var(--admin-transition-fast),
+    transform var(--admin-transition-fast);
+}
+
+.admin-stat-card.is-clickable {
+  cursor: pointer;
 }
 
 .admin-stat-card.is-clickable:hover {
   border-color: var(--admin-primary-border);
   box-shadow: var(--admin-shadow-md);
+  transform: translateY(-1px);
+}
+
+.admin-stat-card.is-clickable:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: 2px;
 }
 
 .admin-stat-card.is-active {
@@ -1187,6 +1204,7 @@
   font-weight: 700;
   color: var(--admin-text);
   line-height: 1.25;
+  font-variant-numeric: tabular-nums;
 }
 
 .admin-stat-card-subtext {
@@ -1233,6 +1251,11 @@
 .admin-stat-card-icon--info {
   background-color: var(--admin-info-soft);
   color: var(--admin-info);
+}
+
+.admin-stat-card-icon--purple {
+  background-color: var(--admin-purple-soft);
+  color: var(--admin-purple);
 }
 
 .admin-stat-card-icon--neutral {

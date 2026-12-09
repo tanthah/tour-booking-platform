@@ -22,7 +22,7 @@ const CATEGORY_LABELS = {
 
 const EMPTY_FORM = { question: '', answer: '', category: 'booking', order: 0, is_active: true };
 
-const FaqManagementTab = () => {
+const FaqManagementTab = ({ onChanged }) => {
   const { showSuccess, showError } = useAdminFeedback();
 
   const [faqs, setFaqs] = useState([]);
@@ -95,6 +95,7 @@ const FaqManagementTab = () => {
       }
       setShowModal(false);
       setReloadKey((k) => k + 1);
+      onChanged?.();
     } catch (err) {
       const msg = parseAdminError(err, 'Không thể lưu câu hỏi.').message;
       setFormError(msg);
@@ -112,6 +113,7 @@ const FaqManagementTab = () => {
       showSuccess('Đã xóa câu hỏi.');
       setDeleteTarget(null);
       setFaqs((prev) => prev.filter((item) => item._id !== deleteTarget._id));
+      onChanged?.();
     } catch (err) {
       showError(parseAdminError(err, 'Xóa thất bại.').message);
     } finally {

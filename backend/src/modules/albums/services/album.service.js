@@ -30,13 +30,15 @@ class AlbumService {
 
     const completedDepartureIdsFromJourneys = completedJourneys.map((j) => j.departure_id);
 
-    const filter = {
+    const baseFilter = {
       deleted_at: null,
       $or: [
         { status: 'COMPLETED' },
         { _id: { $in: completedDepartureIdsFromJourneys } },
       ],
     };
+
+    const filter = { ...baseFilter };
 
     if (options.search) {
       const matchingTours = await Tour.find({
@@ -51,13 +53,33 @@ class AlbumService {
       filter.product_id = { $in: matchingTours.map((t) => t._id) };
     }
 
-    const total = await TourDeparture.countDocuments(filter);
-    const departures = await TourDeparture.find(filter)
-      .populate('product_id', 'title name code main_image duration')
-      .sort({ start_datetime: -1 })
-      .skip(skip)
-      .limit(limit)
-      .lean();
+    const [total, departures, allCompletedDepartureIds] = await Promise.all([
+      TourDeparture.countDocuments(filter),
+      TourDeparture.find(filter)
+        .populate('product_id', 'title name code main_image duration')
+        .sort({ start_datetime: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      TourDeparture.find(baseFilter).distinct('_id'),
+    ]);
+
+    const [withAlbumCount, publishedCardsCount] = await Promise.all([
+      Album.countDocuments({ departure_id: { $in: allCompletedDepartureIds }, deleted_at: null }),
+      SouvenirCard.countDocuments({
+        departure_id: { $in: allCompletedDepartureIds },
+        status: 'PUBLISHED',
+        deleted_at: null,
+      }),
+    ]);
+
+    const totalDepartures = allCompletedDepartureIds.length;
+    const summary = {
+      total_departures: totalDepartures,
+      with_album: withAlbumCount,
+      without_album: Math.max(0, totalDepartures - withAlbumCount),
+      published_cards: publishedCardsCount,
+    };
 
     const resultItems = await Promise.all(
       departures.map(async (dep) => {
@@ -87,6 +109,7 @@ class AlbumService {
 
     return {
       items: resultItems,
+      summary,
       pagination: {
         page,
         limit,

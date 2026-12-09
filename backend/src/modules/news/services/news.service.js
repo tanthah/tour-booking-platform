@@ -183,7 +183,7 @@ class NewsService {
     const limitNum = Math.max(1, Math.min(100, Number(limit) || 15));
     const skip = (pageNum - 1) * limitNum;
 
-    const [articles, total] = await Promise.all([
+    const [articles, total, statusAgg] = await Promise.all([
       Article.find(filter)
         .populate('category_id', 'name slug')
         .populate('draft_version.category_id', 'name slug')
@@ -194,10 +194,38 @@ class NewsService {
         .limit(limitNum)
         .lean(),
       Article.countDocuments(filter),
+      Article.aggregate([
+        { $match: { deleted_at: null } },
+        { $group: { _id: '$status', count: { $sum: 1 } } },
+      ]),
     ]);
+
+    const summary = {
+      total: 0,
+      published: 0,
+      pending_review: 0,
+      draft: 0,
+      changes_requested: 0,
+      approved: 0,
+      archived: 0,
+    };
+    const keyMap = {
+      PUBLISHED: 'published',
+      PENDING_REVIEW: 'pending_review',
+      DRAFT: 'draft',
+      CHANGES_REQUESTED: 'changes_requested',
+      APPROVED: 'approved',
+      ARCHIVED: 'archived',
+    };
+    statusAgg.forEach((item) => {
+      summary.total += item.count;
+      const key = keyMap[item._id];
+      if (key) summary[key] = item.count;
+    });
 
     return {
       articles,
+      summary,
       pagination: {
         page: pageNum,
         limit: limitNum,

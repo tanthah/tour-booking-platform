@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
-import { Flag, RefreshCw, Edit2, Check } from 'lucide-react';
+import { Flag, RefreshCw, Edit2, Check, CheckCircle2, Clock, Compass } from 'lucide-react';
 import { listGuidesAdmin, updateGuideProfileAdmin } from '../api/journeys.api';
 import Can from '../../../shared/components/Can';
 import {
   AdminPageHeader,
   AdminFilterBar,
   AdminDataTable,
+  AdminSummaryCards,
   StatusBadge,
   AdminModal,
   GlobalAlert,
@@ -17,6 +18,7 @@ export default function GuideManagement() {
   const { showSuccess, showError } = useAdminFeedback();
 
   const [guides, setGuides] = useState([]);
+  const [summary, setSummary] = useState({ total: 0, available: 0, busy: 0, leading: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -35,6 +37,29 @@ export default function GuideManagement() {
   });
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function loadSummary() {
+      try {
+        const res = await listGuidesAdmin({ include_candidates: false });
+        if (!active) return;
+        const list = Array.isArray(res?.data) ? res.data : [];
+        setSummary({
+          total: list.length,
+          available: list.filter((g) => g.guide_profile?.is_available !== false).length,
+          busy: list.filter((g) => g.guide_profile?.is_available === false).length,
+          leading: list.filter((g) => (g.active_journeys?.length || 0) > 0).length,
+        });
+      } catch {
+        // Bỏ qua lỗi tải thống kê phụ
+      }
+    }
+    loadSummary();
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
 
   useEffect(() => {
     let active = true;
@@ -206,6 +231,49 @@ export default function GuideManagement() {
             </button>
           </>
         }
+      />
+
+      <AdminSummaryCards
+        loading={loading && guides.length === 0}
+        items={[
+          {
+            key: 'total',
+            label: 'Tổng Hướng dẫn viên',
+            value: summary.total,
+            icon: Flag,
+            tone: 'primary',
+            active: availFilter === '' && !showAllStaff,
+            onClick: () => {
+              setShowAllStaff(false);
+              setAvailFilter('');
+            },
+          },
+          {
+            key: 'available',
+            label: 'Sẵn sàng dẫn đoàn',
+            value: summary.available,
+            icon: CheckCircle2,
+            tone: 'success',
+            active: availFilter === 'true',
+            onClick: () => setAvailFilter(availFilter === 'true' ? '' : 'true'),
+          },
+          {
+            key: 'busy',
+            label: 'Đang bận',
+            value: summary.busy,
+            icon: Clock,
+            tone: 'warning',
+            active: availFilter === 'false',
+            onClick: () => setAvailFilter(availFilter === 'false' ? '' : 'false'),
+          },
+          {
+            key: 'leading',
+            label: 'Đang có chuyến dẫn',
+            value: summary.leading,
+            icon: Compass,
+            tone: 'info',
+          },
+        ]}
       />
 
       <AdminFilterBar

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, ExternalLink, RefreshCw } from 'lucide-react';
+import { Eye, ExternalLink, RefreshCw, ShoppingBag, Clock, CheckCircle2, Award } from 'lucide-react';
 import adminOrdersApi from '../api/orders.api';
 import OrderDetailModal from '../components/OrderDetailModal';
 import { ORDER_STATUS_MAP, PAYMENT_STATUS_MAP } from '../constants/ordersConstants';
@@ -8,6 +8,7 @@ import {
   AdminPageHeader,
   AdminFilterBar,
   AdminDataTable,
+  AdminSummaryCards,
   StatusBadge,
   ActionButtons,
   ConfirmDialog,
@@ -41,6 +42,15 @@ function OrderManagementPage() {
   const { showSuccess, showError } = useAdminFeedback();
 
   const [orders, setOrders] = useState([]);
+  const [summary, setSummary] = useState({
+    total: 0,
+    pending_payment: 0,
+    deposit_confirmed: 0,
+    confirmed: 0,
+    awaiting_staff: 0,
+    completed: 0,
+    cancelled: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [page, setPage] = useState(1);
@@ -68,7 +78,21 @@ function OrderManagementPage() {
 
         const res = await adminOrdersApi.listOrders(params);
         if (!active) return;
-        setOrders(res.data?.orders || []);
+        const list = res.data?.orders || [];
+        setOrders(list);
+        if (res.data?.summary) {
+          setSummary(res.data.summary);
+        } else {
+          setSummary({
+            total: res.data?.pagination?.total ?? list.length,
+            pending_payment: list.filter((o) => o.order_status === 'PENDING_PAYMENT').length,
+            deposit_confirmed: list.filter((o) => o.order_status === 'DEPOSIT_CONFIRMED').length,
+            confirmed: list.filter((o) => o.order_status === 'CONFIRMED').length,
+            awaiting_staff: list.filter((o) => o.order_status === 'AWAITING_STAFF').length,
+            completed: list.filter((o) => o.order_status === 'COMPLETED').length,
+            cancelled: list.filter((o) => o.order_status === 'CANCELLED').length,
+          });
+        }
         setPagination(normalizePagination(res.data?.pagination, { page, limit }));
       } catch (err) {
         if (!active || isCanceledError(err)) return;
@@ -237,6 +261,67 @@ function OrderManagementPage() {
             <span>Làm mới</span>
           </button>
         }
+      />
+
+      <AdminSummaryCards
+        loading={loading && orders.length === 0}
+        items={[
+          {
+            key: 'total',
+            label: 'Tổng đơn hàng',
+            value: summary.total,
+            subtext: summary.cancelled > 0 ? `${summary.cancelled} đơn đã hủy` : 'Toàn hệ thống',
+            icon: ShoppingBag,
+            tone: 'primary',
+            active: filterStatus === '',
+            onClick: () => {
+              setFilterStatus('');
+              setPage(1);
+            },
+          },
+          {
+            key: 'pending',
+            label: 'Chờ thanh toán / Quá hạn',
+            value: summary.pending_payment + summary.awaiting_staff,
+            subtext:
+              summary.awaiting_staff > 0
+                ? `${summary.awaiting_staff} đơn quá hạn cần xử lý`
+                : 'Đang chờ thanh toán',
+            icon: Clock,
+            tone: 'warning',
+            active: filterStatus === 'PENDING_PAYMENT' || filterStatus === 'AWAITING_STAFF',
+            onClick: () => {
+              const target = summary.awaiting_staff > 0 ? 'AWAITING_STAFF' : 'PENDING_PAYMENT';
+              setFilterStatus(filterStatus === target ? '' : target);
+              setPage(1);
+            },
+          },
+          {
+            key: 'confirmed',
+            label: 'Đã cọc & Đã xác nhận',
+            value: summary.deposit_confirmed + summary.confirmed,
+            subtext: `${summary.deposit_confirmed} đã cọc · ${summary.confirmed} xác nhận`,
+            icon: CheckCircle2,
+            tone: 'info',
+            active: filterStatus === 'CONFIRMED' || filterStatus === 'DEPOSIT_CONFIRMED',
+            onClick: () => {
+              setFilterStatus(filterStatus === 'CONFIRMED' ? '' : 'CONFIRMED');
+              setPage(1);
+            },
+          },
+          {
+            key: 'completed',
+            label: 'Hoàn thành',
+            value: summary.completed,
+            icon: Award,
+            tone: 'success',
+            active: filterStatus === 'COMPLETED',
+            onClick: () => {
+              setFilterStatus(filterStatus === 'COMPLETED' ? '' : 'COMPLETED');
+              setPage(1);
+            },
+          },
+        ]}
       />
 
       <AdminFilterBar

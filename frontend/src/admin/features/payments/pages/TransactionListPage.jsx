@@ -20,7 +20,7 @@ import {
   AdminPageHeader,
   AdminFilterBar,
   AdminDataTable,
-  StatCard,
+  AdminSummaryCards,
   StatusBadge,
 } from '../../../shared/components';
 import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
@@ -209,36 +209,63 @@ export default function TransactionListPage() {
         }
       />
 
-      <div className="admin-grid-4" style={{ marginBottom: '18px' }}>
-        <StatCard
-          label="Tổng tiền đã thu (thành công)"
-          value={formatCurrency(summary.total_amount_success)}
-          subtext={`${summary.count_success} giao dịch`}
-          icon={CheckCircle2}
-          tone="success"
-        />
-        <StatCard
-          label="Đang chờ thanh toán"
-          value={summary.count_pending}
-          subtext="Có thể bấm Đồng bộ ZaloPay"
-          icon={Clock}
-          tone="warning"
-        />
-        <StatCard
-          label="Thất bại / Hết hạn"
-          value={summary.count_failed_or_expired}
-          subtext="QR quá hạn 15 phút hoặc lỗi"
-          icon={XCircle}
-          tone="danger"
-        />
-        <StatCard
-          label="Đã hoàn tiền"
-          value={summary.count_refunded}
-          subtext="Hoàn tiền qua cổng ZaloPay"
-          icon={RotateCcw}
-          tone="info"
-        />
-      </div>
+      <AdminSummaryCards
+        loading={loading && items.length === 0}
+        items={[
+          {
+            key: 'success',
+            label: 'Tổng tiền đã thu (thành công)',
+            value: formatCurrency(summary.total_amount_success),
+            subtext: `${summary.count_success} giao dịch`,
+            icon: CheckCircle2,
+            tone: 'success',
+            active: statusFilter === 'success',
+            onClick: () => {
+              setStatusFilter(statusFilter === 'success' ? '' : 'success');
+              setPage(1);
+            },
+          },
+          {
+            key: 'pending',
+            label: 'Đang chờ thanh toán',
+            value: summary.count_pending,
+            subtext: 'Có thể bấm Đồng bộ ZaloPay',
+            icon: Clock,
+            tone: 'warning',
+            active: statusFilter === 'pending',
+            onClick: () => {
+              setStatusFilter(statusFilter === 'pending' ? '' : 'pending');
+              setPage(1);
+            },
+          },
+          {
+            key: 'failed',
+            label: 'Thất bại / Hết hạn',
+            value: summary.count_failed_or_expired,
+            subtext: 'QR quá hạn 15 phút hoặc lỗi',
+            icon: XCircle,
+            tone: 'danger',
+            active: statusFilter === 'failed' || statusFilter === 'expired',
+            onClick: () => {
+              setStatusFilter(statusFilter === 'failed' ? '' : 'failed');
+              setPage(1);
+            },
+          },
+          {
+            key: 'refunded',
+            label: 'Đã hoàn tiền',
+            value: summary.count_refunded,
+            subtext: 'Hoàn tiền qua cổng ZaloPay',
+            icon: RotateCcw,
+            tone: 'info',
+            active: statusFilter === 'refunded',
+            onClick: () => {
+              setStatusFilter(statusFilter === 'refunded' ? '' : 'refunded');
+              setPage(1);
+            },
+          },
+        ]}
+      />
 
       <AdminFilterBar
         searchValue={search}

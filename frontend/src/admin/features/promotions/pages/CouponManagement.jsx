@@ -11,6 +11,9 @@ import {
   Ticket,
   BarChart3,
   FileText,
+  CheckCircle2,
+  Clock,
+  TrendingUp,
 } from 'lucide-react';
 import promotionsApi from '../api/promotions.api';
 import Can from '../../../shared/components/Can';
@@ -24,6 +27,7 @@ import {
   AdminPageHeader,
   AdminFilterBar,
   AdminDataTable,
+  AdminSummaryCards,
   ActionButtons,
   StatusBadge,
   ConfirmDialog,
@@ -35,6 +39,13 @@ function Coupons() {
   const { showSuccess, showError } = useAdminFeedback();
 
   const [coupons, setCoupons] = useState([]);
+  const [summary, setSummary] = useState({
+    total: 0,
+    active_valid: 0,
+    inactive: 0,
+    expired: 0,
+    total_used: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [page, setPage] = useState(1);
@@ -63,7 +74,21 @@ function Coupons() {
         const res = await promotionsApi.getCoupons(params);
         if (!active) return;
         const data = res?.data || res;
-        setCoupons(data.coupons || []);
+        const list = data.coupons || [];
+        setCoupons(list);
+        if (data.summary) {
+          setSummary(data.summary);
+        } else {
+          const now = new Date();
+          setSummary({
+            total: data.pagination?.total ?? list.length,
+            active_valid: list.filter((c) => c.status === 'ACTIVE' && new Date(c.end_at) >= now)
+              .length,
+            inactive: list.filter((c) => c.status === 'INACTIVE').length,
+            expired: list.filter((c) => new Date(c.end_at) < now).length,
+            total_used: list.reduce((sum, c) => sum + (Number(c.used_count) || 0), 0),
+          });
+        }
         setPagination(normalizePagination(data.pagination, { page, limit }));
       } catch (err) {
         if (!active || isCanceledError(err)) return;
@@ -315,6 +340,56 @@ function Coupons() {
             </Can>
           </>
         }
+      />
+
+      <AdminSummaryCards
+        loading={loading && coupons.length === 0}
+        items={[
+          {
+            key: 'total',
+            label: 'Tổng mã Coupon',
+            value: summary.total,
+            icon: Ticket,
+            tone: 'primary',
+            active: filterStatus === '',
+            onClick: () => {
+              setFilterStatus('');
+              setPage(1);
+            },
+          },
+          {
+            key: 'active',
+            label: 'Đang hoạt động còn hạn',
+            value: summary.active_valid,
+            icon: CheckCircle2,
+            tone: 'success',
+            active: filterStatus === 'ACTIVE',
+            onClick: () => {
+              setFilterStatus(filterStatus === 'ACTIVE' ? '' : 'ACTIVE');
+              setPage(1);
+            },
+          },
+          {
+            key: 'inactive_expired',
+            label: 'Tạm tắt / Hết hạn',
+            value: summary.inactive,
+            subtext: `${summary.expired} mã đã quá hạn`,
+            icon: Clock,
+            tone: 'warning',
+            active: filterStatus === 'INACTIVE',
+            onClick: () => {
+              setFilterStatus(filterStatus === 'INACTIVE' ? '' : 'INACTIVE');
+              setPage(1);
+            },
+          },
+          {
+            key: 'used',
+            label: 'Tổng lượt đã sử dụng',
+            value: summary.total_used,
+            icon: TrendingUp,
+            tone: 'info',
+          },
+        ]}
       />
 
       <AdminFilterBar

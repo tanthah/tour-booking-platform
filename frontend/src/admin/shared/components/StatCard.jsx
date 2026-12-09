@@ -1,6 +1,6 @@
 /**
- * StatCard — Thẻ KPI dùng chung cho Dashboard, Giao dịch, Hủy tour & Đánh giá.
- * Hỗ trợ `tone`: 'primary' | 'success' | 'warning' | 'danger' | 'accent' | 'info' | 'neutral'.
+ * StatCard — Thẻ KPI dùng chung cho các trang quản lý Admin (trực tiếp hoặc qua AdminSummaryCards).
+ * Hỗ trợ `tone`: 'primary' | 'success' | 'warning' | 'danger' | 'accent' | 'info' | 'purple' | 'neutral'.
  */
 function StatCard({
   label,
@@ -19,6 +19,7 @@ function StatCard({
     <Tag
       type={isClickable ? 'button' : undefined}
       onClick={onClick}
+      aria-pressed={isClickable ? Boolean(active) : undefined}
       className={`admin-stat-card admin-stat-card--${tone} ${isClickable ? 'is-clickable' : ''} ${active ? 'is-active' : ''} ${className}`.trim()}
     >
       <div className="admin-stat-card-body">

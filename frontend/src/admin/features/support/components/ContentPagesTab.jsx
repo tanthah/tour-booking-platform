@@ -23,7 +23,7 @@ const extractDocumentText = (page) => {
   return '';
 };
 
-const ContentPagesTab = () => {
+const ContentPagesTab = ({ onChanged }) => {
   const { showSuccess, showError } = useAdminFeedback();
 
   const [pages, setPages] = useState([]);
@@ -98,6 +98,7 @@ const ContentPagesTab = () => {
       const updated = res.data;
       setPages((prev) => prev.map((p) => (p.slug === selectedSlug ? updated : p)));
       showSuccess('Đã lưu cập nhật nội dung văn bản thành công!');
+      onChanged?.();
     } catch (err) {
       const msg = parseAdminError(err, 'Cập nhật thất bại.').message;
       setSaveError(msg);
