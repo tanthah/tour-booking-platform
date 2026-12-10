@@ -28,10 +28,13 @@ const createStaffBaseRules = [
     .matches(/^(0[35789])[0-9]{8}$/)
     .withMessage('Số điện thoại không hợp lệ (VD: 0912345678)'),
   body('temp_password')
-    .notEmpty()
-    .withMessage('Mật khẩu tạm là bắt buộc')
+    .optional({ nullable: true, checkFalsy: true })
     .isLength({ min: 8 })
     .withMessage('Mật khẩu tạm phải có ít nhất 8 ký tự'),
+  body('send_invite_email')
+    .optional()
+    .isBoolean()
+    .withMessage('send_invite_email phải là giá trị boolean'),
   body('reason')
     .trim()
     .isLength({ min: 10 })

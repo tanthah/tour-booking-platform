@@ -4,6 +4,8 @@
  * - Ngày: DD/MM/YYYY | Giờ: HH:mm | Ngày giờ: HH:mm, DD/MM/YYYY (GMT+7 Asia/Ho_Chi_Minh)
  */
 
+import { formatRelativeTime as sharedFormatRelativeTime } from '../../../shared/utils/formatRelativeTime';
+
 const VN_TIMEZONE = 'Asia/Ho_Chi_Minh';
 
 export function formatCurrency(amount, { fallback = '0 đ' } = {}) {
@@ -45,20 +47,5 @@ export function formatDateTime(value, fallback = '') {
 }
 
 export function formatRelativeTime(value) {
-  if (!value) return 'Vừa xong';
-  const date = value instanceof Date ? value : new Date(value);
-  const diffMs = Date.now() - date.getTime();
-  if (Number.isNaN(diffMs)) return 'Vừa xong';
-
-  const diffMin = Math.floor(diffMs / 60000);
-  if (diffMin < 1) return 'Vừa xong';
-  if (diffMin < 60) return `${diffMin} phút trước`;
-
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `${diffHours} giờ trước`;
-
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 7) return `${diffDays} ngày trước`;
-
-  return formatDateTime(date);
+  return sharedFormatRelativeTime(value);
 }

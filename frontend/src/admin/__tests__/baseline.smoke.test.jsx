@@ -32,8 +32,8 @@ function renderWithAuth(ui, user) {
 }
 
 describe('Admin Đợt 0 — Baseline smoke checks', () => {
-  it('SIDEBAR_MENU_ITEMS has 25 unique entries with valid keys, routes, icons, and permissions', () => {
-    expect(SIDEBAR_MENU_ITEMS).toHaveLength(25);
+  it('SIDEBAR_MENU_ITEMS has 26 unique entries with valid keys, routes, icons, and permissions', () => {
+    expect(SIDEBAR_MENU_ITEMS).toHaveLength(26);
     const keys = new Set();
     for (const item of SIDEBAR_MENU_ITEMS) {
       expect(item.key).toBeTruthy();

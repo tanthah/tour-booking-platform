@@ -4,6 +4,9 @@ const departureService = require('../../departures/services/departure.service');
 const departureSlotService = require('../../departures/services/departure-slot.service');
 const Order = require('../models/order.model');
 const OrderLog = require('../models/orderLog.model');
+const notificationService = require('../../notifications/services/notification.service');
+const EVENTS = require('../../notifications/events/notification.events');
+const { PERMISSIONS } = require('../../../common/constants/permission-keys');
 
 /**
  * Sinh mã đơn hàng duy nhất: ORD-YYYYMMDD-XXXX (4 ký tự hex)
@@ -189,6 +192,17 @@ const flagOverdueOrders = async () => {
         description: 'Đơn hàng quá hạn thanh toán, chuyển sang Chờ nhân viên xử lý.',
         metadata: { prev_status: ord.order_status, deadline: ord.payment_deadline || ord.payment_expires_at },
       });
+      notificationService
+        .notifyAdminsByPermission(PERMISSIONS.BOOKING_MANAGE, {
+          eventType: EVENTS.ADMIN_ORDER_OVERDUE,
+          link: `/admin/orders/${updatedOrder._id}`,
+          metadata: {
+            orderId: updatedOrder._id.toString(),
+            orderCode: updatedOrder.order_code || '',
+            body: `Đơn #${updatedOrder.order_code || ''} đã quá hạn thanh toán và chuyển sang Chờ nhân viên xử lý.`,
+          },
+        })
+        .catch(() => {});
       flaggedCount++;
     }
   }

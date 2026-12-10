@@ -1,109 +1,120 @@
-import { useContext } from 'react';
-import { Toast, ToastContainer } from 'react-bootstrap';
+import { createElement, useContext, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Bell, CheckCircle2, Info, X, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react';
 import { useAdminFeedback } from '../hooks/useAdminFeedback';
 import AdminNotificationContext from '../../features/notifications/context/AdminNotificationContext';
+import { getAdminNotificationVisual } from '../../features/notifications/utils/adminNotificationVisuals';
+import { SharedToastHost, useToastQueue } from '../../../shared/components/toast';
+import { formatRelativeTime } from '../../../shared/utils/formatRelativeTime';
 
-const TOAST_META = {
-  success: { Icon: CheckCircle2, label: 'Thành công' },
-  error: { Icon: XCircle, label: 'Lỗi' },
-  warning: { Icon: AlertTriangle, label: 'Cảnh báo' },
-  info: { Icon: Info, label: 'Thông báo' },
+const ACTION_ICONS = {
+  success: CheckCircle2,
+  error: XCircle,
+  warning: AlertTriangle,
+  info: Info,
 };
 
+/**
+ * AdminToastHost — Wrapper mỏng kết nối AdminFeedbackContext + AdminNotificationContext
+ * vào SharedToastHost & useToastQueue dùng chung (maxStack = 5, lỗi thao tác duration = 0 không tự ẩn, realtime = 4500ms).
+ */
 function AdminToastHost() {
-  const { toasts, dismissToast } = useAdminFeedback();
+  const { toasts, dismissToast: dismissActionToast } = useAdminFeedback();
   const notifCtx = useContext(AdminNotificationContext);
   const navigate = useNavigate();
 
+  const {
+    items,
+    enqueueToast,
+    dismissToast,
+    dismissToastSilent,
+    pauseToast,
+    resumeToast,
+  } = useToastQueue({
+    maxStack: 5,
+    onBurstSummaryClick: () => navigate('/admin/dashboard'),
+  });
+
+  const syncedActionIdsRef = useRef(new Set());
   const incomingToast = notifCtx?.incomingToast || null;
 
-  const handleRealtimeToastClick = async () => {
-    if (!incomingToast || !notifCtx) return;
-    if (incomingToast._id && !incomingToast.isRead) {
-      await notifCtx.markAsRead(incomingToast._id);
-    }
-    const target = incomingToast.link?.startsWith('/') ? incomingToast.link : '/admin';
-    notifCtx.clearIncomingToast();
-    navigate(target);
-  };
+  // Đồng bộ action toasts từ AdminFeedbackContext (giữ error: duration = 0 bền vững)
+  useEffect(() => {
+    const activeIds = new Set(toasts.map((t) => t.id));
 
-  if (toasts.length === 0 && !incomingToast) return null;
+    for (const oldId of syncedActionIdsRef.current) {
+      if (!activeIds.has(oldId)) {
+        dismissToastSilent(oldId);
+        syncedActionIdsRef.current.delete(oldId);
+      }
+    }
+
+    for (const toast of toasts) {
+      if (syncedActionIdsRef.current.has(toast.id)) continue;
+      syncedActionIdsRef.current.add(toast.id);
+      const IconComponent = ACTION_ICONS[toast.variant] || Info;
+      const mappedVariant = toast.variant === 'error' ? 'danger' : (toast.variant || 'info');
+
+      enqueueToast({
+        id: toast.id,
+        source: 'action',
+        variant: mappedVariant,
+        title: toast.title,
+        message: toast.message,
+        icon: createElement(IconComponent, { size: 18 }),
+        duration: toast.autoHide ? (toast.delay || 4000) : 0,
+        onDismiss: () => {
+          syncedActionIdsRef.current.delete(toast.id);
+          dismissActionToast(toast.id);
+        },
+        onExpire: () => {
+          syncedActionIdsRef.current.delete(toast.id);
+          dismissActionToast(toast.id);
+        },
+      });
+    }
+  }, [toasts, enqueueToast, dismissToastSilent, dismissActionToast]);
+
+  // Đẩy realtime incomingToast vào queue rồi xóa ngay khỏi Context
+  useEffect(() => {
+    if (!incomingToast || !notifCtx) return;
+
+    const toastId = incomingToast._id || `admin-rt-${Date.now()}`;
+    const visual = getAdminNotificationVisual(incomingToast.eventType, incomingToast.metadata);
+    const target = incomingToast.link?.startsWith('/') ? incomingToast.link : '/admin';
+
+    enqueueToast({
+      id: toastId,
+      dedupeKey: incomingToast._id || undefined,
+      source: 'realtime',
+      variant: visual.variant,
+      badgeLabel: visual.badgeLabel,
+      title: incomingToast.title || 'Thông báo mới',
+      message: incomingToast.body || '',
+      timeText: formatRelativeTime(incomingToast.createdAt),
+      icon: createElement(visual.Icon, { size: 18 }),
+      actionLabel: 'Mở xem',
+      duration: 4500,
+      onClick: async () => {
+        if (incomingToast._id && !incomingToast.isRead) {
+          await notifCtx.markAsRead(incomingToast._id);
+        }
+        dismissToastSilent(toastId);
+        navigate(target);
+      },
+    });
+
+    notifCtx.clearIncomingToast();
+  }, [incomingToast, notifCtx, enqueueToast, dismissToastSilent, navigate]);
 
   return (
-    <ToastContainer
-      position="top-end"
-      className="admin-root admin-toast-host"
-    >
-      {incomingToast && (
-        <Toast
-          show={true}
-          onClose={() => notifCtx?.clearIncomingToast()}
-          className="admin-toast admin-toast--realtime"
-          onClick={handleRealtimeToastClick}
-          role="status"
-        >
-          <Toast.Body className="admin-toast-body">
-            <div className="admin-toast-icon admin-toast-icon--realtime" aria-hidden="true">
-              <Bell size={18} />
-            </div>
-            <div className="admin-toast-content">
-              <div className="admin-toast-kicker">Thông báo mới</div>
-              <div className="admin-toast-title">{incomingToast.title}</div>
-              {incomingToast.body && (
-                <div className="admin-toast-message">{incomingToast.body}</div>
-              )}
-            </div>
-            <button
-              type="button"
-              className="admin-toast-close"
-              aria-label="Đóng thông báo"
-              onClick={(e) => {
-                e.stopPropagation();
-                notifCtx?.clearIncomingToast();
-              }}
-            >
-              <X size={15} />
-            </button>
-          </Toast.Body>
-        </Toast>
-      )}
-
-      {toasts.map((toast) => {
-        const meta = TOAST_META[toast.variant] || TOAST_META.info;
-        const Icon = meta.Icon;
-        return (
-          <Toast
-            key={toast.id}
-            show={true}
-            autohide={toast.autoHide}
-            delay={toast.autoHide ? toast.delay : undefined}
-            onClose={() => dismissToast(toast.id)}
-            className={`admin-toast admin-toast--${toast.variant}`}
-            role={toast.variant === 'error' ? 'alert' : 'status'}
-          >
-            <Toast.Body className="admin-toast-body">
-              <div className={`admin-toast-icon admin-toast-icon--${toast.variant}`} aria-hidden="true">
-                <Icon size={18} />
-              </div>
-              <div className="admin-toast-content">
-                {toast.title && <div className="admin-toast-title">{toast.title}</div>}
-                {toast.message && <div className="admin-toast-message">{toast.message}</div>}
-              </div>
-              <button
-                type="button"
-                className="admin-toast-close"
-                aria-label="Đóng thông báo"
-                onClick={() => dismissToast(toast.id)}
-              >
-                <X size={15} />
-              </button>
-            </Toast.Body>
-          </Toast>
-        );
-      })}
-    </ToastContainer>
+    <SharedToastHost
+      items={items}
+      onDismiss={dismissToast}
+      onPause={pauseToast}
+      onResume={resumeToast}
+      ariaLabel="Thông báo quản trị"
+    />
   );
 }
 

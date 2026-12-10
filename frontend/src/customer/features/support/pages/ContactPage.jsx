@@ -4,7 +4,7 @@ import { Phone, Mail, MapPin, Send } from 'lucide-react';
 import supportService from '../api/support.api';
 import CustomerBreadcrumb from '../../../shared/components/CustomerBreadcrumb';
 
-const INITIAL_FORM = { full_name: '', email: '', phone: '', subject: '', message: '' };
+const INITIAL_FORM = { full_name: '', email: '', phone: '', subject: '', message: '', website: '' };
 
 const ContactPage = ({ settings }) => {
   const [form, setForm] = useState(INITIAL_FORM);
@@ -85,6 +85,28 @@ const ContactPage = ({ settings }) => {
                   </Alert>
                 )}
                 <Form onSubmit={handleSubmit}>
+                  {/* Honeypot ẩn chống bot spam tự động */}
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      left: '-9999px',
+                      width: '1px',
+                      height: '1px',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <label htmlFor="contact-website-hp">Website</label>
+                    <input
+                      id="contact-website-hp"
+                      type="text"
+                      name="website"
+                      value={form.website}
+                      onChange={handleChange}
+                      tabIndex={-1}
+                      autoComplete="off"
+                    />
+                  </div>
                   <Row className="g-3">
                     <Col sm={6}>
                       <Form.Group>

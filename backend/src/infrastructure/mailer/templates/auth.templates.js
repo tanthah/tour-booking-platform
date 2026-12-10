@@ -1,105 +1,159 @@
-const { escapeHtml } = require('./email-layout.template');
+const { escapeHtml, renderEmailLayout } = require('./email-layout.template');
+const { getMailPolicyConfig } = require('../../../config/mail.config');
 
-/**
- * Template email chào mừng thành viên mới + Mã OTP xác thực tài khoản
- * @param {string} fullName - Tên người dùng
- * @param {string} otp - Mã OTP 6 chữ số
- * @returns {string} HTML string
- */
-const buildWelcomeOtpTemplate = (fullName, otp) => {
-  return `
-    <div style="font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;max-width:600px;margin:0 auto;padding:40px 20px;">
-      <div style="background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);padding:36px 30px;border-radius:16px 16px 0 0;text-align:center;">
-        <h1 style="color:#fff;margin:0;font-size:26px;letter-spacing:-0.5px;">✈ Tour Booking Platform</h1>
-        <p style="color:rgba(255,255,255,0.85);margin:8px 0 0;font-size:14px;">Nền tảng đặt tour du lịch hàng đầu Việt Nam</p>
-      </div>
-      <div style="background:#fff;padding:40px 36px;border-radius:0 0 16px 16px;box-shadow:0 4px 24px rgba(0,0,0,0.10);">
-        <h2 style="color:#1e293b;font-size:22px;margin:0 0 12px;">Chào mừng, ${escapeHtml(fullName)}! 🎉</h2>
-        <p style="color:#475569;line-height:1.7;margin:0 0 16px;">
-          Cảm ơn bạn đã đăng ký tài khoản tại <strong>Tour Booking Platform</strong>.
-          Chúng tôi rất vui được đồng hành cùng bạn trên những hành trình tuyệt vời khám phá Việt Nam!
-        </p>
-        <p style="color:#475569;line-height:1.7;margin:0 0 20px;">
-          Để kích hoạt tài khoản, vui lòng nhập mã OTP bên dưới:
-        </p>
-        <div style="background:#f8fafc;border:2px dashed #667eea;border-radius:14px;padding:24px;text-align:center;margin:24px 0;">
-          <p style="color:#94a3b8;font-size:13px;margin:0 0 10px;letter-spacing:1px;">MÃ XÁC THỰC TÀI KHOẢN</p>
-          <span style="font-size:40px;font-weight:800;letter-spacing:10px;color:#667eea;">${escapeHtml(otp)}</span>
-        </div>
-        <p style="color:#94a3b8;font-size:13px;line-height:1.8;margin:0;">
-          ⏱ Mã có hiệu lực trong <strong>5 phút</strong>.<br>
-          🔒 Vui lòng không chia sẻ mã này với bất kỳ ai.
-        </p>
-      </div>
-      <p style="text-align:center;color:#cbd5e1;font-size:12px;margin-top:20px;">
-        © 2026 Tour Booking Platform · Mọi quyền được bảo lưu.
-      </p>
-    </div>
-  `;
-};
-
-/**
- * Template email khôi phục mật khẩu + Mã OTP
- * @param {string} otp - Mã OTP 6 chữ số
- * @returns {string} HTML string
- */
-const buildForgotPasswordTemplate = (otp) => {
-  return `
-    <div style="font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;max-width:600px;margin:0 auto;padding:40px 20px;">
-      <div style="background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);padding:36px 30px;border-radius:16px 16px 0 0;text-align:center;">
-        <h1 style="color:#fff;margin:0;font-size:26px;letter-spacing:-0.5px;">✈ Tour Booking Platform</h1>
-        <p style="color:rgba(255,255,255,0.85);margin:8px 0 0;font-size:14px;">Nền tảng đặt tour du lịch hàng đầu Việt Nam</p>
-      </div>
-      <div style="background:#fff;padding:40px 36px;border-radius:0 0 16px 16px;box-shadow:0 4px 24px rgba(0,0,0,0.10);">
-        <h2 style="color:#1e293b;font-size:22px;margin:0 0 12px;">🔑 Yêu cầu khôi phục mật khẩu</h2>
-        <p style="color:#475569;line-height:1.7;margin:0 0 20px;">
-          Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn.
-          Vui lòng nhập mã OTP bên dưới để tiến hành đặt lại mật khẩu:
-        </p>
-        <div style="background:#f8fafc;border:2px dashed #667eea;border-radius:14px;padding:24px;text-align:center;margin:24px 0;">
-          <p style="color:#94a3b8;font-size:13px;margin:0 0 10px;letter-spacing:1px;">MÃ KHÔI PHỤC MẬT KHẨU</p>
-          <span style="font-size:40px;font-weight:800;letter-spacing:10px;color:#667eea;">${escapeHtml(otp)}</span>
-        </div>
-        <p style="color:#94a3b8;font-size:13px;line-height:1.8;margin:0;">
-          ⏱ Mã có hiệu lực trong <strong>5 phút</strong>.<br>
-          🔒 Nếu bạn không thực hiện yêu cầu này, hãy bỏ qua email này.
-        </p>
-      </div>
-      <p style="text-align:center;color:#cbd5e1;font-size:12px;margin-top:20px;">
-        © 2026 Tour Booking Platform · Mọi quyền được bảo lưu.
-      </p>
-    </div>
-  `;
-};
-
-/**
- * Template email chào mừng sau khi khách hàng xác thực tài khoản thành công.
- * @param {string} fullName
- * @returns {string} HTML string
- */
-const buildRegistrationWelcomeTemplate = (fullName) => `
+// Legacy fallback templates (chỉ dùng khi bật MAIL_USE_LEGACY_AUTH_TEMPLATE=true)
+const buildLegacyWelcomeOtpHtml = (fullName, otp) => `
   <div style="font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;max-width:600px;margin:0 auto;padding:40px 20px;">
-    <div style="background:linear-gradient(135deg,#ea580c 0%,#f97316 55%,#fb923c 100%);padding:36px 30px;border-radius:16px 16px 0 0;text-align:center;">
-      <h1 style="color:#fff;margin:0;font-size:26px;">Chào mừng đến với TourGo ✈️</h1>
-      <p style="color:rgba(255,255,255,.9);margin:8px 0 0;font-size:14px;">Những hành trình đáng nhớ bắt đầu từ đây</p>
+    <div style="background:linear-gradient(135deg,#ea580c 0%,#fb923c 100%);padding:36px 30px;border-radius:16px 16px 0 0;text-align:center;">
+      <h1 style="color:#fff;margin:0;font-size:26px;">TourGo</h1>
     </div>
-    <div style="background:#fff;padding:36px 32px;border-radius:0 0 16px 16px;box-shadow:0 4px 24px rgba(0,0,0,.1);">
-      <h2 style="color:#1e293b;font-size:22px;margin:0 0 14px;">Chúc mừng ${escapeHtml(fullName || 'bạn')}! 🎉</h2>
-      <p style="color:#475569;line-height:1.7;margin:0 0 14px;">
-        Tài khoản TourGo của bạn đã được xác thực và sẵn sàng sử dụng.
-      </p>
-      <p style="color:#475569;line-height:1.7;margin:0;">
-        Cảm ơn bạn đã đăng ký. Hãy đăng nhập để khám phá các tour và chuẩn bị cho chuyến đi tiếp theo nhé!
-      </p>
+    <div style="background:#fff;padding:36px;border-radius:0 0 16px 16px;">
+      <h2>Chào mừng ${escapeHtml(fullName || 'bạn')}!</h2>
+      <p>Mã OTP xác thực tài khoản của bạn là: <strong>${escapeHtml(otp)}</strong> (hiệu lực 5 phút).</p>
     </div>
-    <p style="text-align:center;color:#94a3b8;font-size:12px;margin-top:20px;">
-      © 2026 TourGo · Chúc bạn có những chuyến đi tuyệt vời.
-    </p>
   </div>
 `;
 
+/**
+ * Template email chào mừng thành viên mới + Mã OTP xác thực tài khoản (Nhóm 4: layout khối TourGo)
+ */
+const buildWelcomeOtpEmail = (fullName, otp, footerContact) => {
+  const { useLegacyAuthTemplate } = getMailPolicyConfig();
+  if (useLegacyAuthTemplate) {
+    return {
+      html: buildLegacyWelcomeOtpHtml(fullName, otp),
+      text: `Xin chào ${fullName || 'bạn'}, mã OTP xác thực tài khoản TourGo của bạn là ${otp} (hiệu lực 5 phút).`,
+    };
+  }
+  return renderEmailLayout({
+    title: 'Xác thực tài khoản TourGo',
+    subtitle: 'Chào mừng bạn bắt đầu hành trình cùng TourGo',
+    preheader: `Mã OTP xác thực tài khoản TourGo của bạn có hiệu lực trong 5 phút.`,
+    greetingName: fullName || 'bạn',
+    themeColor: '#ea580c',
+    footerContact,
+    blocks: [
+      {
+        type: 'paragraph',
+        text: 'Cảm ơn bạn đã đăng ký tài khoản tại TourGo. Để kích hoạt tài khoản, vui lòng nhập mã xác thực OTP bên dưới:',
+      },
+      {
+        type: 'highlight',
+        label: 'Mã xác thực tài khoản',
+        code: otp,
+        hint: 'Mã có hiệu lực trong 5 phút',
+      },
+    ],
+    note: 'Vui lòng không chia sẻ mã OTP này với bất kỳ ai. Nếu bạn không yêu cầu đăng ký, hãy bỏ qua email này.',
+  });
+};
+
+const buildWelcomeOtpTemplate = (fullName, otp, footerContact) =>
+  buildWelcomeOtpEmail(fullName, otp, footerContact).html;
+
+/**
+ * Template email khôi phục mật khẩu + Mã OTP
+ */
+const buildForgotPasswordEmail = (otp, footerContact) => {
+  const { useLegacyAuthTemplate } = getMailPolicyConfig();
+  if (useLegacyAuthTemplate) {
+    return {
+      html: `<p>Mã OTP khôi phục mật khẩu TourGo: <strong>${escapeHtml(otp)}</strong> (hiệu lực 5 phút).</p>`,
+      text: `Mã OTP khôi phục mật khẩu TourGo của bạn là ${otp} (hiệu lực 5 phút).`,
+    };
+  }
+  return renderEmailLayout({
+    title: 'Khôi phục mật khẩu tài khoản',
+    preheader: 'Nhập mã OTP để đặt lại mật khẩu tài khoản TourGo của bạn (hiệu lực 5 phút).',
+    greetingName: 'bạn',
+    themeColor: '#ea580c',
+    footerContact,
+    blocks: [
+      {
+        type: 'paragraph',
+        text: 'TourGo nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn. Vui lòng nhập mã OTP bên dưới để tiếp tục:',
+      },
+      {
+        type: 'highlight',
+        label: 'Mã khôi phục mật khẩu',
+        code: otp,
+        hint: 'Mã có hiệu lực trong 5 phút',
+      },
+    ],
+    note: 'Nếu bạn không thực hiện yêu cầu này, hãy bỏ qua email này để giữ an toàn cho tài khoản.',
+  });
+};
+
+const buildForgotPasswordTemplate = (otp, footerContact) =>
+  buildForgotPasswordEmail(otp, footerContact).html;
+
+/**
+ * Template email chào mừng sau khi khách hàng xác thực tài khoản thành công
+ */
+const buildRegistrationWelcomeEmail = (fullName, footerContact) =>
+  renderEmailLayout({
+    title: 'Chào mừng bạn đến với TourGo!',
+    subtitle: 'Những hành trình đáng nhớ bắt đầu từ đây',
+    preheader: 'Tài khoản TourGo của bạn đã được kích hoạt thành công.',
+    greetingName: fullName || 'bạn',
+    themeColor: '#ea580c',
+    footerContact,
+    blocks: [
+      {
+        type: 'paragraph',
+        text: 'Tài khoản TourGo của bạn đã được xác thực và sẵn sàng sử dụng. Hãy đăng nhập để khám phá các tour du lịch hấp dẫn và chuẩn bị cho chuyến đi tiếp theo nhé!',
+      },
+      {
+        type: 'cta',
+        label: 'Khám phá tour ngay',
+        path: '/tours',
+      },
+    ],
+  });
+
+const buildRegistrationWelcomeTemplate = (fullName, footerContact) =>
+  buildRegistrationWelcomeEmail(fullName, footerContact).html;
+
+/**
+ * Template email mời nhân viên mới đặt mật khẩu (X4-A: link dùng 1 lần, không chứa mật khẩu)
+ */
+const buildStaffInviteEmail = ({ fullName, departmentName, inviteUrl, expiryHours = 48, footerContact }) =>
+  renderEmailLayout({
+    title: 'Kích hoạt tài khoản nhân sự TourGo',
+    subtitle: departmentName ? `Phòng ban: ${departmentName}` : 'Hệ thống quản trị TourGo',
+    preheader: `Chào mừng bạn gia nhập TourGo. Vui lòng đặt mật khẩu trong vòng ${expiryHours} giờ.`,
+    greetingName: fullName || 'bạn',
+    themeColor: '#0284c7',
+    footerContact,
+    blocks: [
+      {
+        type: 'paragraph',
+        text: `Tài khoản nhân sự TourGo của bạn đã được khởi tạo${departmentName ? ` thuộc phòng ${departmentName}` : ''}. Để bảo mật, mật khẩu không được gửi qua email — vui lòng bấm vào nút bên dưới để tự thiết lập mật khẩu đăng nhập.`,
+      },
+      {
+        type: 'details',
+        rows: [
+          ['Họ và tên', fullName || ''],
+          ['Phòng ban', departmentName || ''],
+          ['Hiệu lực liên kết', `${expiryHours} giờ (chỉ sử dụng 1 lần)`],
+        ],
+      },
+      {
+        type: 'cta',
+        label: 'Đặt mật khẩu & Kích hoạt tài khoản',
+        url: inviteUrl,
+        color: '#2563eb',
+      },
+    ],
+    note: 'Liên kết này chỉ có giá trị sử dụng một lần và sẽ tự động hết hạn sau thời gian quy định. Nếu liên kết hết hạn, vui lòng liên hệ Quản trị viên hoặc Trưởng phòng để được cấp lại.',
+  });
+
 module.exports = {
+  buildWelcomeOtpEmail,
   buildWelcomeOtpTemplate,
+  buildForgotPasswordEmail,
   buildForgotPasswordTemplate,
+  buildRegistrationWelcomeEmail,
   buildRegistrationWelcomeTemplate,
+  buildStaffInviteEmail,
 };

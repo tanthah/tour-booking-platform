@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell } from 'lucide-react';
+import { Bell, Volume2, VolumeX } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useNotification } from '../hooks/useNotification';
 import NotificationItem from './NotificationItem';
+import {
+  isNotificationSoundEnabled,
+  setNotificationSoundEnabled,
+} from '../../../../shared/components/toast';
 
 const NotificationBell = () => {
   const {
@@ -13,7 +17,12 @@ const NotificationBell = () => {
     markAllAsRead,
   } = useNotification();
   const [open, setOpen] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(() => isNotificationSoundEnabled('customer'));
   const dropdownRef = useRef(null);
+
+  const handleToggleSound = () => {
+    setSoundEnabled((prev) => setNotificationSoundEnabled('customer', !prev));
+  };
 
   useEffect(() => {
     if (!open) return undefined;
@@ -56,14 +65,26 @@ const NotificationBell = () => {
         <section className="header-noti-dropdown" role="dialog" aria-label="Thông báo gần đây">
           <div className="header-noti-heading">
             <strong>Thông báo</strong>
-            <button
-              type="button"
-              className="header-noti-mark-all"
-              disabled={unreadCount === 0}
-              onClick={markAllAsRead}
-            >
-              Đánh dấu tất cả đã đọc
-            </button>
+            <div className="header-noti-heading-actions">
+              <button
+                type="button"
+                className={`header-noti-sound-btn ${soundEnabled ? 'is-enabled' : ''}`.trim()}
+                title={soundEnabled ? 'Tắt âm thanh thông báo' : 'Bật âm thanh thông báo'}
+                aria-label={soundEnabled ? 'Tắt âm thanh thông báo' : 'Bật âm thanh thông báo'}
+                aria-pressed={soundEnabled}
+                onClick={handleToggleSound}
+              >
+                {soundEnabled ? <Volume2 size={15} aria-hidden="true" /> : <VolumeX size={15} aria-hidden="true" />}
+              </button>
+              <button
+                type="button"
+                className="header-noti-mark-all"
+                disabled={unreadCount === 0}
+                onClick={markAllAsRead}
+              >
+                Đánh dấu tất cả đã đọc
+              </button>
+            </div>
           </div>
           <div className="header-noti-list">
             {recentNotifications.length ? recentNotifications.map((notification) => (

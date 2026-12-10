@@ -1,9 +1,8 @@
-import { createElement, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { createElement, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowUpRight,
   Bell,
   Calendar,
   CheckCheck,
@@ -16,12 +15,13 @@ import {
   Newspaper,
   Package,
   Sparkles,
-  X,
   XCircle,
 } from 'lucide-react';
 import { useCustomerFeedback } from '../hooks/useCustomerFeedback';
 import { useNotification } from '../../features/notifications/hooks/useNotification';
 import { getEventBadge } from '../../features/notifications/utils/notificationHelper';
+import { SharedToastHost, useToastQueue } from '../../../shared/components/toast';
+import { formatRelativeTime } from '../../../shared/utils/formatRelativeTime';
 
 const REALTIME_ICONS = {
   AlertCircle,
@@ -38,132 +38,134 @@ const REALTIME_ICONS = {
   Sparkles,
 };
 
-const TOAST_ICONS = {
+const ACTION_ICONS = {
   success: CheckCircle2,
   error: XCircle,
   warning: AlertTriangle,
   info: Info,
 };
 
-function ActionToastItem({ toast, onDismiss }) {
-  useEffect(() => {
-    if (!toast.autoHide || !toast.delay) return undefined;
-    const timer = window.setTimeout(() => onDismiss(toast.id), toast.delay);
-    return () => window.clearTimeout(timer);
-  }, [toast.id, toast.autoHide, toast.delay, onDismiss]);
-
-  const Icon = TOAST_ICONS[toast.variant] || Info;
-  const isError = toast.variant === 'error';
-
-  return (
-    <section
-      className={`cust-toast-card cust-toast-card--${toast.variant}`}
-      role={isError ? 'alert' : 'status'}
-      style={{ '--cust-toast-duration': `${toast.delay || 4000}ms` }}
-    >
-      <span className={`cust-toast-icon cust-toast-icon--${toast.variant}`} aria-hidden="true">
-        <Icon size={18} />
-      </span>
-      <div className="cust-toast-main">
-        <div className="cust-toast-head">
-          {toast.title && <span className="cust-toast-title">{toast.title}</span>}
-          <button
-            type="button"
-            className="cust-toast-close"
-            aria-label="Đóng thông báo"
-            onClick={() => onDismiss(toast.id)}
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
-        </div>
-        {toast.message && <div className="cust-toast-message">{toast.message}</div>}
-      </div>
-      {toast.autoHide && <span className="cust-toast-progress" aria-hidden="true" />}
-    </section>
-  );
-}
+const CUSTOMER_EVENT_VARIANTS = {
+  ORDER_CREATED: 'accent',
+  PAYMENT_SUCCESS: 'success',
+  REFUND_SUCCESS: 'success',
+  PAYMENT_REMINDER: 'warning',
+  MEETING_POINT_CHANGED: 'warning',
+  CANCEL_REQUESTED: 'info',
+  CANCEL_APPROVED: 'info',
+  CANCEL_REJECTED: 'danger',
+  DEPARTURE_CANCELLED: 'danger',
+  ORDER_AUTO_CANCELLED: 'danger',
+  DEPARTURE_REMINDER: 'accent',
+  JOURNEY_UPDATED: 'accent',
+  NEWS_PUBLISHED: 'accent',
+  CARD_PUBLISHED: 'accent',
+};
 
 /**
- * CustomerToastHost — Hợp nhất toàn bộ Toast thao tác và NotificationToast realtime (Socket.IO)
- * về 1 vị trí duy nhất (Top-Right, Mobile Top-Center, z-index: var(--cust-z-toast) = 1200).
+ * CustomerToastHost — Wrapper mỏng kết nối CustomerFeedbackContext + NotificationContext
+ * vào SharedToastHost & useToastQueue dùng chung (maxStack = 4, realtime = 4500ms).
  */
 function CustomerToastHost() {
-  const { toasts, dismissToast } = useCustomerFeedback();
+  const { toasts, dismissToast: dismissActionToast } = useCustomerFeedback();
   const { incomingToast, clearIncomingToast, markAsRead } = useNotification();
+  const navigate = useNavigate();
 
+  const {
+    items,
+    enqueueToast,
+    dismissToast,
+    dismissToastSilent,
+    pauseToast,
+    resumeToast,
+  } = useToastQueue({
+    maxStack: 4,
+    onBurstSummaryClick: () => navigate('/ho-so-ca-nhan?tab=notifications'),
+  });
+
+  const syncedActionIdsRef = useRef(new Set());
+
+  // Đồng bộ action toasts từ CustomerFeedbackContext (ánh xạ error -> danger)
   useEffect(() => {
-    if (!incomingToast) return undefined;
-    const timer = window.setTimeout(clearIncomingToast, 4000);
-    return () => window.clearTimeout(timer);
-  }, [incomingToast, clearIncomingToast]);
+    const activeIds = new Set(toasts.map((t) => t.id));
 
-  if (toasts.length === 0 && !incomingToast) return null;
+    for (const oldId of syncedActionIdsRef.current) {
+      if (!activeIds.has(oldId)) {
+        dismissToastSilent(oldId);
+        syncedActionIdsRef.current.delete(oldId);
+      }
+    }
 
-  const realtimeTarget = incomingToast?.link?.startsWith('/')
-    ? incomingToast.link
-    : '/ho-so-ca-nhan?tab=notifications';
-  const realtimeBadge = incomingToast ? getEventBadge(incomingToast.eventType) : null;
-  const realtimeIconComponent = (realtimeBadge && REALTIME_ICONS[realtimeBadge.iconName]) || Bell;
+    for (const toast of toasts) {
+      if (syncedActionIdsRef.current.has(toast.id)) continue;
+      syncedActionIdsRef.current.add(toast.id);
+      const IconComponent = ACTION_ICONS[toast.variant] || Info;
+      const mappedVariant = toast.variant === 'error' ? 'danger' : (toast.variant || 'info');
+
+      enqueueToast({
+        id: toast.id,
+        source: 'action',
+        variant: mappedVariant,
+        title: toast.title,
+        message: toast.message,
+        icon: createElement(IconComponent, { size: 18 }),
+        duration: toast.autoHide ? (toast.delay || 4000) : 0,
+        onDismiss: () => {
+          syncedActionIdsRef.current.delete(toast.id);
+          dismissActionToast(toast.id);
+        },
+        onExpire: () => {
+          syncedActionIdsRef.current.delete(toast.id);
+          dismissActionToast(toast.id);
+        },
+      });
+    }
+  }, [toasts, enqueueToast, dismissToastSilent, dismissActionToast]);
+
+  // Đẩy realtime incomingToast vào queue rồi xóa ngay khỏi Context (không giữ timer ở Host/Context)
+  useEffect(() => {
+    if (!incomingToast) return;
+
+    const toastId = incomingToast._id || `cust-rt-${Date.now()}`;
+    const badge = getEventBadge(incomingToast.eventType);
+    const IconComponent = (badge && REALTIME_ICONS[badge.iconName]) || Bell;
+    const variant = CUSTOMER_EVENT_VARIANTS[incomingToast.eventType] || 'accent';
+    const target = incomingToast.link?.startsWith('/')
+      ? incomingToast.link
+      : '/ho-so-ca-nhan?tab=notifications';
+
+    enqueueToast({
+      id: toastId,
+      dedupeKey: incomingToast._id || undefined,
+      source: 'realtime',
+      variant,
+      badgeLabel: badge?.label || 'Cập nhật mới',
+      title: incomingToast.title || 'Bạn có cập nhật mới',
+      message: incomingToast.body || '',
+      timeText: formatRelativeTime(incomingToast.createdAt),
+      icon: createElement(IconComponent, { size: 18 }),
+      actionLabel: 'Xem chi tiết',
+      duration: 4500,
+      onClick: () => {
+        if (incomingToast._id) {
+          markAsRead(incomingToast._id);
+        }
+        dismissToastSilent(toastId);
+        navigate(target);
+      },
+    });
+
+    clearIncomingToast();
+  }, [incomingToast, clearIncomingToast, enqueueToast, markAsRead, dismissToastSilent, navigate]);
 
   return (
-    <div className="cust-toast-host" aria-live="polite" aria-atomic="true">
-      {incomingToast && (
-        <section
-          className="cust-toast-card"
-          role="status"
-          style={{ '--cust-toast-duration': '4000ms' }}
-        >
-          <span
-            className="cust-toast-icon cust-toast-icon--realtime"
-            style={
-              realtimeBadge
-                ? { color: realtimeBadge.color, backgroundColor: realtimeBadge.bg }
-                : undefined
-            }
-            aria-hidden="true"
-          >
-            {createElement(realtimeIconComponent, { size: 18 })}
-          </span>
-          <div className="cust-toast-main">
-            <div className="cust-toast-head">
-              <span className="cust-toast-kicker">Cập nhật mới</span>
-              <span className="cust-toast-time">Vừa xong</span>
-              <button
-                type="button"
-                className="cust-toast-close"
-                aria-label="Đóng thông báo"
-                onClick={clearIncomingToast}
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </div>
-            <Link
-              to={realtimeTarget}
-              className="cust-toast-link"
-              onClick={() => {
-                if (incomingToast._id) markAsRead(incomingToast._id);
-                clearIncomingToast();
-              }}
-            >
-              <strong className="cust-toast-title">
-                {incomingToast.title || 'Bạn có cập nhật mới'}
-              </strong>
-              {incomingToast.body && (
-                <span className="cust-toast-message line-clamp-2">{incomingToast.body}</span>
-              )}
-              <span className="cust-toast-action">
-                Xem chi tiết <ArrowUpRight size={14} aria-hidden="true" />
-              </span>
-            </Link>
-          </div>
-          <span className="cust-toast-progress" aria-hidden="true" />
-        </section>
-      )}
-
-      {toasts.map((toast) => (
-        <ActionToastItem key={toast.id} toast={toast} onDismiss={dismissToast} />
-      ))}
-    </div>
+    <SharedToastHost
+      items={items}
+      onDismiss={dismissToast}
+      onPause={pauseToast}
+      onResume={resumeToast}
+      ariaLabel="Thông báo khách hàng"
+    />
   );
 }
 

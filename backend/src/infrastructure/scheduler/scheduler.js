@@ -1,15 +1,21 @@
 const expirePaymentJob = require('./jobs/expire-payment.job');
 const expireOrderJob = require('./jobs/expire-order.job');
 const remindBalancePaymentJob = require('./jobs/remind-balance-payment.job');
+const remindDepartureJob = require('./jobs/remind-departure.job');
+const departureAlertJob = require('./jobs/departure-alert.job');
 const hidePastDeparturesJob = require('./jobs/hide-past-departures.job');
 const openJourneyJob = require('./jobs/open-journey.job');
+const emailCampaignWorkerJob = require('./jobs/email-campaign-worker.job');
 
 const registeredJobs = [
   expirePaymentJob,
   expireOrderJob,
   remindBalancePaymentJob,
+  remindDepartureJob,
+  departureAlertJob,
   hidePastDeparturesJob,
   openJourneyJob,
+  emailCampaignWorkerJob,
 ];
 
 const activeTimers = new Map();

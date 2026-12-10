@@ -8,6 +8,7 @@ import {
   createNotificationSocket,
 } from '../api/notifications.api';
 import { getCustomerToken } from '../../../shared/constants/storageKeys';
+import { playNotificationSound } from '../../../../shared/components/toast';
 
 const NotificationContext = createContext(null);
 
@@ -129,14 +130,7 @@ export const NotificationProvider = ({ children, user }) => {
       setUnreadCount((prev) => prev + 1);
       setNotifications((prev) => [newNotif, ...prev]);
       setIncomingToast(newNotif);
-
-      try {
-        const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
-        audio.volume = 0.4;
-        audio.play().catch(() => {});
-      } catch {
-        // Trình duyệt có thể chặn autoplay
-      }
+      playNotificationSound('customer');
     });
 
     return () => {

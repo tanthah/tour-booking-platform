@@ -1,9 +1,10 @@
-const { escapeHtml } = require('./email-layout.template');
+const { escapeHtml, renderEmailLayout } = require('./email-layout.template');
+const { getMailPolicyConfig } = require('../../../config/mail.config');
 
 /**
- * Template email thông báo thay đổi địa điểm tập trung chuyến đi
+ * Template email thông báo thay đổi địa điểm tập trung chuyến đi (Nhóm 2: layout khối compare, thương hiệu TourGo, xưng hô "bạn")
  */
-const buildMeetingPointChangeTemplate = (customerName, data = {}) => {
+const buildMeetingPointChangeEmail = (customerName, data = {}, footerContact) => {
   const {
     tourTitle = 'Chuyến đi của bạn',
     departureDate = '',
@@ -12,60 +13,67 @@ const buildMeetingPointChangeTemplate = (customerName, data = {}) => {
     reason = '',
     meetingTime = '',
     contactInfo = '',
+    orderId = '',
   } = data;
 
-  return `
-    <div style="font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;max-width:600px;margin:0 auto;padding:40px 20px;">
-      <div style="background:linear-gradient(135deg,#e11d48 0%,#ea580c 100%);padding:36px 30px;border-radius:16px 16px 0 0;text-align:center;">
-        <h1 style="color:#fff;margin:0;font-size:24px;letter-spacing:-0.5px;">📢 THÔNG BÁO THAY ĐỔI ĐỊA ĐIỂM TẬP TRUNG</h1>
-        <p style="color:rgba(255,255,255,0.9);margin:8px 0 0;font-size:14px;">Tour Booking Platform</p>
-      </div>
-      <div style="background:#fff;padding:36px 32px;border-radius:0 0 16px 16px;box-shadow:0 4px 24px rgba(0,0,0,0.10);">
-        <p style="color:#1e293b;font-size:16px;margin:0 0 16px;">
-          Kính gửi Quý khách <strong>${escapeHtml(customerName || 'Quý khách')}</strong>,
-        </p>
-        <p style="color:#475569;line-height:1.7;margin:0 0 20px;">
-          Ban tổ chức xin trân trọng thông báo về việc <strong>cập nhật địa điểm tập trung</strong> cho chuyến đi của Quý khách như sau:
-        </p>
+  const { useLegacyDepartureTemplate } = getMailPolicyConfig();
+  if (useLegacyDepartureTemplate) {
+    const html = `<p>Xin chào ${escapeHtml(customerName || 'bạn')}, điểm tập trung tour <strong>${escapeHtml(tourTitle)}</strong> đã đổi từ ${escapeHtml(oldMeetingPoint)} sang <strong>${escapeHtml(newMeetingPoint)}</strong>. Lý do: ${escapeHtml(reason)}.</p>`;
+    return {
+      html,
+      text: `Điểm tập trung tour ${tourTitle} đã đổi từ ${oldMeetingPoint} sang ${newMeetingPoint}. Lý do: ${reason}.`,
+    };
+  }
 
-        <div style="background:#f8fafc;border-left:4px solid #ea580c;padding:16px 20px;border-radius:8px;margin-bottom:20px;">
-          <p style="margin:4px 0;color:#334155;"><strong>Tour:</strong> ${escapeHtml(tourTitle)}</p>
-          ${departureDate ? `<p style="margin:4px 0;color:#334155;"><strong>Ngày khởi hành:</strong> ${escapeHtml(departureDate)}</p>` : ''}
-          ${meetingTime ? `<p style="margin:4px 0;color:#334155;"><strong>Giờ tập trung:</strong> ${escapeHtml(meetingTime)}</p>` : ''}
-        </div>
+  const blocks = [
+    {
+      type: 'paragraph',
+      text: 'TourGo thông báo cập nhật địa điểm tập trung cho chuyến đi của bạn. Vui lòng kiểm tra kỹ thông tin mới bên dưới để sắp xếp thời gian di chuyển thuận tiện nhất:',
+    },
+    {
+      type: 'details',
+      rows: [
+        ['Tour', tourTitle],
+        ['Ngày khởi hành', departureDate],
+        ['Giờ tập trung', meetingTime],
+      ],
+    },
+    {
+      type: 'compare',
+      oldLabel: 'Địa điểm tập trung cũ',
+      oldValue: oldMeetingPoint,
+      newLabel: 'Địa điểm tập trung mới (Chính thức)',
+      newValue: newMeetingPoint,
+      reasonLabel: 'Lý do điều chỉnh',
+      reason,
+    },
+  ];
 
-        <div style="background:#fff1f2;border:1px solid #fecdd3;border-radius:10px;padding:16px 20px;margin-bottom:16px;">
-          <p style="margin:0 0 8px;color:#9f1239;font-size:13px;font-weight:600;text-transform:uppercase;">Địa điểm tập trung cũ</p>
-          <p style="margin:0;color:#881337;font-size:15px;text-decoration:line-through;">${escapeHtml(oldMeetingPoint)}</p>
-        </div>
+  if (orderId) {
+    blocks.push({
+      type: 'cta',
+      label: 'Xem chi tiết đơn hàng',
+      path: `/don-hang/${encodeURIComponent(orderId)}`,
+    });
+  }
 
-        <div style="background:#f0fdf4;border:2px solid #86efac;border-radius:10px;padding:18px 20px;margin-bottom:20px;">
-          <p style="margin:0 0 8px;color:#166534;font-size:13px;font-weight:700;text-transform:uppercase;">🎯 ĐỊA ĐIỂM TẬP TRUNG MỚI (CHÍNH THỨC)</p>
-          <p style="margin:0;color:#14532d;font-size:16px;font-weight:700;">${escapeHtml(newMeetingPoint)}</p>
-        </div>
-
-        <div style="background:#f8fafc;border-radius:8px;padding:14px 18px;margin-bottom:20px;">
-          <p style="margin:0 0 4px;color:#64748b;font-size:13px;font-weight:600;">Lý do điều chỉnh:</p>
-          <p style="margin:0;color:#334155;font-style:italic;line-height:1.6;">"${escapeHtml(reason)}"</p>
-        </div>
-
-        ${contactInfo ? `
-        <p style="color:#475569;font-size:14px;line-height:1.6;margin:0 0 20px;">
-          📞 Mọi thắc mắc hoặc cần hỗ trợ thêm, Quý khách vui lòng liên hệ: <strong>${escapeHtml(contactInfo)}</strong>
-        </p>
-        ` : ''}
-
-        <p style="color:#64748b;font-size:13px;line-height:1.6;margin:0;">
-          Rất mong nhận được sự thông cảm từ Quý khách vì sự thay đổi bất tiện này. Chúc Quý khách có một chuyến đi an toàn và trọn vẹn!
-        </p>
-      </div>
-      <p style="text-align:center;color:#cbd5e1;font-size:12px;margin-top:20px;">
-        © 2026 Tour Booking Platform · Mọi quyền được bảo lưu.
-      </p>
-    </div>
-  `;
+  return renderEmailLayout({
+    title: 'Thông báo thay đổi địa điểm tập trung',
+    preheader: `Điểm tập trung tour ${tourTitle} đã được cập nhật sang ${newMeetingPoint}.`,
+    greetingName: customerName || 'bạn',
+    themeColor: '#d97706',
+    footerContact,
+    blocks,
+    note: contactInfo
+      ? `Mọi thắc mắc hoặc cần hỗ trợ thêm, bạn vui lòng liên hệ: ${contactInfo}. Rất mong nhận được sự thông cảm từ bạn vì sự thay đổi này.`
+      : 'Rất mong nhận được sự thông cảm từ bạn vì sự thay đổi này. Chúc bạn có một chuyến đi an toàn và trọn vẹn!',
+  });
 };
 
+const buildMeetingPointChangeTemplate = (customerName, data = {}, footerContact) =>
+  buildMeetingPointChangeEmail(customerName, data, footerContact).html;
+
 module.exports = {
+  buildMeetingPointChangeEmail,
   buildMeetingPointChangeTemplate,
 };

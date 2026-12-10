@@ -1,6 +1,11 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import adminNotificationsApi from '../api/notifications.api';
+import settingsApi from '../../settings/api/settings.api';
 import { getAdminToken } from '../../../shared/constants/storageKeys';
+import {
+  playNotificationSound,
+  setCustomNotificationSoundUrl,
+} from '../../../../shared/components/toast';
 
 const AdminNotificationContext = createContext(null);
 
@@ -102,6 +107,15 @@ export function AdminNotificationProvider({ children, user }) {
       })
       .catch(() => {});
 
+    settingsApi
+      .getPublicSettings()
+      .then((res) => {
+        if (!active) return;
+        const soundUrl = res?.data?.notification_sound_url || '';
+        setCustomNotificationSoundUrl(soundUrl);
+      })
+      .catch(() => {});
+
     const socket = adminNotificationsApi.createSocket();
     if (!socket) return () => { active = false; };
     socketRef.current = socket;
@@ -111,6 +125,7 @@ export function AdminNotificationProvider({ children, user }) {
       setUnreadCount((prev) => prev + 1);
       setNotifications((prev) => [newNotif, ...prev]);
       setIncomingToast(newNotif);
+      playNotificationSound('admin');
     });
 
     return () => {
@@ -119,12 +134,6 @@ export function AdminNotificationProvider({ children, user }) {
       socketRef.current = null;
     };
   }, [user]);
-
-  useEffect(() => {
-    if (!incomingToast) return undefined;
-    const timer = window.setTimeout(() => setIncomingToast(null), 5000);
-    return () => window.clearTimeout(timer);
-  }, [incomingToast]);
 
   const isAuthenticated = Boolean(user && getAdminToken());
   const value = {

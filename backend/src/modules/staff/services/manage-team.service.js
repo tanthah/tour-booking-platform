@@ -1,8 +1,10 @@
+const crypto = require('crypto');
 const User = require('../../auth/models/user.model');
 const Role = require('../../rbac/models/role.model');
 const AuditLog = require('../../audit/models/auditLog.model');
 const auditLogService = require('../../audit/services/auditLog.service');
 const permissionService = require('../../rbac/services/permission.service');
+const staffInviteService = require('../../auth/services/staff-invite.service');
 const { PERMISSIONS } = require('../../../common/constants/permission-keys');
 const { AUTH_ERROR_CODES, createAuthError } = require('../../../common/constants/error-codes');
 
@@ -57,12 +59,17 @@ class ManageTeamService {
     }
 
     const now = new Date();
+    const hasTempPassword = Boolean(temp_password && String(temp_password).trim().length >= 8);
+    const initialPassword = hasTempPassword
+      ? temp_password
+      : crypto.randomBytes(24).toString('hex');
+
     // BR-14: Bỏ qua mọi department_id/role/position từ client — khóa cứng tại Backend
     const newUser = new User({
       full_name: full_name.trim(),
       email: normalizedEmail,
       phone: phone.trim(),
-      password_hash: temp_password,
+      password_hash: initialPassword,
       status: 'ACTIVE',
       roles: ['STAFF'],
       role_id: staffRole._id,
@@ -76,6 +83,22 @@ class ManageTeamService {
     });
 
     await newUser.save();
+
+    let inviteSent = false;
+    let inviteExpiryHours = null;
+    if (!hasTempPassword) {
+      try {
+        const inviteMeta = await staffInviteService.createAndSendStaffInvite({
+          user: newUser,
+          actorId: actor._id,
+          departmentName: actorDept.name,
+        });
+        inviteSent = true;
+        inviteExpiryHours = inviteMeta.expiry_hours;
+      } catch (inviteErr) {
+        console.error('[ManageTeamService] Lỗi gửi email link đặt mật khẩu nhân viên:', inviteErr.message);
+      }
+    }
 
     await auditLogService.log({
       actor_user_id: actor._id,
@@ -91,17 +114,24 @@ class ManageTeamService {
         position: 'MEMBER',
         must_change_password: true,
         created_by_head: true,
+        onboarding_mode: hasTempPassword ? 'TEMP_PASSWORD' : 'INVITE_LINK',
       },
       reason: cleanReason,
       ip_address: ip,
       user_agent: userAgent,
     });
 
-    return await User.findById(newUser._id)
+    const createdDoc = await User.findById(newUser._id)
       .populate('role_id', 'code name')
       .populate('department_id', 'code name is_active')
       .select('-password_hash')
       .lean();
+
+    return {
+      ...createdDoc,
+      invite_sent: inviteSent,
+      invite_expiry_hours: inviteExpiryHours,
+    };
   }
 
   /**

@@ -2,6 +2,10 @@ const SitePage = require('../models/sitePage.model');
 const Faq = require('../models/faq.model');
 const ContactMessage = require('../models/contact.model');
 const { DEFAULT_PAGES, DEFAULT_FAQS } = require('./support.defaults');
+const mailerService = require('../../../infrastructure/mailer/mailer.service');
+const notificationService = require('../../notifications/services/notification.service');
+const EVENTS = require('../../notifications/events/notification.events');
+const { PERMISSIONS } = require('../../../common/constants/permission-keys');
 
 let seededOnce = false;
 
@@ -55,6 +59,32 @@ const createContact = async (payload) => {
     subject: payload.subject,
     message: payload.message,
   });
+
+  // Gửi email xác nhận tự động (Reply-To từ Setting.email) + chuông ADMIN_NEW_CONTACT (fire-and-forget)
+  mailerService
+    .sendContactConfirmationEmail({
+      to: contact.email,
+      fullName: contact.full_name,
+      subject: contact.subject,
+      message: contact.message,
+    })
+    .catch((err) => {
+      console.error('[SupportService] Lỗi gửi email xác nhận liên hệ:', err.message);
+    });
+
+  notificationService
+    .notifyAdminsByPermission(PERMISSIONS.SUPPORT_MANAGE, {
+      eventType: EVENTS.ADMIN_NEW_CONTACT,
+      link: '/admin/support',
+      metadata: {
+        contactId: contact._id.toString(),
+        fullName: contact.full_name,
+        email: contact.email,
+        subject: contact.subject,
+      },
+    })
+    .catch(() => {});
+
   return contact;
 };
 

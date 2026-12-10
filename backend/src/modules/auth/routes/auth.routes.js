@@ -13,6 +13,7 @@ const {
   resetPasswordValidation,
   changeFirstPasswordValidation,
   changePasswordValidation,
+  completeStaffInviteValidation,
 } = require('../validations/auth.validation');
 
 // ============ PUBLIC AUTH ROUTES ============
@@ -22,6 +23,14 @@ router.post('/resend-otp', otpRateLimiter, resendOtpValidation, validate, authCo
 router.post('/login', authRateLimiter, loginValidation, validate, authController.login);
 router.post('/forgot-password', otpRateLimiter, forgotPasswordValidation, validate, authController.forgotPassword);
 router.post('/reset-password', otpRateLimiter, resetPasswordValidation, validate, authController.resetPassword);
+router.get('/staff-invite/verify', authRateLimiter, authController.verifyStaffInvite);
+router.post(
+  '/staff-invite/complete',
+  authRateLimiter,
+  completeStaffInviteValidation,
+  validate,
+  authController.completeStaffInvite
+);
 
 // ============ PROTECTED AUTH ROUTES ============
 router.post('/logout', authenticate, authController.logout);

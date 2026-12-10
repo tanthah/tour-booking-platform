@@ -1,4 +1,5 @@
 const { uploadToCloudinary } = require('../../infrastructure/storage/cloudinary.service');
+const { uploadAudioToCloudinary } = require('../../infrastructure/storage/upload.middleware');
 const { resolveCloudinaryFolder } = require('../../config/cloudinary.config');
 const ApiResponse = require('../../common/utils/api-response');
 const asyncHandler = require('../../common/utils/async-handler');
@@ -44,4 +45,22 @@ const uploadMultipleImages = asyncHandler(async (req, res) => {
   ApiResponse.success(res, 200, 'Upload ảnh thành công', images);
 });
 
-module.exports = { uploadImage, uploadMultipleImages };
+/**
+ * Controller: Upload file âm thanh thông báo (MP3/WAV/OGG, tối đa 2MB) lên Cloudinary
+ * HTTP Method: POST /api/upload/audio?folder=settings
+ */
+const uploadAudio = asyncHandler(async (req, res) => {
+  if (!req.file) {
+    return ApiResponse.error(res, 400, 'Vui lòng chọn file âm thanh để upload');
+  }
+
+  const targetFolder = resolveCloudinaryFolder(req.query.folder || req.body?.folder || 'settings');
+  const result = await uploadAudioToCloudinary(req.file.buffer, targetFolder);
+
+  ApiResponse.success(res, 200, 'Upload âm thanh thành công', {
+    url: result.secure_url,
+    public_id: result.public_id,
+  });
+});
+
+module.exports = { uploadImage, uploadMultipleImages, uploadAudio };

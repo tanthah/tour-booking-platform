@@ -87,6 +87,8 @@
   --admin-sidebar-collapsed-width: 72px;
   --admin-topbar-height: 64px;
   --admin-page-padding: 24px;
+  --admin-z-dropdown: 1100;
+  --admin-z-toast: 1200;
 }
 
 /* Khung Dark Mode dự phòng (hoãn triển khai theo Q10) */

@@ -1,6 +1,6 @@
 /**
  * Hằng số vai trò (Role) và chức vụ phòng ban (Position) dùng chung cho toàn hệ thống TourGo.
- * Khớp 100% với Role.code trong MongoDB (lowercase) và mô hình RBAC Phòng ban v2.0.
+ * Khớp 100% với Role.code trong MongoDB (lowercase) và mô hình RBAC Phòng ban.
  */
 
 const ROLES = Object.freeze({

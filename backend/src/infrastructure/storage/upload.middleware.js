@@ -65,18 +65,77 @@ const uploadToCloudinary = (fileBuffer, folder = 'tour-booking') => {
   });
 };
 
+// Middleware Multer xử lý upload file âm thanh thông báo (tối đa 2MB)
+const audioFileFilter = (req, file, cb) => {
+  const allowedTypes = [
+    'audio/mpeg',
+    'audio/mp3',
+    'audio/wav',
+    'audio/x-wav',
+    'audio/wave',
+    'audio/ogg',
+    'audio/webm',
+  ];
+  if (allowedTypes.includes(file.mimetype)) {
+    cb(null, true);
+  } else {
+    const error = new Error('Chỉ chấp nhận file âm thanh định dạng MP3, WAV hoặc OGG');
+    error.statusCode = 400;
+    cb(error, false);
+  }
+};
+
+const audioUpload = multer({
+  storage,
+  fileFilter: audioFileFilter,
+  limits: {
+    fileSize: 2 * 1024 * 1024, // Giới hạn tối đa 2MB cho âm thanh thông báo
+  },
+});
+
 /**
- * Hàm xóa ảnh trên Cloudinary theo public_id
- * @param {string} publicId - Public ID của ảnh trên Cloudinary
+ * Hàm upload buffer âm thanh lên Cloudinary (Cloudinary lưu audio dưới resource_type = 'video')
  */
-const deleteFromCloudinary = async (publicId) => {
+const uploadAudioToCloudinary = (fileBuffer, folder = 'tour-booking/settings') => {
+  return new Promise((resolve, reject) => {
+    const uploadStream = cloudinary.uploader.upload_stream(
+      {
+        folder,
+        resource_type: 'video',
+      },
+      (error, result) => {
+        if (error) {
+          reject(error);
+        } else {
+          resolve(result);
+        }
+      }
+    );
+    uploadStream.end(fileBuffer);
+  });
+};
+
+/**
+ * Hàm xóa tài nguyên trên Cloudinary theo public_id
+ * @param {string} publicId - Public ID trên Cloudinary
+ * @param {{ resourceType?: 'image' | 'video' | 'raw' }} [options]
+ */
+const deleteFromCloudinary = async (publicId, options = {}) => {
   try {
-    const result = await cloudinary.uploader.destroy(publicId);
+    const destroyOptions = options.resourceType ? { resource_type: options.resourceType } : undefined;
+    const result = await cloudinary.uploader.destroy(publicId, destroyOptions);
     return result;
   } catch (error) {
-    console.error('Lỗi khi xóa ảnh trên Cloudinary:', error.message);
+    console.error('Lỗi khi xóa tài nguyên trên Cloudinary:', error.message);
     throw error;
   }
 };
 
-module.exports = { upload, uploadOptionalArray, uploadToCloudinary, deleteFromCloudinary };
+module.exports = {
+  upload,
+  audioUpload,
+  uploadOptionalArray,
+  uploadToCloudinary,
+  uploadAudioToCloudinary,
+  deleteFromCloudinary,
+};

@@ -1,5 +1,5 @@
 /**
- * Danh mục mã lỗi chuẩn hóa cho phân hệ Phân quyền & Phòng ban (Mục 8.5 Đặc tả v2.0)
+ * Danh mục mã lỗi chuẩn hóa cho phân hệ Phân quyền & Người dùng
  */
 const AUTH_ERROR_CODES = {
   PERMISSION_DENIED: 'PERMISSION_DENIED',

@@ -25,6 +25,7 @@ import {
   MessageSquare,
   Flag,
   HelpCircle,
+  Mail,
   ChevronDown,
   ChevronRight,
   PanelLeftClose,
@@ -61,6 +62,7 @@ const ICON_MAP = {
   MessageSquare,
   Flag,
   HelpCircle,
+  Mail,
 };
 
 function readStoredGroupState() {

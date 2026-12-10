@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Copy, Check, UserPlus } from 'lucide-react';
+import { Copy, Check, UserPlus, Mail, KeyRound } from 'lucide-react';
 import staffApi from '../api/staff.api';
 import { AdminModal, GlobalAlert } from '../../../shared/components';
 import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
@@ -28,6 +28,7 @@ export default function CreateStaffModal({
 }) {
   const { showSuccess } = useAdminFeedback();
 
+  const [onboardingMode, setOnboardingMode] = useState('invite'); // 'invite' | 'temp_password'
   const [form, setForm] = useState(() => ({
     full_name: '',
     email: '',
@@ -39,7 +40,7 @@ export default function CreateStaffModal({
   }));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [createdCredentials, setCreatedCredentials] = useState(null);
+  const [createdResult, setCreatedResult] = useState(null);
   const [copied, setCopied] = useState(false);
 
   const handleSubmit = async (e) => {
@@ -52,23 +53,43 @@ export default function CreateStaffModal({
 
     setSubmitting(true);
     try {
+      const useTempPassword = onboardingMode === 'temp_password';
+      let res;
       if (mode === 'head') {
-        await staffApi.createTeamMember({
+        const payload = {
           full_name: form.full_name,
           email: form.email,
           phone: form.phone,
-          temp_password: form.temp_password,
           reason: form.reason,
-        });
+        };
+        if (useTempPassword) payload.temp_password = form.temp_password;
+        res = await staffApi.createTeamMember(payload);
       } else {
-        await staffApi.createStaffByAdmin(form);
+        const payload = {
+          full_name: form.full_name,
+          email: form.email,
+          phone: form.phone,
+          department_id: form.department_id,
+          position: form.position,
+          reason: form.reason,
+        };
+        if (useTempPassword) payload.temp_password = form.temp_password;
+        res = await staffApi.createStaffByAdmin(payload);
       }
-      setCreatedCredentials({
+      const data = res?.data || {};
+      setCreatedResult({
+        mode: useTempPassword ? 'temp_password' : 'invite',
         email: form.email.trim().toLowerCase(),
-        temp_password: form.temp_password,
+        temp_password: useTempPassword ? form.temp_password : '',
         full_name: form.full_name.trim(),
+        invite_sent: data.invite_sent !== false,
+        invite_expiry_hours: data.invite_expiry_hours || 48,
       });
-      showSuccess(`Đã tạo tài khoản nhân viên ${form.full_name.trim()}`);
+      showSuccess(
+        useTempPassword
+          ? `Đã tạo tài khoản nhân viên ${form.full_name.trim()}`
+          : `Đã tạo tài khoản và gửi link đặt mật khẩu đến ${form.email.trim().toLowerCase()}`
+      );
       if (onSuccess) onSuccess();
     } catch (err) {
       const msg =
@@ -82,8 +103,8 @@ export default function CreateStaffModal({
   };
 
   const handleCopy = () => {
-    if (!createdCredentials) return;
-    const text = `Tài khoản đăng nhập TourGo:\nEmail: ${createdCredentials.email}\nMật khẩu tạm: ${createdCredentials.temp_password}\n(Vui lòng đổi mật khẩu ngay ở lần đăng nhập đầu tiên)`;
+    if (!createdResult || createdResult.mode !== 'temp_password') return;
+    const text = `Tài khoản đăng nhập TourGo:\nEmail: ${createdResult.email}\nMật khẩu tạm: ${createdResult.temp_password}\n(Vui lòng đổi mật khẩu ngay ở lần đăng nhập đầu tiên)`;
     navigator.clipboard?.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -101,31 +122,57 @@ export default function CreateStaffModal({
         </span>
       }
     >
-      {createdCredentials ? (
+      {createdResult ? (
         <div className="admin-stack-md">
-          <div className="admin-success-box">
-            <div style={{ fontWeight: 700, marginBottom: '8px' }}>
-              Tạo tài khoản thành công cho {createdCredentials.full_name}!
-            </div>
-            <p style={{ fontSize: '0.8125rem', marginBottom: '10px' }}>
-              Mật khẩu tạm chỉ hiển thị <strong>duy nhất một lần</strong>. Hãy sao chép và bàn giao
-              cho nhân viên; nhân viên sẽ bắt buộc đổi mật khẩu ở lần đăng nhập đầu tiên.
-            </p>
-            <div className="admin-subcard admin-mono" style={{ fontSize: '0.85rem' }}>
-              <div>
-                Email: <strong>{createdCredentials.email}</strong>
+          {createdResult.mode === 'invite' ? (
+            <div className="admin-success-box">
+              <div style={{ fontWeight: 700, marginBottom: '8px' }}>
+                Tạo tài khoản thành công cho {createdResult.full_name}!
               </div>
-              <div>
-                Mật khẩu tạm: <strong>{createdCredentials.temp_password}</strong>
+              {createdResult.invite_sent ? (
+                <p style={{ fontSize: '0.875rem', marginBottom: '10px' }}>
+                  Hệ thống đã gửi <strong>liên kết thiết lập mật khẩu dùng 1 lần</strong> (hiệu lực{' '}
+                  <strong>{createdResult.invite_expiry_hours} giờ</strong>) tới email bên dưới.
+                </p>
+              ) : (
+                <p style={{ fontSize: '0.875rem', marginBottom: '10px' }}>
+                  Tài khoản đã được tạo nhưng email kích hoạt chưa gửi được. Vui lòng kiểm tra cấu
+                  hình email hoặc đặt lại mật khẩu thủ công cho nhân viên.
+                </p>
+              )}
+              <div className="admin-subcard admin-mono" style={{ fontSize: '0.85rem' }}>
+                <div>
+                  Email đăng nhập: <strong>{createdResult.email}</strong>
+                </div>
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="admin-success-box">
+              <div style={{ fontWeight: 700, marginBottom: '8px' }}>
+                Tạo tài khoản thành công cho {createdResult.full_name}!
+              </div>
+              <p style={{ fontSize: '0.8125rem', marginBottom: '10px' }}>
+                Mật khẩu tạm chỉ hiển thị <strong>duy nhất một lần</strong>. Hãy sao chép và bàn
+                giao cho nhân viên; nhân viên sẽ bắt buộc đổi mật khẩu ở lần đăng nhập đầu tiên.
+              </p>
+              <div className="admin-subcard admin-mono" style={{ fontSize: '0.85rem' }}>
+                <div>
+                  Email: <strong>{createdResult.email}</strong>
+                </div>
+                <div>
+                  Mật khẩu tạm: <strong>{createdResult.temp_password}</strong>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="admin-row-gap-sm" style={{ justifyContent: 'flex-end' }}>
-            <button type="button" onClick={handleCopy} className="btn btn-primary">
-              {copied ? <Check size={16} /> : <Copy size={16} />}
-              <span>{copied ? 'Đã sao chép' : 'Sao chép thông tin đăng nhập'}</span>
-            </button>
+            {createdResult.mode === 'temp_password' && (
+              <button type="button" onClick={handleCopy} className="btn btn-primary">
+                {copied ? <Check size={16} /> : <Copy size={16} />}
+                <span>{copied ? 'Đã sao chép' : 'Sao chép thông tin đăng nhập'}</span>
+              </button>
+            )}
             <button type="button" onClick={onClose} className="btn btn-secondary">
               Đóng
             </button>
@@ -186,25 +233,57 @@ export default function CreateStaffModal({
           </div>
 
           <div>
-            <label className="form-label">
-              Mật khẩu tạm (bắt buộc đổi lần đầu) <span className="admin-text-danger">*</span>
-            </label>
+            <label className="form-label">Cách kích hoạt mật khẩu</label>
             <div className="admin-row-gap-sm">
-              <input
-                type="text"
-                required
-                className="form-control admin-mono"
-                value={form.temp_password}
-                onChange={(e) => setForm({ ...form, temp_password: e.target.value })}
-              />
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => setForm({ ...form, temp_password: generateTempPassword() })}
+                className={`btn btn-sm ${
+                  onboardingMode === 'invite' ? 'btn-primary' : 'btn-secondary'
+                }`}
+                onClick={() => setOnboardingMode('invite')}
               >
-                Tạo lại
+                <Mail size={14} />
+                <span>Gửi link đặt mật khẩu qua email (48h)</span>
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${
+                  onboardingMode === 'temp_password' ? 'btn-primary' : 'btn-secondary'
+                }`}
+                onClick={() => setOnboardingMode('temp_password')}
+              >
+                <KeyRound size={14} />
+                <span>Cấp mật khẩu tạm thủ công</span>
               </button>
             </div>
+            {onboardingMode === 'invite' ? (
+              <div className="admin-cell-sub" style={{ marginTop: '6px' }}>
+                Khuyên dùng: Nhân viên tự bấm link trong email để đặt mật khẩu (không gửi mật khẩu
+                dạng văn bản qua email).
+              </div>
+            ) : (
+              <div style={{ marginTop: '8px' }}>
+                <label className="form-label">
+                  Mật khẩu tạm (bắt buộc đổi lần đầu) <span className="admin-text-danger">*</span>
+                </label>
+                <div className="admin-row-gap-sm">
+                  <input
+                    type="text"
+                    required
+                    className="form-control admin-mono"
+                    value={form.temp_password}
+                    onChange={(e) => setForm({ ...form, temp_password: e.target.value })}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setForm({ ...form, temp_password: generateTempPassword() })}
+                  >
+                    Tạo lại
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="admin-grid-2">

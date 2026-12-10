@@ -1,11 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
-import { Bell, CheckCheck } from 'lucide-react';
+import { Bell, CheckCheck, Volume2, VolumeX } from 'lucide-react';
 import { useAdminNotification } from '../context/AdminNotificationContext';
 import NotificationList from './NotificationList';
+import {
+  isNotificationSoundEnabled,
+  setNotificationSoundEnabled,
+} from '../../../../shared/components/toast';
 
 /**
  * NotificationBell — Chuông thông báo realtime cho Admin / Staff trên Header quản trị (HIGH-06).
- * Toast realtime đã hợp nhất hiển thị trong `AdminToastHost` để không chồng đè.
+ * Chuẩn hóa 100% class CSS dùng token `--admin-*` (không inline hex), có nút bật/tắt âm thanh.
  */
 function NotificationBell() {
   const {
@@ -19,7 +23,12 @@ function NotificationBell() {
   } = useAdminNotification();
 
   const [open, setOpen] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(() => isNotificationSoundEnabled('admin'));
   const containerRef = useRef(null);
+
+  const handleToggleSound = () => {
+    setSoundEnabled((prev) => setNotificationSoundEnabled('admin', !prev));
+  };
 
   useEffect(() => {
     if (!open) return undefined;
@@ -43,107 +52,58 @@ function NotificationBell() {
   }, [open, fetchNotifications]);
 
   return (
-    <div ref={containerRef} style={{ position: 'relative' }}>
+    <div ref={containerRef} className="admin-noti-wrapper">
       <button
         type="button"
-        className="icon-btn"
+        className="icon-btn admin-noti-trigger"
         title={`Thông báo quản trị${unreadCount > 0 ? ` (${unreadCount} chưa đọc)` : ''}`}
         aria-label={`Thông báo quản trị${unreadCount > 0 ? `, ${unreadCount} chưa đọc` : ''}`}
         aria-expanded={open}
+        aria-haspopup="dialog"
         onClick={() => setOpen((prev) => !prev)}
-        style={{ position: 'relative', color: '#334155' }}
       >
-        <Bell size={20} />
+        <Bell size={20} aria-hidden="true" />
         {unreadCount > 0 && (
-          <span
-            style={{
-              position: 'absolute',
-              top: '-4px',
-              right: '-4px',
-              minWidth: '18px',
-              height: '18px',
-              padding: '0 4px',
-              borderRadius: '999px',
-              backgroundColor: '#ef4444',
-              color: '#ffffff',
-              fontSize: '10px',
-              fontWeight: 700,
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              border: '2px solid #ffffff',
-              lineHeight: 1,
-            }}
-          >
+          <span className="admin-noti-badge">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div
-          role="dialog"
-          aria-label="Thông báo quản trị"
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 10px)',
-            right: 0,
-            width: '380px',
-            maxWidth: '92vw',
-            backgroundColor: '#ffffff',
-            borderRadius: '12px',
-            border: '1px solid #e2e8f0',
-            boxShadow: '0 16px 40px rgba(15, 23, 42, 0.16)',
-            zIndex: 1100,
-            overflow: 'hidden',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              padding: '12px 14px',
-              borderBottom: '1px solid #e2e8f0',
-              backgroundColor: '#f8fafc',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <strong style={{ fontSize: '14px', color: '#0f172a' }}>Thông báo quản trị</strong>
+        <div role="dialog" aria-label="Thông báo quản trị" className="admin-noti-dropdown">
+          <div className="admin-noti-header">
+            <div className="admin-noti-header-left">
+              <strong className="admin-noti-header-title">Thông báo quản trị</strong>
               {unreadCount > 0 && (
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    backgroundColor: '#ffedd5',
-                    color: '#c2410c',
-                    padding: '2px 7px',
-                    borderRadius: '999px',
-                  }}
-                >
-                  {unreadCount} mới
-                </span>
+                <span className="admin-noti-header-pill">{unreadCount} mới</span>
               )}
             </div>
-            <button
-              type="button"
-              disabled={unreadCount === 0}
-              onClick={markAllAsRead}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                color: unreadCount === 0 ? '#94a3b8' : '#2563eb',
-                fontSize: '12px',
-                fontWeight: 600,
-                cursor: unreadCount === 0 ? 'default' : 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-              }}
-            >
-              <CheckCheck size={14} />
-              <span>Đọc tất cả</span>
-            </button>
+            <div className="admin-noti-header-actions">
+              <button
+                type="button"
+                className={`admin-noti-sound-btn ${soundEnabled ? 'is-enabled' : ''}`.trim()}
+                title={soundEnabled ? 'Tắt âm thanh thông báo' : 'Bật âm thanh thông báo'}
+                aria-label={soundEnabled ? 'Tắt âm thanh thông báo' : 'Bật âm thanh thông báo'}
+                aria-pressed={soundEnabled}
+                onClick={handleToggleSound}
+              >
+                {soundEnabled ? (
+                  <Volume2 size={14} aria-hidden="true" />
+                ) : (
+                  <VolumeX size={14} aria-hidden="true" />
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={unreadCount === 0}
+                onClick={markAllAsRead}
+                className="admin-noti-mark-all"
+              >
+                <CheckCheck size={14} aria-hidden="true" />
+                <span>Đọc tất cả</span>
+              </button>
+            </div>
           </div>
 
           <NotificationList

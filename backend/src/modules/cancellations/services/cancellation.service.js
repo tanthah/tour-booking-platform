@@ -126,13 +126,15 @@ async function requestCancellation(userId, orderId, cancelReason = '') {
 
   const firstTourName = order.items?.[0]?.tour_name || 'Tour du lịch';
 
-  // Thông báo Web cho khách (không gửi email ngay ở bước gửi yêu cầu)
+  // Thông báo Web + Email xác nhận đã tiếp nhận yêu cầu hủy cho khách hàng
   notificationService.sendCustomerNotification(EVENTS.CANCEL_REQUESTED, userId, {
     orderId: order._id.toString(),
     orderCode: order.order_code,
     tourName: firstTourName,
     cancellationRequestId: cancellationRequest._id.toString(),
-    skipEmail: true,
+    reason: normalizedReason,
+    recipientName: order.customer_info?.full_name,
+    recipientEmail: order.customer_info?.email,
   });
 
   // Thông báo kênh Admin tới Nhân viên có quyền booking.cancel_review & Admin có refund.approve
@@ -507,6 +509,7 @@ async function approveCancellation(cancellationId, adminId, { approval_note = ''
     orderId: order._id.toString(),
     orderCode: order.order_code,
     tourName: firstTourName,
+    paidAmount: order.paid_amount || 0,
     refundAmount,
     cancelFeePercent: resolvedFeePercent,
     reason: cancellation.reason,

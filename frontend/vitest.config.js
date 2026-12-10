@@ -10,6 +10,7 @@ export default defineConfig({
     include: [
       'src/admin/__tests__/**/*.test.{js,jsx}',
       'src/customer/__tests__/**/*.test.{js,jsx}',
+      'src/shared/__tests__/**/*.test.{js,jsx}',
     ],
   },
 });

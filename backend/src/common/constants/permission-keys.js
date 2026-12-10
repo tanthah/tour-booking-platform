@@ -1,6 +1,6 @@
 /**
- * Danh mục mã quyền (Permission Codes) & Siêu dữ liệu tập trung (Đặc tả v2.0)
- * Nguồn chuẩn duy nhất của Backend — giữ nguyên định dạng dấu chấm (dot notation) để tương thích 100% DB.
+ * Danh mục mã quyền (Permission Codes) & Siêu dữ liệu
+ * Nguồn chuẩn duy nhất của Backend — giữ nguyên định dạng dấu chấm (dot notation)
  */
 
 const PERMISSION_LEVELS = {
@@ -115,12 +115,17 @@ const PERMISSIONS = {
   SOUVENIR_CARD_REVOKE: 'souvenir.card.revoke',
   SOUVENIR_EMAIL_SEND: 'souvenir.email.send',
   SOUVENIR_EMAIL_RESEND: 'souvenir.email.resend',
+
+  // Quản lý & Gửi Email thủ công / chiến dịch
+  EMAIL_VIEW: 'email.view',
+  EMAIL_SEND_MANUAL: 'email.send_manual',
+  EMAIL_SEND_BULK: 'email.send_bulk',
 };
 
 const { ADMIN_ONLY, HEAD_ONLY, DELEGABLE } = PERMISSION_LEVELS;
 
 /**
- * Siêu dữ liệu từng mã quyền: group, label, level, optIn, requires (Mục 4.3, 4.4, 7.4)
+ * Siêu dữ liệu từng mã quyền: group, label, level, optIn, requirer
  */
 const PERMISSION_META = {
   // Dashboard
@@ -207,6 +212,11 @@ const PERMISSION_META = {
   [PERMISSIONS.SOUVENIR_EMAIL_SEND]: { group: 'Souvenir', label: 'Gửi email thông báo thiệp cho khách', level: DELEGABLE, optIn: false, requires: [] },
   [PERMISSIONS.SOUVENIR_EMAIL_RESEND]: { group: 'Souvenir', label: 'Gửi lại email khi thất bại', level: DELEGABLE, optIn: false, requires: [] },
 
+  // Email Composer & Delivery Logs
+  [PERMISSIONS.EMAIL_VIEW]: { group: 'Email', label: 'Xem lịch sử chiến dịch & nhật ký gửi email', level: DELEGABLE, optIn: false, requires: [] },
+  [PERMISSIONS.EMAIL_SEND_MANUAL]: { group: 'Email', label: 'Soạn & gửi email thủ công (dưới ngưỡng hàng loạt)', level: DELEGABLE, optIn: false, requires: [PERMISSIONS.EMAIL_VIEW] },
+  [PERMISSIONS.EMAIL_SEND_BULK]: { group: 'Email', label: 'Gửi chiến dịch email hàng loạt vượt ngưỡng quy định', level: HEAD_ONLY, optIn: true, requires: [PERMISSIONS.EMAIL_SEND_MANUAL] },
+
   // Team Management (Trưởng phòng - HEAD_ONLY)
   [PERMISSIONS.STAFF_VIEW]: { group: 'Team', label: 'Xem nhân viên cùng phòng và quyền của họ', level: HEAD_ONLY, optIn: false, requires: [] },
   [PERMISSIONS.STAFF_GRANT]: { group: 'Team', label: 'Cấp và thu hồi quyền cho nhân viên cùng phòng', level: HEAD_ONLY, optIn: false, requires: [PERMISSIONS.STAFF_VIEW] },
@@ -257,6 +267,7 @@ const GROUP_DEFINITIONS = [
   { module: 'Journey', name: 'Hành trình Tour' },
   { module: 'Guide', name: 'Hướng dẫn viên' },
   { module: 'Souvenir', name: 'Thiệp điện tử & Album kỷ niệm' },
+  { module: 'Email', name: 'Quản lý & Gửi Email' },
   { module: 'Team', name: 'Nhóm của tôi (Trưởng phòng)' },
   { module: 'Department', name: 'Phòng ban (Chỉ Admin)' },
   { module: 'User', name: 'Tài khoản Nhân viên (Chỉ Admin)' },

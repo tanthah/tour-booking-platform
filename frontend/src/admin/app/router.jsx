@@ -4,6 +4,7 @@ import PermissionRoute from './PermissionRoute';
 import { usePermission } from '../shared/hooks/usePermission';
 import { ROUTE_PERMISSIONS, getFirstAllowedAdminRoute } from '../shared/constants/routePermissions';
 import LoginPage from '../features/auth/pages/LoginPage';
+import SetPasswordPage from '../features/auth/pages/SetPasswordPage';
 import ChangePasswordPage from '../features/auth/pages/ChangePasswordPage';
 import AdminLayout from '../layouts/AdminLayout';
 import DashboardPage from '../features/dashboard/pages/DashboardPage';
@@ -47,6 +48,7 @@ import Forbidden from '../features/rbac/pages/Forbidden';
 import GuideManagement from '../features/journeys/pages/GuideManagement';
 
 import SupportManagement from '../features/support/pages/SupportManagement';
+import EmailManagementPage from '../features/emails/pages/EmailManagementPage';
 
 function AdminIndexRedirect() {
   const { hasPerm, isAdmin, loading } = usePermission();
@@ -62,6 +64,7 @@ export default function AdminRouter() {
     <Routes>
       {/* Trang đăng nhập quản trị công khai riêng biệt (Phase 18) */}
       <Route path="login" element={<LoginPage />} />
+      <Route path="set-password" element={<SetPasswordPage />} />
 
       <Route element={<ProtectedRoute />}>
         <Route path="/" element={<AdminLayout />}>
@@ -137,6 +140,7 @@ export default function AdminRouter() {
 
           {/* Cài đặt chung & Trang chủ */}
           <Route path="support" element={guard(ROUTE_PERMISSIONS.support, <SupportManagement />)} />
+          <Route path="emails" element={guard(ROUTE_PERMISSIONS.emails, <EmailManagementPage />)} />
           <Route path="homepage/banners" element={guard(ROUTE_PERMISSIONS.settings, <BannerManagement />)} />
           <Route path="homepage/destinations" element={guard(ROUTE_PERMISSIONS.settings, <DestinationManagement />)} />
           <Route path="settings" element={guard(ROUTE_PERMISSIONS.settings, <SettingsPage />)} />

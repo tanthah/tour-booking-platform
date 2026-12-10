@@ -207,6 +207,27 @@ const changePasswordValidation = [
     }),
 ];
 
+const completeStaffInviteValidation = [
+  normalizePasswordPayload,
+  body('token').trim().notEmpty().withMessage('Thiếu mã xác thực liên kết'),
+  body('new_password')
+    .notEmpty()
+    .withMessage('Mật khẩu mới là bắt buộc')
+    .isLength({ min: 8 })
+    .withMessage('Mật khẩu mới phải có ít nhất 8 ký tự')
+    .matches(PASSWORD_COMPLEXITY_REGEX)
+    .withMessage('Mật khẩu mới phải chứa chữ thường, chữ hoa, số và ký tự đặc biệt'),
+  body('confirm_password')
+    .notEmpty()
+    .withMessage('Vui lòng nhập lại mật khẩu mới')
+    .custom((value, { req }) => {
+      if (value !== req.body.new_password) {
+        throw new Error('Mật khẩu nhập lại không khớp');
+      }
+      return true;
+    }),
+];
+
 module.exports = {
   registerValidation,
   loginValidation,
@@ -216,4 +237,5 @@ module.exports = {
   resetPasswordValidation,
   changeFirstPasswordValidation,
   changePasswordValidation,
+  completeStaffInviteValidation,
 };

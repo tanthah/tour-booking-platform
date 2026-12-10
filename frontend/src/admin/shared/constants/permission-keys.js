@@ -114,6 +114,11 @@ export const PERMISSIONS = Object.freeze({
   SOUVENIR_CARD_REVOKE: 'souvenir.card.revoke',
   SOUVENIR_EMAIL_SEND: 'souvenir.email.send',
   SOUVENIR_EMAIL_RESEND: 'souvenir.email.resend',
+
+  // Quản lý & Gửi Email
+  EMAIL_VIEW: 'email.view',
+  EMAIL_SEND_MANUAL: 'email.send_manual',
+  EMAIL_SEND_BULK: 'email.send_bulk',
 });
 
 export const MANDATORY_DEPT_PERMISSIONS = Object.freeze([
