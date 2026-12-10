@@ -6,7 +6,7 @@ rangbuoc.txt
 
 package-lock.json
 
-# Environment variables - KHÔNG push lên GitHub
+# Environment variables  
 .env
 .env.local
 .env.*.local

@@ -2,6 +2,7 @@ const Setting = require('../models/setting.model');
 const {
   extractPublicIdFromUrl,
   cleanupRemovedImages,
+  deleteFromCloudinary,
 } = require('../../../infrastructure/storage/cloudinary.service');
 
 /**
@@ -34,6 +35,8 @@ class SettingsService {
       facebook_url,
       instagram_url,
       youtube_url,
+      notification_sound_url,
+      notification_sound_public_id,
     } = payload;
 
     let settings = await Setting.findOne();
@@ -42,6 +45,7 @@ class SettingsService {
     }
 
     const oldLogoEntries = [{ url: settings.logo_url, public_id: settings.logo_public_id }];
+    const oldSoundPublicId = settings.notification_sound_public_id || '';
 
     if (logo_url !== undefined) {
       const logoChanged = logo_url !== settings.logo_url;
@@ -61,11 +65,33 @@ class SettingsService {
     if (facebook_url !== undefined) settings.facebook_url = facebook_url;
     if (instagram_url !== undefined) settings.instagram_url = instagram_url;
     if (youtube_url !== undefined) settings.youtube_url = youtube_url;
+    if (notification_sound_url !== undefined) {
+      settings.notification_sound_url = notification_sound_url;
+      if (notification_sound_public_id !== undefined) {
+        settings.notification_sound_public_id = notification_sound_public_id || '';
+      } else if (!notification_sound_url) {
+        settings.notification_sound_public_id = '';
+      }
+    } else if (notification_sound_public_id !== undefined) {
+      settings.notification_sound_public_id = notification_sound_public_id || '';
+    }
 
     await settings.save();
 
     const newLogoEntries = [{ url: settings.logo_url, public_id: settings.logo_public_id }];
     await cleanupRemovedImages(oldLogoEntries, newLogoEntries);
+
+    if (oldSoundPublicId && oldSoundPublicId !== settings.notification_sound_public_id) {
+      deleteFromCloudinary(oldSoundPublicId, { resourceType: 'video' }).catch(() => {});
+    }
+
+    // Xóa cache footer email ngay khi Admin cập nhật thông tin liên hệ/logo
+    try {
+      const { invalidateBrandSettingsCache } = require('../../../infrastructure/mailer/email-brand.helper');
+      invalidateBrandSettingsCache();
+    } catch {
+      // Bỏ qua nếu helper chưa được nạp
+    }
 
     return settings;
   }

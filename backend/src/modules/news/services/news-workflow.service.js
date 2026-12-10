@@ -18,6 +18,24 @@ function isAdminUser(actor) {
   );
 }
 
+function notifyArticleAuthorResult(authorId, actorId, { article, result, title, body }) {
+  if (!authorId) return;
+  if (actorId && String(authorId) === String(actorId)) return;
+  notificationService
+    .sendAdminNotification({
+      recipientId: authorId,
+      eventType: EVENTS.ADMIN_ARTICLE_RESULT,
+      title,
+      body,
+      link: article?._id ? `/admin/articles/edit/${article._id}` : '/admin/articles',
+      metadata: {
+        articleId: article?._id?.toString() || null,
+        result,
+      },
+    })
+    .catch(() => {});
+}
+
 function validateArticleReadyForReview(target) {
   if (!target.title || !String(target.title).trim()) {
     const error = new Error('Vui lòng nhập tiêu đề bài viết trước khi gửi duyệt');
@@ -258,6 +276,13 @@ class NewsWorkflowService {
           : 'Đã duyệt nội dung bài viết',
     });
 
+    notifyArticleAuthorResult(authorId, reviewerId, {
+      article,
+      result: 'APPROVED',
+      title: 'Bài viết đã được phê duyệt',
+      body: `Bài viết "${article.title}" đã được duyệt và sẵn sàng xuất bản.`,
+    });
+
     return this._populateArticle(article._id);
   }
 
@@ -302,6 +327,16 @@ class NewsWorkflowService {
       reviewer_id: reviewerId,
       action: 'CHANGES_REQUESTED',
       comment: comment.trim(),
+    });
+
+    const targetAuthorId = isDraftRevision
+      ? article.draft_version?.updated_by || article.created_by
+      : article.created_by;
+    notifyArticleAuthorResult(targetAuthorId, reviewerId, {
+      article,
+      result: 'CHANGES_REQUESTED',
+      title: 'Bài viết cần chỉnh sửa',
+      body: `Bài viết "${article.title}" được yêu cầu chỉnh sửa: ${comment.trim()}`,
     });
 
     return this._populateArticle(article._id);
@@ -400,6 +435,13 @@ class NewsWorkflowService {
         console.error('[NewsWorkflow] Notify error:', err.message);
       });
     }
+
+    notifyArticleAuthorResult(authorId, publisherId, {
+      article,
+      result: 'PUBLISHED',
+      title: 'Bài viết đã được xuất bản',
+      body: `Bài viết "${article.title}" đã được xuất bản lên trang tin tức TourGo.`,
+    });
 
     return this._populateArticle(article._id);
   }

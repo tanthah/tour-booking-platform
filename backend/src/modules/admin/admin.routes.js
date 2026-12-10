@@ -13,6 +13,7 @@ const guideRoutes = require('../journeys/routes/admin-guides.routes');
 const adminDashboardRoutes = require('../dashboard/routes/admin-dashboard.routes');
 const adminPaymentsRoutes = require('../payments/routes/admin-payments.routes');
 const adminCancellationsRoutes = require('../cancellations/routes/admin-cancellations.routes');
+const adminEmailsRoutes = require('../emails/routes/admin-emails.routes');
 
 // Thống kê tổng quan & doanh thu: /api/admin/dashboard
 router.use('/dashboard', adminDashboardRoutes);
@@ -46,6 +47,9 @@ router.use('/payments', adminPaymentsRoutes);
 
 // Quản lý Hủy tour 2 bước & Hoàn tiền: /api/admin/cancellations
 router.use('/cancellations', adminCancellationsRoutes);
+
+// Quản lý & Gửi Email thủ công / chiến dịch: /api/admin/emails
+router.use('/emails', adminEmailsRoutes);
 
 // Quản lý Hướng dẫn viên & Phân công nhiều HDV / Trưởng đoàn tạm thời (GĐ10): /api/admin/guides, /api/admin/departures/:id/guides
 router.use('/', guideRoutes);

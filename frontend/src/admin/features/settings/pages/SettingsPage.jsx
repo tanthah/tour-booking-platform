@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Save } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Save, Volume2, Upload, RotateCcw } from 'lucide-react';
 import { Form, Row, Col, Card } from 'react-bootstrap';
 import settingsApi from '../api/settings.api';
 import { parseAdminError, getErrorMessage } from '../../../shared/lib/error-handler';
@@ -10,7 +10,13 @@ import {
   GlobalAlert,
   ImageUploader,
   LoadingState,
+  StatusBadge,
 } from '../../../shared/components';
+import {
+  DEFAULT_NOTIFICATION_SOUND_URL,
+  playNotificationSound,
+  setCustomNotificationSoundUrl,
+} from '../../../../shared/components/toast';
 
 /**
  * SettingsPage — Quản lý cài đặt chung (Header, Footer, Logo, Contact).
@@ -27,12 +33,16 @@ function SettingsPage() {
     facebook_url: '',
     instagram_url: '',
     youtube_url: '',
+    notification_sound_url: '',
+    notification_sound_public_id: '',
   });
   const [saving, setSaving] = useState(false);
+  const [uploadingSound, setUploadingSound] = useState(false);
   const [fetching, setFetching] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [saveError, setSaveError] = useState('');
+  const soundInputRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -51,7 +61,10 @@ function SettingsPage() {
             facebook_url: res.data.facebook_url || '',
             instagram_url: res.data.instagram_url || '',
             youtube_url: res.data.youtube_url || '',
+            notification_sound_url: res.data.notification_sound_url || '',
+            notification_sound_public_id: res.data.notification_sound_public_id || '',
           });
+          setCustomNotificationSoundUrl(res.data.notification_sound_url || '');
         }
       } catch (err) {
         if (active) setLoadError(parseAdminError(err, 'Không thể tải dữ liệu cài đặt'));
@@ -76,12 +89,56 @@ function SettingsPage() {
     setFormData((prev) => ({ ...prev, logo_url: url, logo_public_id: publicId || '' }));
   };
 
+  const handleSoundFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      showError('File âm thanh tối đa 2MB (hỗ trợ MP3, WAV, OGG).');
+      e.target.value = '';
+      return;
+    }
+    try {
+      setUploadingSound(true);
+      const res = await settingsApi.uploadNotificationSound(file);
+      const uploadedUrl = res?.data?.url || '';
+      const uploadedPublicId = res?.data?.public_id || '';
+      if (!uploadedUrl) {
+        throw new Error('Không nhận được đường dẫn âm thanh sau khi tải lên.');
+      }
+      setFormData((prev) => ({
+        ...prev,
+        notification_sound_url: uploadedUrl,
+        notification_sound_public_id: uploadedPublicId,
+      }));
+      showSuccess('Đã tải file âm thanh mới. Hãy nhấn "Lưu thay đổi" để áp dụng.');
+    } catch (err) {
+      showError(getErrorMessage(err, 'Không thể tải file âm thanh lên.'));
+    } finally {
+      setUploadingSound(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleResetDefaultSound = () => {
+    setFormData((prev) => ({
+      ...prev,
+      notification_sound_url: '',
+      notification_sound_public_id: '',
+    }));
+  };
+
+  const handlePreviewSound = () => {
+    const targetUrl = formData.notification_sound_url || DEFAULT_NOTIFICATION_SOUND_URL;
+    playNotificationSound('admin', { force: true, customUrl: targetUrl });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaveError('');
     try {
       setSaving(true);
       await settingsApi.updateSettings(formData);
+      setCustomNotificationSoundUrl(formData.notification_sound_url || '');
       showSuccess('Cập nhật cài đặt thành công.');
     } catch (err) {
       const msg = getErrorMessage(err, 'Cập nhật cài đặt thất bại. Vui lòng kiểm tra lại.');
@@ -140,6 +197,56 @@ function SettingsPage() {
                     Sử dụng ảnh hình vuông hoặc tỷ lệ ngang ngắn.
                   </Form.Text>
                 </Form.Group>
+              </Card.Body>
+            </Card>
+
+            <Card className="mb-4">
+              <Card.Header className="fw-semibold d-flex align-items-center justify-content-between">
+                <span>Âm thanh thông báo</span>
+                <StatusBadge tone={formData.notification_sound_url ? 'primary' : 'neutral'}>
+                  {formData.notification_sound_url ? 'Tùy chỉnh' : 'Mặc định'}
+                </StatusBadge>
+              </Card.Header>
+              <Card.Body className="admin-stack-sm">
+                <p className="admin-field-hint mb-0">
+                  Dùng cho thông báo realtime trên website khách hàng và trang quản trị (MP3, WAV, OGG ≤ 2MB).
+                </p>
+                <input
+                  ref={soundInputRef}
+                  type="file"
+                  accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/webm"
+                  className="admin-visually-hidden-input"
+                  onChange={handleSoundFileChange}
+                />
+                <div className="d-flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={handlePreviewSound}
+                  >
+                    <Volume2 size={14} aria-hidden="true" />
+                    <span>Nghe thử</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-primary btn-sm"
+                    disabled={uploadingSound}
+                    onClick={() => soundInputRef.current?.click()}
+                  >
+                    <Upload size={14} aria-hidden="true" />
+                    <span>{uploadingSound ? 'Đang tải...' : 'Tải âm thanh mới'}</span>
+                  </button>
+                  {formData.notification_sound_url && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={handleResetDefaultSound}
+                    >
+                      <RotateCcw size={14} aria-hidden="true" />
+                      <span>Mặc định</span>
+                    </button>
+                  )}
+                </div>
               </Card.Body>
             </Card>
           </Col>

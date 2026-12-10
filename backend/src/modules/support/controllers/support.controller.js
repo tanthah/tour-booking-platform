@@ -22,6 +22,15 @@ const getPublicFaqs = asyncHandler(async (req, res) => {
 });
 
 const createContact = asyncHandler(async (req, res) => {
+  // Honeypot chống bot đơn giản: nếu trường ẩn `website` bị điền -> bỏ qua im lặng (không lưu DB, không gửi mail)
+  if (req.body?.website && String(req.body.website).trim().length > 0) {
+    return ApiResponse.success(
+      res,
+      201,
+      'Gửi liên hệ thành công! Chúng tôi sẽ phản hồi sớm nhất.',
+      { accepted: true }
+    );
+  }
   const contact = await supportService.createContact(req.body);
   return ApiResponse.success(res, 201, 'Gửi liên hệ thành công! Chúng tôi sẽ phản hồi sớm nhất.', contact);
 });

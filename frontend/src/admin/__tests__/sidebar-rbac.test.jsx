@@ -83,13 +83,26 @@ describe('Sidebar 8 nhóm × Ma trận RBAC (seedAuthorization.js)', () => {
     window.localStorage.clear();
   });
 
-  it('Admin sees all 8 groups, all 25 menu links, and TourGo brand', () => {
+  it('Admin sees all 8 groups, all 26 menu links, and TourGo brand', () => {
     const { container } = renderSidebar({ role: { code: 'admin' }, permissions: [] });
     expect(screen.getByText('TourGo')).toBeInTheDocument();
     expect(getVisibleGroupKeys(container)).toEqual([
       'overview', 'tour', 'sales', 'finance', 'operations', 'content', 'people', 'system',
     ]);
-    expect(screen.getAllByRole('link')).toHaveLength(25);
+    expect(screen.getAllByRole('link')).toHaveLength(26);
+    expect(screen.getByRole('link', { name: 'Quản lý Email' })).toHaveAttribute('href', '/admin/emails');
+  });
+
+  it('Staff with email.view sees system group and Quản lý Email link', () => {
+    const { container } = renderSidebar({
+      role: { code: 'staff' },
+      position: 'MEMBER',
+      department: { code: 'sales_cs' },
+      permissions: [P.EMAIL_VIEW],
+    });
+    expect(getVisibleGroupKeys(container)).toEqual(['system']);
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Quản lý Email' })).toBeInTheDocument();
   });
 
   it.each([

@@ -756,7 +756,57 @@
   line-height: 1.55;
 }
 
-/* ---------- 9. UNIFIED CUSTOMER TOAST HOST ---------- */
+/* ---------- 9. UNIFIED CUSTOMER TOAST BRIDGE & HOST ---------- */
+.customer-root {
+  --toast-bg: var(--cust-surface);
+  --toast-text: var(--cust-text);
+  --toast-text-secondary: var(--cust-text-secondary);
+  --toast-muted: var(--cust-muted);
+  --toast-border: var(--cust-border);
+  --toast-accent: var(--cust-primary);
+  --toast-info: var(--cust-info);
+  --toast-success: var(--cust-success);
+  --toast-warning: var(--cust-warning);
+  --toast-danger: var(--cust-danger);
+  --toast-radius: var(--cust-radius-lg);
+  --toast-shadow: var(--cust-shadow-lg);
+  --toast-z-index: var(--cust-z-toast);
+  --toast-offset-top: 20px;
+  --toast-offset-top-mobile: 12px;
+}
+
+.customer-root .header-noti-heading-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.customer-root .header-noti-sound-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--cust-border);
+  border-radius: var(--cust-radius-sm);
+  background-color: var(--cust-surface);
+  color: var(--cust-muted);
+  cursor: pointer;
+  transition: background-color var(--cust-transition-fast), color var(--cust-transition-fast), border-color var(--cust-transition-fast);
+}
+
+.customer-root .header-noti-sound-btn:hover {
+  border-color: var(--cust-primary-border);
+  background-color: var(--cust-primary-soft);
+  color: var(--cust-primary-text);
+}
+
+.customer-root .header-noti-sound-btn.is-enabled {
+  border-color: var(--cust-primary-border);
+  background-color: var(--cust-primary-soft);
+  color: var(--cust-primary-text);
+}
+
 .customer-root .cust-toast-host {
   position: fixed;
   top: 20px;

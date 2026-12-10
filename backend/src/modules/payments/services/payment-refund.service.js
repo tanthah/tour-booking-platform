@@ -9,6 +9,7 @@ const {
 } = require('../../../infrastructure/zalopay/zalopay.client');
 const { releaseSlotsForOrder } = require('../../bookings/services/booking.helper');
 const couponService = require('../../promotions/services/coupon.service');
+const refundService = require('../../cancellations/services/refund.service');
 const notificationService = require('../../notifications/services/notification.service');
 const EVENTS = require('../../notifications/events/notification.events');
 
@@ -50,12 +51,40 @@ async function processZaloPayRefund({ cancellationId, adminId, notes }) {
   const randomNum = Math.floor(100000 + Math.random() * 900000);
   const m_refund_id = `${getYYMMDD()}_${config.app_id}_${randomNum}`;
 
-  const refundRes = await refundZaloPayTransaction({
-    m_refund_id,
-    zp_trans_id: successfulPayment.zp_trans_id,
-    amount: refund.refund_amount,
-    description: notes || `Hoàn tiền tour - Đơn hàng #${refund.order_id}`,
-  });
+  let refundRes;
+  try {
+    refundRes = await refundZaloPayTransaction({
+      m_refund_id,
+      zp_trans_id: successfulPayment.zp_trans_id,
+      amount: refund.refund_amount,
+      description: notes || `Hoàn tiền tour - Đơn hàng #${refund.order_id}`,
+    });
+  } catch (gatewayErr) {
+    const failReason = gatewayErr.message || 'Lỗi kết nối ZaloPay Gateway';
+    refund.status = 'FAILED';
+    refund.note = failReason;
+    await refund.save().catch(() => {});
+
+    const orderDoc = await Order.findById(refund.order_id).select('order_code').lean().catch(() => null);
+    await OrderLog.create({
+      order_id: refund.order_id,
+      performed_by: adminId,
+      action: 'REFUND_FAILED',
+      description: `Hoàn tiền ZaloPay thất bại: ${failReason}`,
+      metadata: { refund_id: refund._id, m_refund_id, error: failReason },
+    }).catch(() => {});
+
+    await refundService.notifyRefundFailed({
+      refund,
+      order: orderDoc,
+      staffId: adminId,
+      note: failReason,
+    });
+
+    const err = new Error(`Hoàn tiền thất bại từ ZaloPay: ${failReason}`);
+    err.statusCode = 400;
+    throw err;
+  }
 
   if (refundRes.return_code === 1 || refundRes.return_code === 3) {
     const isCompleted = refundRes.return_code === 1;
@@ -108,7 +137,28 @@ async function processZaloPayRefund({ cancellationId, adminId, notes }) {
     };
   }
 
-  const err = new Error(`Hoàn tiền thất bại từ ZaloPay: ${refundRes.return_message || 'Lỗi không xác định'}`);
+  const failReason = refundRes.return_message || `Mã lỗi ZaloPay (${refundRes.return_code ?? 'unknown'})`;
+  refund.status = 'FAILED';
+  refund.note = failReason;
+  await refund.save().catch(() => {});
+
+  const failedOrderDoc = await Order.findById(refund.order_id).select('order_code').lean().catch(() => null);
+  await OrderLog.create({
+    order_id: refund.order_id,
+    performed_by: adminId,
+    action: 'REFUND_FAILED',
+    description: `Hoàn tiền ZaloPay thất bại: ${failReason}`,
+    metadata: { refund_id: refund._id, m_refund_id, return_code: refundRes.return_code, return_message: refundRes.return_message },
+  }).catch(() => {});
+
+  await refundService.notifyRefundFailed({
+    refund,
+    order: failedOrderDoc,
+    staffId: adminId,
+    note: failReason,
+  });
+
+  const err = new Error(`Hoàn tiền thất bại từ ZaloPay: ${failReason}`);
   err.statusCode = 400;
   throw err;
 }
@@ -180,6 +230,18 @@ async function expirePendingPayments() {
             payment_id: p._id,
           },
         });
+
+        // Luồng 2 (X10-A): Quá hạn QR 15 phút -> chỉ gửi thông báo chuông (skipEmail: true)
+        if (expiredOrder.user_id) {
+          notificationService
+            .sendCustomerNotification(EVENTS.ORDER_AUTO_CANCELLED, expiredOrder.user_id, {
+              orderId: expiredOrder._id.toString(),
+              orderCode: expiredOrder.order_code,
+              tourName: expiredOrder.items?.[0]?.tour_name || 'Tour du lịch',
+              skipEmail: true,
+            })
+            .catch(() => {});
+        }
       }
     } catch (error) {
       console.error(`[Payment Expire Error] Payment ID: ${p._id}`, error);

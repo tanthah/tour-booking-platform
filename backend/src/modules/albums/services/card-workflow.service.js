@@ -13,6 +13,37 @@ function isAdminUser(user) {
   );
 }
 
+function notifyCardCreatorResult(card, actorUser, { result, title, body }) {
+  const targetId = card?.submitted_by || card?.created_by;
+  if (!targetId) return;
+  if (actorUser?._id && String(targetId) === String(actorUser._id)) return;
+  notificationService
+    .sendAdminNotification({
+      recipientId: targetId,
+      eventType: EVENTS.ADMIN_CARD_RESULT,
+      title,
+      body,
+      link: card.album_id ? `/admin/souvenirs/albums/${card.album_id}` : '/admin/souvenirs',
+      metadata: {
+        cardId: card._id.toString(),
+        albumId: card.album_id?.toString() || null,
+        result,
+      },
+    })
+    .catch(() => {});
+}
+
+function notifyCustomerCardPublished(card) {
+  if (!card?.owner_user_id) return;
+  notificationService
+    .sendCustomerNotification(EVENTS.CARD_PUBLISHED, card.owner_user_id, {
+      cardId: card.public_code || card._id.toString(),
+      tourName: card.tour_info_snapshot?.tour_name || 'chuyến đi của bạn',
+      skipEmail: true, // Email thiệp đã được gửi qua cardEmailService.sendCardsNotification
+    })
+    .catch(() => {});
+}
+
 class CardWorkflowService {
   /**
    * Gửi thiệp sang Admin chờ duyệt (DRAFT / REVISION_REQUESTED -> PENDING_REVIEW)
@@ -141,6 +172,12 @@ class CardWorkflowService {
       reason: comment,
     });
 
+    notifyCardCreatorResult(card, user, {
+      result: 'APPROVED',
+      title: 'Thiệp kỷ niệm đã được duyệt',
+      body: `Thiệp dành cho khách ${card.recipient_name || ''} đã được phê duyệt và sẵn sàng phát hành.`,
+    });
+
     return card;
   }
 
@@ -183,6 +220,12 @@ class CardWorkflowService {
       action: 'SOUVENIR_CARD_REVISION_REQUESTED',
       resource: `SouvenirCard:${card._id}`,
       reason,
+    });
+
+    notifyCardCreatorResult(card, user, {
+      result: 'REVISION_REQUESTED',
+      title: 'Thiệp kỷ niệm cần chỉnh sửa',
+      body: `Thiệp dành cho khách ${card.recipient_name || ''} cần chỉnh sửa: ${reason.trim()}`,
     });
 
     return card;
@@ -233,6 +276,13 @@ class CardWorkflowService {
       console.error('Lỗi gửi email thiệp:', err.message);
     });
 
+    notifyCustomerCardPublished(card);
+    notifyCardCreatorResult(card, user, {
+      result: 'PUBLISHED',
+      title: 'Thiệp kỷ niệm đã được phát hành',
+      body: `Thiệp dành cho khách ${card.recipient_name || ''} đã được phát hành tới khách hàng.`,
+    });
+
     return card;
   }
 
@@ -268,6 +318,12 @@ class CardWorkflowService {
       });
       await card.save();
       cardIds.push(card._id);
+      notifyCustomerCardPublished(card);
+      notifyCardCreatorResult(card, user, {
+        result: 'PUBLISHED',
+        title: 'Thiệp kỷ niệm đã được phát hành',
+        body: `Thiệp dành cho khách ${card.recipient_name || ''} đã được phát hành tới khách hàng.`,
+      });
     }
 
     if (cardIds.length > 0) {
@@ -321,6 +377,12 @@ class CardWorkflowService {
       action: 'SOUVENIR_CARD_REVOKED',
       resource: `SouvenirCard:${card._id}`,
       reason,
+    });
+
+    notifyCardCreatorResult(card, user, {
+      result: 'REVOKED',
+      title: 'Thiệp kỷ niệm đã bị thu hồi',
+      body: `Thiệp dành cho khách ${card.recipient_name || ''} đã bị thu hồi. Lý do: ${reason.trim()}`,
     });
 
     return card;

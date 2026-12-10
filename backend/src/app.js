@@ -44,6 +44,7 @@ const settingsRoutes = require('./modules/settings/routes/settings.routes');
 const homeBannerRoutes = require('./modules/home/routes/home-banner.routes');
 const featuredDestinationRoutes = require('./modules/home/routes/featured-destination.routes');
 const adminAuditRoutes = require('./modules/audit/routes/admin-audit.routes');
+const adminEmailsRoutes = require('./modules/emails/routes/admin-emails.routes');
 const uploadRoutes = require('./modules/upload/upload.routes');
 const errorHandlerMiddleware = require('./common/middlewares/error-handler.middleware');
 
@@ -100,6 +101,7 @@ app.use('/api/v1/settings', settingsRoutes);
 app.use('/api/v1/home-banners', homeBannerRoutes);
 app.use('/api/v1/featured-destinations', featuredDestinationRoutes);
 app.use('/api/v1/admin/audit-logs', adminAuditRoutes);
+app.use('/api/v1/admin/emails', adminEmailsRoutes);
 app.use('/api/v1/upload', uploadRoutes);
 
 // Route Health Check để kiểm tra trạng thái hoạt động của Server

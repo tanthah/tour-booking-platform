@@ -10,6 +10,8 @@ const adminAuthApi = {
   logout: () => axiosAdmin.post('/auth/logout'),
   changeFirstPassword: (data) => axiosAdmin.post('/auth/change-first-password', data),
   changePassword: (data) => axiosAdmin.post('/auth/change-password', data),
+  verifyStaffInvite: (token) => axiosAdmin.get('/auth/staff-invite/verify', { params: { token } }),
+  completeStaffInvite: (data) => axiosAdmin.post('/auth/staff-invite/complete', data),
 };
 
 export default adminAuthApi;

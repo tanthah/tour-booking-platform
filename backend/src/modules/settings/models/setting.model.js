@@ -10,6 +10,8 @@ const settingSchema = new mongoose.Schema(
     facebook_url: { type: String, default: '' },
     instagram_url: { type: String, default: '' },
     youtube_url: { type: String, default: '' },
+    notification_sound_url: { type: String, default: '' },
+    notification_sound_public_id: { type: String, default: '' },
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },

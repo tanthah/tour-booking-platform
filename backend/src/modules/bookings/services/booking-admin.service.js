@@ -298,9 +298,12 @@ const resolveOverdueOrder = async (orderId, staffId, payload) => {
       orderId: order._id.toString(),
       orderCode: order.order_code,
       tourName: firstTourName,
+      paidAmount: order.paid_amount || 0,
       refundAmount,
       cancelFeePercent: feePercent,
       reason: order.cancel_reason,
+      recipientName: order.customer_info?.full_name,
+      recipientEmail: order.customer_info?.email,
     });
 
     return { order, refund };

@@ -42,7 +42,7 @@ function JourneyNotifications({ notifications = [], onMarkRead, onMarkAllRead })
               className="p-2 px-3 rounded-3"
               style={{
                 backgroundColor: notif.is_read ? 'var(--cust-bg-page)' : 'var(--cust-primary-soft)',
-                border: notif.is_read ? '1px solid var(--cust-border)' : '1px solid #fed7aa',
+                border: notif.is_read ? '1px solid var(--cust-border)' : '1px solid var(--cust-primary-border)',
                 cursor: notif.is_read ? 'default' : 'pointer',
               }}
             >

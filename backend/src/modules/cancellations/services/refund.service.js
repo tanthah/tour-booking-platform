@@ -3,7 +3,59 @@ const Order = require('../../bookings/models/order.model');
 const OrderLog = require('../../bookings/models/orderLog.model');
 const notificationService = require('../../notifications/services/notification.service');
 const EVENTS = require('../../notifications/events/notification.events');
+const mailerService = require('../../../infrastructure/mailer/mailer.service');
 const { PERMISSIONS } = require('../../../common/constants/permission-keys');
+
+/**
+ * Bắn cả chuông lẫn email cảnh báo hoàn tiền thất bại tới Admin + nhân viên có refund.approve/refund.process (trừ actor).
+ */
+const notifyRefundFailed = async ({ refund, order, staffId = null, note = '' }) => {
+  const perms = [PERMISSIONS.REFUND_APPROVE, PERMISSIONS.REFUND_PROCESS];
+  const orderCode = order?.order_code || '';
+  const reasonText = note || 'Cần kiểm tra lại.';
+  const link = refund.cancellation_request_id
+    ? `/admin/cancellations/${refund.cancellation_request_id}`
+    : '/admin/cancellations';
+
+  notificationService
+    .notifyAdminsByPermission(perms, {
+      eventType: EVENTS.ADMIN_REFUND_FAILED,
+      link,
+      metadata: {
+        orderId: refund.order_id.toString(),
+        orderCode,
+        refundId: refund._id.toString(),
+        cancellationRequestId: refund.cancellation_request_id?.toString() || null,
+        body: `Hoàn tiền cho đơn #${orderCode} thất bại: ${reasonText}`,
+      },
+      excludeUserId: staffId,
+    })
+    .catch(() => {});
+
+  // Gửi email cảnh báo tới đúng nhóm người nhận có quyền (sau hotfix H1)
+  notificationService
+    .findEligibleAdminRecipients(perms, staffId)
+    .then((recipients) =>
+      Promise.allSettled(
+        recipients
+          .filter((r) => r.email)
+          .map((recipient) =>
+            mailerService.sendAdminRefundFailedEmail({
+              to: recipient.email,
+              recipientName: recipient.full_name || 'bạn',
+              orderCode,
+              refundAmount: refund.refund_amount,
+              reason: reasonText,
+              cancellationRequestId: refund.cancellation_request_id?.toString() || '',
+              idempotencyKey: `ADMIN_REFUND_FAILED:${refund._id}:${recipient._id}:${Date.now().toString().slice(0, 8)}`,
+            })
+          )
+      )
+    )
+    .catch((err) => {
+      console.error('[RefundService] Lỗi gửi email ADMIN_REFUND_FAILED:', err.message);
+    });
+};
 
 /**
  * Refund Service — Quản lý quy trình hoàn tiền theo 4 trạng thái (Phase 24)
@@ -144,22 +196,7 @@ const failRefund = async (refundId, staffId, note = '') => {
     metadata: { refund_id: refund._id, note },
   });
 
-  notificationService.notifyAdminsByPermission(
-    [PERMISSIONS.REFUND_APPROVE, PERMISSIONS.REFUND_PROCESS],
-    {
-      eventType: EVENTS.ADMIN_REFUND_FAILED,
-      link: refund.cancellation_request_id
-        ? `/admin/cancellations/${refund.cancellation_request_id}`
-        : '/admin/cancellations',
-      metadata: {
-        orderId: refund.order_id.toString(),
-        orderCode: order?.order_code || '',
-        refundId: refund._id.toString(),
-        body: `Hoàn tiền cho đơn #${order?.order_code || ''} thất bại: ${note || 'Cần kiểm tra lại.'}`,
-      },
-      excludeUserId: staffId,
-    }
-  );
+  await notifyRefundFailed({ refund, order, staffId, note });
 
   return refund;
 };
@@ -226,6 +263,7 @@ module.exports = {
   processRefund,
   completeRefund,
   failRefund,
+  notifyRefundFailed,
   getRefundsByOrder,
   getOrderRefundsForUser,
   getAllRefundsAdmin,

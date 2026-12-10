@@ -38,15 +38,21 @@ const contentBuilders = {
     link: `/don-hang/${data.orderId}`,
   }),
 
-  [EVENTS.CANCEL_APPROVED]: (data) => ({
-    title: 'Yêu cầu hủy tour được chấp nhận',
-    body: `Yêu cầu hủy đơn #${data.orderCode} đã được phê duyệt. ${
-      data.refundAmount > 0
-        ? `Số tiền hoàn trả: ${data.refundAmount?.toLocaleString('vi-VN')}đ (phí hủy ${data.cancelFeePercent}%).`
-        : 'Đơn hàng chưa phát sinh thanh toán nên không có hoàn tiền.'
-    }`,
-    link: `/don-hang/${data.orderId}`,
-  }),
+  [EVENTS.CANCEL_APPROVED]: (data) => {
+    const refundNum = Number(data.refundAmount || 0);
+    const paidNum = Number(data.paidAmount || 0);
+    let refundText = 'Đơn hàng chưa phát sinh thanh toán nên không có hoàn tiền.';
+    if (refundNum > 0) {
+      refundText = `Số tiền hoàn trả: ${refundNum.toLocaleString('vi-VN')} đ (phí hủy ${data.cancelFeePercent}%).`;
+    } else if (paidNum > 0) {
+      refundText = `Phí hủy (${data.cancelFeePercent}%) vượt quá số tiền đã cọc nên số tiền hoàn trả là 0 đ.`;
+    }
+    return {
+      title: 'Đơn đặt tour đã được hủy',
+      body: `Đơn hàng #${data.orderCode} đã được xác nhận hủy. ${refundText}`,
+      link: `/don-hang/${data.orderId}`,
+    };
+  },
 
   [EVENTS.CANCEL_REJECTED]: (data) => ({
     title: 'Yêu cầu hủy tour bị từ chối',
@@ -69,6 +75,18 @@ const contentBuilders = {
   [EVENTS.DEPARTURE_CANCELLED]: (data) => ({
     title: 'Chuyến đi đã bị hủy',
     body: `Rất tiếc, chuyến tour "${data.tourName}" đã bị hủy. ${data.reason ? `Lý do: ${data.reason}.` : ''} Chúng tôi sẽ liên hệ hỗ trợ bạn sớm nhất.`,
+    link: `/don-hang/${data.orderId}`,
+  }),
+
+  [EVENTS.DEPARTURE_REMINDER]: (data) => ({
+    title: 'Sắp đến ngày khởi hành!',
+    body: `Chuyến đi "${data.tourName}" (đơn #${data.orderCode}) sắp khởi hành. Vui lòng kiểm tra giờ và điểm tập trung.`,
+    link: `/don-hang/${data.orderId}`,
+  }),
+
+  [EVENTS.ORDER_AUTO_CANCELLED]: (data) => ({
+    title: 'Đơn hàng đã tự động hủy do hết hạn thanh toán',
+    body: `Đơn #${data.orderCode} cho tour "${data.tourName || 'Tour du lịch'}" đã tự động hủy vì mã QR ZaloPay quá hạn 15 phút. Bạn có thể đặt lại bất cứ lúc nào.`,
     link: `/don-hang/${data.orderId}`,
   }),
 
@@ -106,8 +124,14 @@ const contentBuilders = {
   // ============================================================
   [EVENTS.ADMIN_NEW_ORDER]: (data) => ({
     title: `Đơn đặt tour mới #${data.orderCode || ''}`.trim(),
-    body: `Khách hàng ${data.customerName || 'mới'} vừa đặt tour "${data.tourName || 'Tour du lịch'}" (${Number(data.totalAmount || 0).toLocaleString('vi-VN')}đ).`,
+    body: `Khách hàng ${data.customerName || 'mới'} vừa đặt tour "${data.tourName || 'Tour du lịch'}" (${Number(data.totalAmount || 0).toLocaleString('vi-VN')} đ).`,
     link: '/admin/orders',
+  }),
+
+  [EVENTS.ADMIN_ORDER_OVERDUE]: (data) => ({
+    title: `Đơn quá hạn thanh toán #${data.orderCode || ''}`.trim(),
+    body: data.body || `Đơn hàng #${data.orderCode || ''} đã quá hạn thanh toán và chuyển sang trạng thái Chờ nhân viên xử lý.`,
+    link: data.orderId ? `/admin/orders/${data.orderId}` : '/admin/orders',
   }),
 
   [EVENTS.ADMIN_CANCEL_REQUEST]: (data) => ({
@@ -129,15 +153,27 @@ const contentBuilders = {
   }),
 
   [EVENTS.ADMIN_DEPARTURE_ALERT]: (data) => ({
-    title: 'Cảnh báo lịch khởi hành gần hết chỗ',
-    body: data.body || `Đợt khởi hành của tour "${data.tourName || ''}" chỉ còn ít chỗ trống.`,
-    link: data.tourId ? `/admin/tours/edit/${data.tourId}?tab=departures` : '/admin/tours',
+    title: data.title || 'Cảnh báo lịch khởi hành',
+    body: data.body || `Đợt khởi hành của tour "${data.tourName || ''}" cần kiểm tra.`,
+    link: data.link || (data.tourId ? `/admin/tours/edit/${data.tourId}?tab=departures` : '/admin/tours'),
   }),
 
   [EVENTS.ADMIN_NEW_EMPLOYEE]: (data) => ({
     title: data.title || 'Nhân viên mới được tạo',
     body: data.body || 'Một tài khoản nhân viên mới vừa được tạo trong hệ thống.',
     link: '/admin/staff',
+  }),
+
+  [EVENTS.ADMIN_NEW_CONTACT]: (data) => ({
+    title: `Liên hệ hỗ trợ mới: ${data.subject || 'Yêu cầu khách hàng'}`,
+    body: `${data.fullName || 'Khách hàng'} (${data.email || ''}) vừa gửi yêu cầu hỗ trợ mới.`,
+    link: '/admin/support',
+  }),
+
+  [EVENTS.ADMIN_EMAIL_CAMPAIGN_RESULT]: (data) => ({
+    title: data.title || 'Cập nhật chiến dịch gửi Email',
+    body: data.body || 'Chiến dịch email của bạn đã hoàn tất xử lý.',
+    link: '/admin/emails',
   }),
 
   [EVENTS.ADMIN_PERMISSION_CHANGED]: (data) => ({

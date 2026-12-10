@@ -1,0 +1,278 @@
+/* ==========================================================================
+   TourGo Shared Toast Styles (.tg-toast-*)
+   - Chỉ sử dụng biến bridge --toast-* được khai báo tại .customer-root và .admin-root
+   - Không !important, không selector toàn cục, tôn trọng prefers-reduced-motion
+   ========================================================================== */
+
+.tg-toast-host {
+  position: fixed;
+  top: var(--toast-offset-top);
+  right: 20px;
+  z-index: var(--toast-z-index);
+  width: min(390px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.tg-toast-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  overflow: hidden;
+  padding: 13px 14px 16px;
+  background-color: var(--toast-bg);
+  color: var(--toast-text);
+  border: 1px solid var(--toast-border);
+  border-left: 4px solid var(--toast-info);
+  border-radius: var(--toast-radius);
+  box-shadow: var(--toast-shadow);
+  pointer-events: auto;
+  animation: tg-toast-enter 220ms ease-out both;
+}
+
+.tg-toast-item:focus-visible {
+  outline: 2px solid var(--toast-accent);
+  outline-offset: 2px;
+}
+
+.tg-toast-item--clickable {
+  cursor: pointer;
+  transition: transform 150ms ease-out, border-color 150ms ease-out;
+}
+
+.tg-toast-item--clickable:hover {
+  transform: translateY(-1px);
+}
+
+.tg-toast-item--info {
+  border-left-color: var(--toast-info);
+}
+
+.tg-toast-item--success {
+  border-left-color: var(--toast-success);
+}
+
+.tg-toast-item--warning {
+  border-left-color: var(--toast-warning);
+}
+
+.tg-toast-item--danger {
+  border-left-color: var(--toast-danger);
+}
+
+.tg-toast-item--accent {
+  border-left-color: var(--toast-accent);
+}
+
+.tg-toast-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  background-color: color-mix(in srgb, var(--toast-info) 12%, transparent);
+  color: var(--toast-info);
+}
+
+.tg-toast-icon--success {
+  background-color: color-mix(in srgb, var(--toast-success) 12%, transparent);
+  color: var(--toast-success);
+}
+
+.tg-toast-icon--warning {
+  background-color: color-mix(in srgb, var(--toast-warning) 14%, transparent);
+  color: var(--toast-warning);
+}
+
+.tg-toast-icon--danger {
+  background-color: color-mix(in srgb, var(--toast-danger) 12%, transparent);
+  color: var(--toast-danger);
+}
+
+.tg-toast-icon--accent {
+  background-color: color-mix(in srgb, var(--toast-accent) 12%, transparent);
+  color: var(--toast-accent);
+}
+
+.tg-toast-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.tg-toast-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.tg-toast-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--toast-info);
+}
+
+.tg-toast-badge--success {
+  color: var(--toast-success);
+}
+
+.tg-toast-badge--warning {
+  color: var(--toast-warning);
+}
+
+.tg-toast-badge--danger {
+  color: var(--toast-danger);
+}
+
+.tg-toast-badge--accent {
+  color: var(--toast-accent);
+}
+
+.tg-toast-time {
+  font-size: 0.72rem;
+  color: var(--toast-muted);
+  white-space: nowrap;
+}
+
+.tg-toast-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--toast-text);
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tg-toast-message {
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  color: var(--toast-text-secondary);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.tg-toast-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 5px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--toast-accent);
+}
+
+.tg-toast-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin: -4px -4px 0 auto;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--toast-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+
+.tg-toast-close:hover {
+  background-color: color-mix(in srgb, var(--toast-muted) 14%, transparent);
+  color: var(--toast-text);
+}
+
+.tg-toast-close:focus-visible {
+  outline: 2px solid var(--toast-accent);
+  outline-offset: 1px;
+}
+
+.tg-toast-progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background-color: color-mix(in srgb, var(--toast-border) 70%, transparent);
+}
+
+.tg-toast-progress::after {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: var(--toast-info);
+  transform-origin: left;
+  animation: tg-toast-timer var(--toast-duration, 4500ms) linear forwards;
+}
+
+.tg-toast-progress--success::after {
+  background-color: var(--toast-success);
+}
+
+.tg-toast-progress--warning::after {
+  background-color: var(--toast-warning);
+}
+
+.tg-toast-progress--danger::after {
+  background-color: var(--toast-danger);
+}
+
+.tg-toast-progress--accent::after {
+  background-color: var(--toast-accent);
+}
+
+.tg-toast-item.is-paused .tg-toast-progress::after {
+  animation-play-state: paused;
+}
+
+@keyframes tg-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tg-toast-timer {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (max-width: 576px) {
+  .tg-toast-host {
+    top: var(--toast-offset-top-mobile);
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100vw - 24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tg-toast-item {
+    animation: none;
+    transition: none;
+  }
+
+  .tg-toast-progress::after {
+    animation: none;
+  }
+}

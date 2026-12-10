@@ -1,4 +1,5 @@
 const authService = require('../services/auth.service');
+const staffInviteService = require('../services/staff-invite.service');
 const ApiResponse = require('../../../common/utils/api-response');
 const asyncHandler = require('../../../common/utils/async-handler');
 
@@ -63,6 +64,17 @@ const changePassword = asyncHandler(async (req, res) => {
   ApiResponse.success(res, 200, result.message, { user: result.user });
 });
 
+const verifyStaffInvite = asyncHandler(async (req, res) => {
+  const result = await staffInviteService.verifyStaffInviteToken(req.query.token);
+  ApiResponse.success(res, 200, 'Liên kết đặt mật khẩu hợp lệ', result);
+});
+
+const completeStaffInvite = asyncHandler(async (req, res) => {
+  const { token, new_password } = req.body;
+  const result = await staffInviteService.completeStaffInvitePassword({ token, new_password });
+  ApiResponse.success(res, 200, result.message, { email: result.email });
+});
+
 module.exports = {
   register,
   verifyOtp,
@@ -73,4 +85,6 @@ module.exports = {
   logout,
   changeFirstPassword,
   changePassword,
+  verifyStaffInvite,
+  completeStaffInvite,
 };

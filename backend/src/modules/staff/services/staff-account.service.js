@@ -1,9 +1,11 @@
+const crypto = require('crypto');
 const User = require('../../auth/models/user.model');
 const Role = require('../../rbac/models/role.model');
 const Department = require('../../rbac/models/department.model');
 const auditLogService = require('../../audit/services/auditLog.service');
 const notificationService = require('../../notifications/services/notification.service');
 const permissionService = require('../../rbac/services/permission.service');
+const staffInviteService = require('../../auth/services/staff-invite.service');
 const manageTeamService = require('./manage-team.service');
 const { AUTH_ERROR_CODES, createAuthError } = require('../../../common/constants/error-codes');
 
@@ -226,11 +228,17 @@ class StaffAccountService {
     }
 
     const now = new Date();
+    const hasTempPassword = Boolean(temp_password && String(temp_password).trim().length >= 8);
+    // Nếu không truyền temp_password (luồng X4-A: link đặt mật khẩu 48h) -> sinh chuỗi bí mật ngẫu nhiên không đoán được
+    const initialPassword = hasTempPassword
+      ? temp_password
+      : crypto.randomBytes(24).toString('hex');
+
     const newUser = new User({
       full_name: full_name.trim(),
       email: normalizedEmail,
       phone: phone.trim(),
-      password_hash: temp_password,
+      password_hash: initialPassword,
       status: 'ACTIVE',
       roles: ['STAFF'],
       role_id: staffRole._id,
@@ -251,6 +259,22 @@ class StaffAccountService {
       await dept.save();
     }
 
+    let inviteSent = false;
+    let inviteExpiryHours = null;
+    if (!hasTempPassword) {
+      try {
+        const inviteMeta = await staffInviteService.createAndSendStaffInvite({
+          user: newUser,
+          actorId: actor._id,
+          departmentName: dept.name,
+        });
+        inviteSent = true;
+        inviteExpiryHours = inviteMeta.expiry_hours;
+      } catch (inviteErr) {
+        console.error('[StaffAccountService] Lỗi gửi email link đặt mật khẩu nhân viên:', inviteErr.message);
+      }
+    }
+
     await auditLogService.log({
       actor_user_id: actor._id,
       target_user_id: newUser._id,
@@ -264,6 +288,7 @@ class StaffAccountService {
         department_code: dept.code,
         position: cleanPosition,
         must_change_password: true,
+        onboarding_mode: hasTempPassword ? 'TEMP_PASSWORD' : 'INVITE_LINK',
       },
       reason: cleanReason,
       ip_address: ip,
@@ -274,11 +299,17 @@ class StaffAccountService {
       await this._notifyNewMemberInDepartment(dept, newUser, actor);
     }
 
-    return await User.findById(newUser._id)
+    const createdDoc = await User.findById(newUser._id)
       .populate('role_id', 'code name')
       .populate('department_id', 'code name is_active')
       .select('-password_hash')
       .lean();
+
+    return {
+      ...createdDoc,
+      invite_sent: inviteSent,
+      invite_expiry_hours: inviteExpiryHours,
+    };
   }
 
   /**

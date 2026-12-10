@@ -8,6 +8,7 @@ import apiClient from '../shared/lib/api-client';
 import ScrollToTop from '../shared/components/ScrollToTop';
 import CustomerToastHost from '../shared/components/CustomerToastHost';
 import ConfirmDialog from '../shared/components/ConfirmDialog';
+import { setCustomNotificationSoundUrl } from '../../shared/components/toast';
 import { useCustomerFeedback } from '../shared/hooks/useCustomerFeedback';
 import CustomerProviders from './providers';
 import CustomerRouter from './router';
@@ -49,6 +50,7 @@ export default function CustomerApp() {
       try {
         const res = await apiClient.get('/settings/public');
         setSettings(res.data);
+        setCustomNotificationSoundUrl(res.data?.notification_sound_url || '');
       } catch (error) {
         console.error('Không thể tải cài đặt:', error);
       }

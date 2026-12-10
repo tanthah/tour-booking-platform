@@ -621,12 +621,297 @@
   color: var(--admin-primary-text);
 }
 
-/* AdminToastHost (bọc react-bootstrap ToastContainer) */
+/* Token bridge cho Shared Toast (khai báo trong .admin-root, không đặt trong :root) */
+.admin-root {
+  --toast-bg: var(--admin-surface);
+  --toast-text: var(--admin-text);
+  --toast-text-secondary: var(--admin-text-secondary);
+  --toast-muted: var(--admin-muted);
+  --toast-border: var(--admin-border);
+  --toast-accent: var(--admin-accent);
+  --toast-info: var(--admin-info);
+  --toast-success: var(--admin-success);
+  --toast-warning: var(--admin-warning);
+  --toast-danger: var(--admin-danger);
+  --toast-radius: var(--admin-radius-md);
+  --toast-shadow: var(--admin-shadow-lg);
+  --toast-z-index: var(--admin-z-toast);
+  --toast-offset-top: calc(var(--admin-topbar-height) + 12px);
+  --toast-offset-top-mobile: calc(var(--admin-topbar-height) + 8px);
+}
+
+/* Admin NotificationBell & NotificationList (chuẩn token --admin-*, không inline hex) */
+.admin-noti-wrapper {
+  position: relative;
+}
+
+.admin-noti-trigger {
+  position: relative;
+  color: var(--admin-text-secondary);
+}
+
+.admin-noti-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--admin-radius-full);
+  background-color: var(--admin-danger);
+  color: var(--admin-text-light);
+  font-size: 0.625rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--admin-surface);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-noti-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 380px;
+  max-width: 92vw;
+  background-color: var(--admin-surface);
+  border-radius: var(--admin-radius-lg);
+  border: 1px solid var(--admin-border);
+  box-shadow: var(--admin-shadow-lg);
+  z-index: var(--admin-z-dropdown);
+  overflow: hidden;
+}
+
+.admin-noti-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--admin-border);
+  background-color: var(--admin-bg);
+}
+
+.admin-noti-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-noti-header-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--admin-text);
+}
+
+.admin-noti-header-pill {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  background-color: var(--admin-accent-soft);
+  color: var(--admin-accent-hover);
+  padding: 2px 7px;
+  border-radius: var(--admin-radius-full);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-noti-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-noti-sound-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+  background-color: var(--admin-surface);
+  color: var(--admin-muted);
+  cursor: pointer;
+  transition: background-color var(--admin-transition-fast), color var(--admin-transition-fast), border-color var(--admin-transition-fast);
+}
+
+.admin-noti-sound-btn:hover {
+  border-color: var(--admin-primary-border);
+  background-color: var(--admin-primary-soft);
+  color: var(--admin-primary-hover);
+}
+
+.admin-noti-sound-btn.is-enabled {
+  border-color: var(--admin-primary-border);
+  background-color: var(--admin-primary-soft);
+  color: var(--admin-primary-hover);
+}
+
+.admin-noti-mark-all {
+  border: 0;
+  background: transparent;
+  color: var(--admin-primary-hover);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: var(--admin-radius-sm);
+}
+
+.admin-noti-mark-all:hover:not(:disabled) {
+  background-color: var(--admin-primary-soft);
+}
+
+.admin-noti-mark-all:disabled {
+  color: var(--admin-muted-light);
+  cursor: default;
+}
+
+.admin-noti-list {
+  max-height: 380px;
+  overflow-y: auto;
+}
+
+.admin-noti-state {
+  padding: 26px 16px;
+  text-align: center;
+  color: var(--admin-muted);
+  font-size: 0.8125rem;
+}
+
+.admin-noti-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--admin-border-subtle);
+  background-color: var(--admin-surface);
+  cursor: pointer;
+  transition: background-color var(--admin-transition-fast);
+}
+
+.admin-noti-item:hover {
+  background-color: var(--admin-bg);
+}
+
+.admin-noti-item.is-unread {
+  background-color: var(--admin-accent-soft);
+}
+
+.admin-noti-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--admin-radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background-color: var(--admin-surface-subtle);
+  color: var(--admin-text-secondary);
+}
+
+.admin-noti-icon--accent {
+  background-color: var(--admin-accent-soft);
+  color: var(--admin-accent);
+}
+
+.admin-noti-icon--warning {
+  background-color: var(--admin-warning-soft);
+  color: var(--admin-warning-hover);
+}
+
+.admin-noti-icon--danger {
+  background-color: var(--admin-danger-soft);
+  color: var(--admin-danger);
+}
+
+.admin-noti-icon--info {
+  background-color: var(--admin-info-soft);
+  color: var(--admin-info);
+}
+
+.admin-noti-icon--success {
+  background-color: var(--admin-success-soft);
+  color: var(--admin-success);
+}
+
+.admin-noti-icon--purple {
+  background-color: var(--admin-purple-soft);
+  color: var(--admin-purple);
+}
+
+.admin-noti-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-noti-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--admin-text);
+  line-height: 1.35;
+  margin-bottom: 2px;
+}
+
+.admin-noti-item.is-unread .admin-noti-title {
+  font-weight: 700;
+}
+
+.admin-noti-body {
+  font-size: 0.75rem;
+  color: var(--admin-text-secondary);
+  line-height: 1.4;
+  margin-bottom: 4px;
+  word-break: break-word;
+}
+
+.admin-noti-time {
+  font-size: 0.6875rem;
+  color: var(--admin-muted-light);
+}
+
+.admin-noti-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-noti-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--admin-radius-full);
+  background-color: var(--admin-accent);
+  display: inline-block;
+}
+
+.admin-noti-delete {
+  border: 0;
+  background: transparent;
+  color: var(--admin-muted-light);
+  cursor: pointer;
+  padding: 3px;
+  border-radius: var(--admin-radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.admin-noti-delete:hover {
+  color: var(--admin-danger);
+  background-color: var(--admin-danger-soft);
+}
+
+/* AdminToastHost (tương thích ngược) */
 .admin-toast-host {
   position: fixed;
-  top: 76px;
+  top: calc(var(--admin-topbar-height) + 12px);
   right: 20px;
-  z-index: 1200;
+  z-index: var(--admin-z-toast);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1302,4 +1587,172 @@
 .admin-breadcrumb-current {
   color: var(--admin-text);
   font-weight: 600;
+}
+
+/* ==========================================================================
+   Email Composer & Delivery Logs (/admin/emails - Phase 4)
+   ========================================================================== */
+.admin-tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-email-composer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 1120px) {
+  .admin-email-composer-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-email-preview-col {
+  position: sticky;
+  top: 84px;
+}
+
+.admin-email-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-email-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--admin-radius-full);
+  border: 1px solid var(--admin-border);
+  background-color: var(--admin-surface);
+  color: var(--admin-text-secondary);
+  font-size: 0.8125rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.admin-email-status-pill.is-selected {
+  border-color: var(--admin-primary);
+  background-color: var(--admin-primary-soft);
+  color: var(--admin-primary-text);
+  font-weight: 600;
+}
+
+.admin-email-tag-chip {
+  padding: 3px 8px;
+  border-radius: var(--admin-radius-sm);
+  border: 1px solid var(--admin-border);
+  background-color: var(--admin-surface-subtle);
+  color: var(--admin-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--admin-transition-fast), border-color var(--admin-transition-fast);
+}
+
+.admin-email-tag-chip:hover {
+  border-color: var(--admin-primary);
+  background-color: var(--admin-primary-soft);
+  color: var(--admin-primary-text);
+}
+
+.admin-email-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.admin-email-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-email-swatch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--admin-radius-md);
+  border: 1px solid var(--admin-border);
+  background-color: var(--admin-surface);
+  color: var(--admin-text-secondary);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.admin-email-swatch-btn.is-active {
+  border-color: var(--admin-primary);
+  background-color: var(--admin-primary-soft);
+  color: var(--admin-primary-text);
+  font-weight: 600;
+}
+
+.admin-email-swatch-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--admin-radius-full);
+  flex-shrink: 0;
+}
+
+.admin-email-swatch--orange {
+  background-color: var(--admin-accent);
+}
+
+.admin-email-swatch--blue {
+  background-color: var(--admin-info);
+}
+
+.admin-email-swatch--amber {
+  background-color: var(--admin-warning-hover);
+}
+
+.admin-email-swatch--red {
+  background-color: var(--admin-danger-hover);
+}
+
+.admin-email-iframe-shell {
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-md);
+  background-color: var(--admin-bg);
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  min-height: 460px;
+}
+
+.admin-email-iframe {
+  width: 100%;
+  height: 520px;
+  border: 0;
+  background-color: var(--admin-surface);
+  transition: max-width var(--admin-transition-fast);
+}
+
+.admin-email-iframe-shell.is-mobile .admin-email-iframe {
+  max-width: 390px;
+  border-left: 1px solid var(--admin-border);
+  border-right: 1px solid var(--admin-border);
+}
+
+.admin-email-iframe-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 32px 20px;
+  color: var(--admin-muted);
+  font-size: 0.875rem;
+}
+
+.admin-badge-count {
+  padding: 4px 10px;
+  border-radius: var(--admin-radius-full);
+  background-color: var(--admin-primary-soft);
+  color: var(--admin-primary-text);
+  font-size: 0.8125rem;
 }

@@ -1,31 +1,6 @@
-/**
- * Định dạng thời gian tương đối thân thiện (VD: "Vừa xong", "5 phút trước", "2 giờ trước")
- */
-export const formatRelativeTime = (dateInput) => {
-  if (!dateInput) return '';
-  const date = new Date(dateInput);
-  const now = new Date();
-  const diffInSeconds = Math.floor((now - date) / 1000);
+import { formatRelativeTime } from '../../../../shared/utils/formatRelativeTime';
 
-  if (diffInSeconds < 60) return 'Vừa xong';
-
-  const diffInMinutes = Math.floor(diffInSeconds / 60);
-  if (diffInMinutes < 60) return `${diffInMinutes} phút trước`;
-
-  const diffInHours = Math.floor(diffInMinutes / 60);
-  if (diffInHours < 24) return `${diffInHours} giờ trước`;
-
-  const diffInDays = Math.floor(diffInHours / 24);
-  if (diffInDays < 7) return `${diffInDays} ngày trước`;
-
-  return date.toLocaleDateString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
+export { formatRelativeTime };
 
 /**
  * Cấu hình style, màu sắc và icon theo từng loại sự kiện (Customer)
@@ -36,6 +11,12 @@ export const getEventBadge = (eventType) => {
       return { label: 'Đơn hàng mới', bg: '#fff7ed', color: '#ea580c', borderColor: '#fed7aa', iconName: 'Package' };
     case 'PAYMENT_SUCCESS':
       return { label: 'Thanh toán', bg: '#f0fdf4', color: '#16a34a', borderColor: '#bbf7d0', iconName: 'CheckCircle2' };
+    case 'PAYMENT_REMINDER':
+      return { label: 'Nhắc thanh toán', bg: '#fffbeb', color: '#d97706', borderColor: '#fde68a', iconName: 'Clock' };
+    case 'ORDER_AUTO_CANCELLED':
+      return { label: 'Đơn đã hủy tự động', bg: '#fef2f2', color: '#dc2626', borderColor: '#fecaca', iconName: 'AlertCircle' };
+    case 'DEPARTURE_REMINDER':
+      return { label: 'Nhắc lịch khởi hành', bg: '#fff7ed', color: '#ea580c', borderColor: '#fed7aa', iconName: 'Calendar' };
     case 'CANCEL_REQUESTED':
       return { label: 'Yêu cầu hủy', bg: '#fefce8', color: '#ca8a04', borderColor: '#fef08a', iconName: 'Clock' };
     case 'CANCEL_APPROVED':

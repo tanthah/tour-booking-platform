@@ -192,6 +192,15 @@ async function runTests() {
       ['GET', '/api/v1/admin/support/contacts'],
       ['POST', '/api/upload/image'],
       ['POST', '/api/v1/upload/image'],
+      // Emails Composer & Delivery Logs (Phase 3)
+      ['GET', '/api/admin/emails/quota'],
+      ['GET', '/api/v1/admin/emails/quota'],
+      ['GET', '/api/admin/emails/campaigns'],
+      ['GET', '/api/v1/admin/emails/campaigns'],
+      ['GET', '/api/admin/emails/logs'],
+      ['GET', '/api/v1/admin/emails/logs'],
+      ['POST', '/api/admin/emails/preview-recipients'],
+      ['POST', '/api/v1/admin/emails/preview-recipients'],
     ];
 
     for (const [method, urlPath] of protectedEndpoints) {

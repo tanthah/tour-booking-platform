@@ -125,6 +125,65 @@ const sendAdminNotification = async ({
 };
 
 /**
+ * Tìm toàn bộ Admin & Staff đang hoạt động có mã quyền tương ứng (H1: chọn đủ status/deleted_at/position/permission_overrides).
+ * @param {string|string[]} requiredPermissions
+ * @param {string|ObjectId|null} excludeUserId
+ * @returns {Promise<Array<{ _id: any, email: string, full_name: string }>>}
+ */
+const findEligibleAdminRecipients = async (requiredPermissions, excludeUserId = null) => {
+  const UserModel = mongoose.models.User || require('../../auth/models/user.model');
+  const permissionService = require('../../rbac/services/permission.service');
+
+  const permsNeeded = Array.isArray(requiredPermissions)
+    ? requiredPermissions.filter(Boolean)
+    : requiredPermissions
+      ? [requiredPermissions]
+      : [];
+
+  const candidates = await UserModel.find({
+    status: 'ACTIVE',
+    deleted_at: null,
+  })
+    .populate('role_id')
+    .populate('department_id')
+    .select('_id roles role_id department_id status deleted_at position permission_overrides custom_permissions direct_permissions email full_name')
+    .lean();
+
+  const excludeStr = excludeUserId ? String(excludeUserId) : null;
+  const eligibleMap = new Map();
+
+  for (const user of candidates) {
+    const uid = String(user._id);
+    if (excludeStr && uid === excludeStr) continue;
+
+    const roleCode = String(user.role_id?.code || '').toLowerCase();
+    const isSystemAdmin =
+      roleCode === 'admin' || (Array.isArray(user.roles) && user.roles.includes('ADMIN'));
+
+    if (isSystemAdmin) {
+      eligibleMap.set(uid, { _id: user._id, email: user.email || '', full_name: user.full_name || '' });
+      continue;
+    }
+
+    const isStaff =
+      roleCode.includes('staff') || (Array.isArray(user.roles) && user.roles.includes('STAFF'));
+    if (!isStaff) continue;
+
+    if (permsNeeded.length === 0) {
+      eligibleMap.set(uid, { _id: user._id, email: user.email || '', full_name: user.full_name || '' });
+      continue;
+    }
+
+    const effectivePerms = await permissionService.getEffectivePermissions(user);
+    if (permsNeeded.some((code) => effectivePerms.includes(code))) {
+      eligibleMap.set(uid, { _id: user._id, email: user.email || '', full_name: user.full_name || '' });
+    }
+  }
+
+  return Array.from(eligibleMap.values());
+};
+
+/**
  * Tìm toàn bộ Admin & Staff đang hoạt động có mã quyền tương ứng và gửi thông báo realtime tới kênh Admin (HIGH-06).
  * @param {string|string[]} requiredPermissions - Mã quyền hoặc danh sách mã quyền (khớp bất kỳ)
  * @param {{ eventType: string, title?: string, body?: string, link?: string, metadata?: object, excludeUserId?: string|ObjectId }} payload
@@ -134,61 +193,13 @@ const notifyAdminsByPermission = async (requiredPermissions, payload = {}) => {
   if (!eventType) return [];
 
   try {
-    const UserModel = mongoose.models.User || require('../../auth/models/user.model');
-    const permissionService = require('../../rbac/services/permission.service');
-
-    const permsNeeded = Array.isArray(requiredPermissions)
-      ? requiredPermissions.filter(Boolean)
-      : requiredPermissions
-        ? [requiredPermissions]
-        : [];
-
-    const candidates = await UserModel.find({
-      status: 'ACTIVE',
-      deleted_at: null,
-    })
-      .populate('role_id')
-      .populate('department_id')
-      .select('_id roles role_id department_id custom_permissions direct_permissions')
-      .lean();
-
-    const excludeStr = excludeUserId ? String(excludeUserId) : null;
-    const eligibleIds = new Set();
-
-    for (const user of candidates) {
-      const uid = String(user._id);
-      if (excludeStr && uid === excludeStr) continue;
-
-      const roleCode = String(user.role_id?.code || '').toLowerCase();
-      const isSystemAdmin =
-        roleCode === 'admin' || (Array.isArray(user.roles) && user.roles.includes('ADMIN'));
-
-      if (isSystemAdmin) {
-        eligibleIds.add(uid);
-        continue;
-      }
-
-      const isStaff =
-        roleCode.includes('staff') || (Array.isArray(user.roles) && user.roles.includes('STAFF'));
-      if (!isStaff) continue;
-
-      if (permsNeeded.length === 0) {
-        eligibleIds.add(uid);
-        continue;
-      }
-
-      const effectivePerms = await permissionService.getEffectivePermissions(user);
-      if (permsNeeded.some((code) => effectivePerms.includes(code))) {
-        eligibleIds.add(uid);
-      }
-    }
-
-    if (eligibleIds.size === 0) return [];
+    const recipients = await findEligibleAdminRecipients(requiredPermissions, excludeUserId);
+    if (recipients.length === 0) return [];
 
     const results = await Promise.allSettled(
-      Array.from(eligibleIds).map((recipientId) =>
+      recipients.map((recipient) =>
         sendAdminNotification({
-          recipientId,
+          recipientId: recipient._id,
           eventType,
           title,
           body,
@@ -295,6 +306,7 @@ module.exports = {
   setIO,
   sendCustomerNotification,
   sendAdminNotification,
+  findEligibleAdminRecipients,
   notifyAdminsByPermission,
   emitToCustomer,
   emitToAdmin,

@@ -1,4 +1,5 @@
-const { sendMail } = require('./resend.client');
+const { sendMail } = require('./mail-core.service');
+const { getBrandSettings } = require('./email-brand.helper');
 const NotificationEmailLog = require('./notification-email-log.model');
 const { customerNotificationTemplates } = require('./templates');
 const User = require('../../modules/auth/models/user.model');
@@ -55,7 +56,9 @@ const sendCustomerEventEmail = async (eventType, userId, data = {}) => {
   if (!recipientEmail) return null;
   const recipient = { ...user, full_name: data.recipientName || user.full_name };
 
-  const { subject, html } = build(data, recipient);
+  const footerContact = await getBrandSettings();
+  const built = build(data, recipient, footerContact);
+  const { subject, html, text } = built;
   const eventKey = getEventReference(eventType, userId.toString(), data);
   const log = await claimEmailLog({
     event_key: eventKey,
@@ -67,7 +70,19 @@ const sendCustomerEventEmail = async (eventType, userId, data = {}) => {
   if (!log) return null;
 
   try {
-    const info = await sendMail(recipientEmail, subject, html);
+    const info = await sendMail({
+      to: recipientEmail,
+      subject,
+      html,
+      text,
+      mode: 'auto',
+      priority: 'transactional',
+      eventType,
+      eventKey,
+      recipientName: recipient.full_name || '',
+      recipientRef: user._id,
+      idempotencyKey: eventKey,
+    });
     log.status = 'SENT';
     log.provider_message_id = info?.messageId || null;
     log.sent_at = new Date();

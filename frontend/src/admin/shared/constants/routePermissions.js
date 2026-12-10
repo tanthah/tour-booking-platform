@@ -44,6 +44,7 @@ export const ROUTE_PERMISSIONS = {
   customers: PERMISSIONS.CUSTOMER_VIEW,
   auditLogs: PERMISSIONS.AUDIT_VIEW,
   support: PERMISSIONS.SUPPORT_MANAGE,
+  emails: [PERMISSIONS.EMAIL_VIEW, PERMISSIONS.EMAIL_SEND_MANUAL, PERMISSIONS.EMAIL_SEND_BULK],
   settings: PERMISSIONS.SETTINGS_MANAGE,
 };
 
@@ -219,6 +220,14 @@ export const SIDEBAR_MENU_ITEMS = [
     to: '/admin/audit-logs',
     icon: 'ClipboardList',
     required: ROUTE_PERMISSIONS.auditLogs,
+    group: 'system',
+  },
+  {
+    key: 'emails',
+    label: 'Quản lý Email',
+    to: '/admin/emails',
+    icon: 'Mail',
+    required: ROUTE_PERMISSIONS.emails,
     group: 'system',
   },
   {

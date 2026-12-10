@@ -33,6 +33,8 @@ const notificationSchema = new mongoose.Schema(
         'REFUND_SUCCESS',
         'DEPARTURE_CHANGED',
         'DEPARTURE_CANCELLED',
+        'DEPARTURE_REMINDER',
+        'ORDER_AUTO_CANCELLED',
         'MEETING_POINT_CHANGED',
         'CARD_PUBLISHED',
         'PHOTO_ADDED',
@@ -41,16 +43,19 @@ const notificationSchema = new mongoose.Schema(
 
         // === ADMIN / STAFF EVENTS ===
         'ADMIN_NEW_ORDER',
+        'ADMIN_ORDER_OVERDUE',
         'ADMIN_CANCEL_REQUEST',
         'ADMIN_CANCEL_PENDING_APPROVAL',
         'ADMIN_REFUND_FAILED',
         'ADMIN_DEPARTURE_ALERT',
         'ADMIN_NEW_EMPLOYEE',
+        'ADMIN_NEW_CONTACT',
         'ADMIN_PERMISSION_CHANGED',
         'ADMIN_ARTICLE_REVIEW',
         'ADMIN_ARTICLE_RESULT',
         'ADMIN_CARD_REVIEW',
         'ADMIN_CARD_RESULT',
+        'ADMIN_EMAIL_CAMPAIGN_RESULT',
       ],
     },
     title: {
