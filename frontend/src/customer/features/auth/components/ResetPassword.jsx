@@ -6,6 +6,8 @@ import userService from '../api/auth.api';
  * ResetPassword Component - Form Đặt lại mật khẩu mới
  * Quy trình: Nhập mã OTP 6 chữ số + Mật khẩu mới + Xác nhận mật khẩu mới
  */
+const OTP_EXPIRY_SECONDS = 120;
+
 const ResetPassword = ({ email, onResetSuccess, onSwitchToLogin }) => {
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [formData, setFormData] = useState({
@@ -15,10 +17,12 @@ const ResetPassword = ({ email, onResetSuccess, onSwitchToLogin }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [completed, setCompleted] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
-  const [countdown, setCountdown] = useState(60);
+  const [countdown, setCountdown] = useState(OTP_EXPIRY_SECONDS);
   const [canResend, setCanResend] = useState(false);
   const inputRefs = useRef([]);
 
@@ -54,6 +58,7 @@ const ResetPassword = ({ email, onResetSuccess, onSwitchToLogin }) => {
     newOtp[index] = value;
     setOtp(newOtp);
     if (error) setError('');
+    if (success && !completed) setSuccess('');
     if (value && index < 5) {
       inputRefs.current[index + 1].focus();
     }
@@ -73,6 +78,8 @@ const ResetPassword = ({ email, onResetSuccess, onSwitchToLogin }) => {
     const pastedData = e.clipboardData.getData('text').trim();
     if (/^\d{6}$/.test(pastedData)) {
       setOtp(pastedData.split(''));
+      if (error) setError('');
+      if (success && !completed) setSuccess('');
       inputRefs.current[5].focus();
     }
   };
@@ -130,6 +137,7 @@ const ResetPassword = ({ email, onResetSuccess, onSwitchToLogin }) => {
         confirm_password: formData.confirm_password,
       });
 
+      setCompleted(true);
       setSuccess('Đổi mật khẩu thành công! Đang chuyển sang đăng nhập...');
 
       setTimeout(() => {
@@ -144,16 +152,24 @@ const ResetPassword = ({ email, onResetSuccess, onSwitchToLogin }) => {
 
   // Gửi lại OTP
   const handleResend = async () => {
+    if (resending || loading || completed) return;
+
+    setResending(true);
+    setError('');
+
     try {
       await userService.resendOtp({ email, type: 'FORGOT_PASSWORD' });
-      setCountdown(60);
+      setCountdown(OTP_EXPIRY_SECONDS);
       setCanResend(false);
       setOtp(['', '', '', '', '', '']);
-      setError('');
       setSuccess('Mã OTP mới đã được gửi tới email của bạn');
-      inputRefs.current[0]?.focus();
+      setTimeout(() => {
+        inputRefs.current[0]?.focus();
+      }, 0);
     } catch (err) {
       setError(err.message || 'Gửi lại OTP thất bại.');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -195,7 +211,7 @@ const ResetPassword = ({ email, onResetSuccess, onSwitchToLogin }) => {
               onChange={(e) => handleOtpChange(index, e.target.value)}
               onKeyDown={(e) => handleOtpKeyDown(index, e)}
               onPaste={index === 0 ? handleOtpPaste : undefined}
-              disabled={loading || !!success}
+              disabled={loading || resending || completed}
               autoComplete="one-time-code"
             />
           ))}
@@ -214,8 +230,13 @@ const ResetPassword = ({ email, onResetSuccess, onSwitchToLogin }) => {
               Hết hạn sau <span className="countdown">{formatTime(countdown)}</span>
             </>
           ) : (
-            <button type="button" className="otp-resend-btn" onClick={handleResend} disabled={loading}>
-              Gửi lại mã OTP
+            <button
+              type="button"
+              className="otp-resend-btn"
+              onClick={handleResend}
+              disabled={loading || resending || completed}
+            >
+              {resending ? 'Đang gửi lại...' : 'Gửi lại mã OTP'}
             </button>
           )}
         </div>
@@ -282,7 +303,7 @@ const ResetPassword = ({ email, onResetSuccess, onSwitchToLogin }) => {
           )}
         </div>
 
-        <button type="submit" className="auth-submit-btn" disabled={loading || !!success}>
+        <button type="submit" className="auth-submit-btn" disabled={loading || resending || completed}>
           {loading && <span className="spinner" aria-hidden="true" />}
           <span>{loading ? 'Đang xử lý...' : 'Đặt lại mật khẩu'}</span>
         </button>

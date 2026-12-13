@@ -2,6 +2,9 @@
 node_modules/
 .agents/
 docs/
+.postman/
+postman/
+skills-lock.json
 rangbuoc.txt
 
 package-lock.json

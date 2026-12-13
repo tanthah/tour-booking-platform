@@ -226,10 +226,10 @@ function testPhase2AAnd2BTemplates() {
   assert.strictEqual(sanitizeHref('https://tourgo.vn/tours'), 'https://tourgo.vn/tours');
   assert.strictEqual(sanitizeHref('mailto:support@tourgo.vn'), 'mailto:support@tourgo.vn');
 
-  // Auth OTP template: hiện đủ OTP 6 số, 5 phút, thương hiệu TourGo, có bản text & không còn Tour Booking Platform
+  // Auth OTP template: hiện đủ OTP 6 số, 2 phút, thương hiệu TourGo, có bản text & không còn Tour Booking Platform
   const otpMail = buildWelcomeOtpEmail('Minh <An>', '654321');
   assert.ok(otpMail.html.includes('654321'), 'OTP must appear in HTML');
-  assert.ok(otpMail.html.includes('5 phút'), 'Expiry must appear in HTML');
+  assert.ok(otpMail.html.includes('2 phút'), 'Expiry must appear in HTML');
   assert.ok(otpMail.html.includes('TourGo'), 'Brand must be TourGo');
   assert.ok(!otpMail.html.includes('Tour Booking Platform'), 'Old brand must be removed');
   assert.ok(!otpMail.html.includes('<An>'), 'Name must be escaped');
@@ -237,6 +237,7 @@ function testPhase2AAnd2BTemplates() {
 
   const forgotMail = buildForgotPasswordEmail('112233');
   assert.ok(forgotMail.html.includes('112233') && forgotMail.text.includes('112233'));
+  assert.ok(forgotMail.html.includes('2 phút'), 'Forgot password OTP expiry must appear in HTML');
 
   // Staff invite template: link 1 lần, không chứa mật khẩu
   const inviteMail = buildStaffInviteEmail({

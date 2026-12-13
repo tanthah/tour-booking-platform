@@ -44,8 +44,8 @@ const DEPARTURE = Object.freeze({
 
 const AUTH = Object.freeze({
   OTP_LENGTH: 6,
-  OTP_EXPIRY_MINUTES: 5,
-  OTP_EXPIRY_MS: 5 * 60 * 1000,
+  OTP_EXPIRY_MINUTES: 2,
+  OTP_EXPIRY_MS: 2 * 60 * 1000,
 });
 
 module.exports = Object.freeze({

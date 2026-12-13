@@ -8,17 +8,21 @@ import userService from '../api/auth.api';
  * - Tự động Focus chuyển sang ô tiếp theo khi gõ chữ số
  * - Tự động Focus lùi lại ô trước khi nhấn phím Backspace
  * - Hỗ trợ Clipboard Paste toàn bộ chuỗi 6 chữ số OTP
- * - Bộc lộ Đếm ngược Countdown Timer 60 giây
+ * - Bộc lộ Đếm ngược Countdown Timer 2 phút (120 giây)
  * - Nút Yêu cầu gửi lại mã OTP
  *
  * Sau khi xác thực thành công: Tự động chuyển qua Form Đăng nhập
  */
+const OTP_EXPIRY_SECONDS = 120;
+
 const OtpVerification = ({ email, onVerifySuccess, onSwitchToLogin }) => {
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [verified, setVerified] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [countdown, setCountdown] = useState(60);
+  const [countdown, setCountdown] = useState(OTP_EXPIRY_SECONDS);
   const [canResend, setCanResend] = useState(false);
   const inputRefs = useRef([]);
 
@@ -59,6 +63,9 @@ const OtpVerification = ({ email, onVerifySuccess, onSwitchToLogin }) => {
     newOtp[index] = value;
     setOtp(newOtp);
     setError('');
+    if (success && !verified) {
+      setSuccess('');
+    }
 
     // Tự động chuyển sang ô tiếp theo
     if (value && index < 5) {
@@ -115,6 +122,7 @@ const OtpVerification = ({ email, onVerifySuccess, onSwitchToLogin }) => {
     try {
       await userService.verifyOtp({ email, otp: otpCode });
 
+      setVerified(true);
       setSuccess('Xác thực thành công! Đang chuyển sang đăng nhập...');
 
       // Delay 1.5s rồi chuyển sang form login
@@ -146,17 +154,25 @@ const OtpVerification = ({ email, onVerifySuccess, onSwitchToLogin }) => {
 
   // Gửi lại OTP
   const handleResend = async () => {
+    if (resending || loading || verified) return;
+
+    setResending(true);
+    setError('');
+
     try {
       await userService.resendOtp({ email, type: 'REGISTER' });
-      setCountdown(60);
+      setCountdown(OTP_EXPIRY_SECONDS);
       setCanResend(false);
-      setError('');
       setSuccess('Mã OTP mới đã được gửi tới email của bạn');
-      // Clear ô OTP
+      // Clear ô OTP và focus ô đầu tiên để nhập mã mới
       setOtp(['', '', '', '', '', '']);
-      inputRefs.current[0]?.focus();
+      setTimeout(() => {
+        inputRefs.current[0]?.focus();
+      }, 0);
     } catch (err) {
       setError(err.message || 'Gửi lại OTP thất bại. Vui lòng thử lại.');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -200,7 +216,7 @@ const OtpVerification = ({ email, onVerifySuccess, onSwitchToLogin }) => {
               onChange={(e) => handleChange(index, e.target.value)}
               onKeyDown={(e) => handleKeyDown(index, e)}
               onPaste={index === 0 ? handlePaste : undefined}
-              disabled={loading || !!success}
+              disabled={loading || resending || verified}
               autoComplete="one-time-code"
             />
           ))}
@@ -223,13 +239,17 @@ const OtpVerification = ({ email, onVerifySuccess, onSwitchToLogin }) => {
             type="button"
             className="otp-resend-btn"
             onClick={handleResend}
-            disabled={!canResend || loading}
+            disabled={!canResend || loading || resending || verified}
           >
-            Gửi lại mã OTP
+            {resending ? 'Đang gửi lại...' : 'Gửi lại mã OTP'}
           </button>
         </div>
 
-        <button type="submit" className="auth-submit-btn" disabled={loading || otp.join('').length !== 6 || !!success}>
+        <button
+          type="submit"
+          className="auth-submit-btn"
+          disabled={loading || resending || otp.join('').length !== 6 || verified}
+        >
           {loading && <span className="spinner" aria-hidden="true" />}
           <span>{loading ? 'Đang xác thực...' : 'Xác nhận'}</span>
         </button>
