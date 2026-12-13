@@ -233,6 +233,10 @@ function testPhase2AAnd2BTemplates() {
   assert.ok(otpMail.html.includes('TourGo'), 'Brand must be TourGo');
   assert.ok(!otpMail.html.includes('Tour Booking Platform'), 'Old brand must be removed');
   assert.ok(!otpMail.html.includes('<An>'), 'Name must be escaped');
+  assert.ok(!otpMail.html.includes('0867.208.239'), 'Must not render hardcoded phone when DB contact is missing');
+  assert.ok(!otpMail.html.includes('support@tourgo.vn'), 'Must not render hardcoded email when DB contact is missing');
+  assert.ok(!otpMail.html.includes('Nguyễn Văn Cừ'), 'Must not render hardcoded address when DB contact is missing');
+  assert.ok(!otpMail.html.includes('Hotline:'), 'Must not render empty Hotline label when phone is missing');
   assert.ok(otpMail.text.includes('654321'), 'OTP must appear in plain text');
 
   const forgotMail = buildForgotPasswordEmail('112233');

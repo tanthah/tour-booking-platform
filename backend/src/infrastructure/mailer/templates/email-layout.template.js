@@ -229,11 +229,18 @@ const renderEmailLayout = ({
 } = {}) => {
   const contact = {
     brandName: footerContact?.brandName || BRAND_NAME,
-    phone: footerContact?.phone || DEFAULT_CONTACT.phone,
-    email: footerContact?.email || DEFAULT_CONTACT.email,
-    address: footerContact?.address || DEFAULT_CONTACT.address,
-    logoUrl: footerContact?.logoUrl || '',
+    phone: typeof footerContact?.phone === 'string' ? footerContact.phone.trim() : '',
+    email: typeof footerContact?.email === 'string' ? footerContact.email.trim() : '',
+    address: typeof footerContact?.address === 'string' ? footerContact.address.trim() : '',
+    logoUrl: typeof footerContact?.logoUrl === 'string' ? footerContact.logoUrl.trim() : '',
   };
+
+  const contactItemsHtml = [
+    contact.phone ? `Hotline: ${escapeHtml(contact.phone)}` : '',
+    contact.email ? `Email: ${escapeHtml(contact.email)}` : '',
+  ].filter(Boolean);
+  const contactLineHtml = contactItemsHtml.length > 0 ? `<div>${contactItemsHtml.join(' · ')}</div>` : '';
+  const addressLineHtml = contact.address ? `<div>${escapeHtml(contact.address)}</div>` : '';
 
   const gradient = themeGradient || COLOR_GRADIENTS[themeColor] || `linear-gradient(135deg,${themeColor} 0%,${themeColor} 100%)`;
   const renderedBlocks = blocks.map((b) => renderBlock(b, themeColor)).filter((r) => r.html || r.text);
@@ -268,20 +275,29 @@ const renderEmailLayout = ({
         </div>
         <div style="padding:18px 24px;background:#f8fafc;border-top:1px solid #e2e8f0;color:#64748b;text-align:center;font-size:12px;line-height:1.6;">
           <div style="font-weight:700;color:#334155;margin-bottom:4px;">${escapeHtml(contact.brandName)}</div>
-          <div>Hotline: ${escapeHtml(contact.phone)} · Email: ${escapeHtml(contact.email)}</div>
-          <div>${escapeHtml(contact.address)}</div>
+          ${contactLineHtml}
+          ${addressLineHtml}
           <div style="margin-top:6px;color:#94a3b8;">© 2026 ${escapeHtml(contact.brandName)} · Chúc bạn có những chuyến đi tuyệt vời.</div>
         </div>
       </div>
     </div>
   `.trim();
 
+  const footerTextHeader = [
+    contact.brandName,
+    contact.phone ? `Hotline: ${contact.phone}` : '',
+    contact.email ? `Email: ${contact.email}` : '',
+  ]
+    .filter(Boolean)
+    .join(' | ');
+  const footerTextLines = [footerTextHeader, contact.address].filter(Boolean).join('\n');
+
   const textParts = [
     `${contact.brandName} — ${title || ''}`.trim(),
     greetingText,
     ...renderedBlocks.map((b) => b.text).filter(Boolean),
     note,
-    `---\n${contact.brandName} | Hotline: ${contact.phone} | Email: ${contact.email}\n${contact.address}`,
+    `---\n${footerTextLines}`,
   ].filter(Boolean);
 
   return {

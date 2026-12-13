@@ -124,7 +124,7 @@ const sendContactConfirmationEmail = async ({ to, fullName, subject: contactSubj
     subject,
     html,
     text,
-    replyTo: footerContact.email,
+    replyTo: footerContact.email || undefined,
     mode: 'auto',
     priority: 'transactional',
     eventType: 'CONTACT_RECEIVED',

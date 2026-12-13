@@ -3,6 +3,7 @@ import { Navbar, Container, Nav, NavDropdown, Button } from 'react-bootstrap';
 import { Link, useLocation } from 'react-router-dom';
 import { Phone, Mail, MapPin, ShoppingCart } from 'lucide-react';
 import Logo from '../shared/components/Logo';
+import { getCustomerContactLinks } from '../shared/lib/contactLinks';
 import useCart from '../features/cart/hooks/useCart';
 import NotificationBell from '../features/notifications/components/NotificationBell';
 
@@ -36,6 +37,12 @@ const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout: 
   }, [fetchCart]);
 
   const cartCount = cart?.items?.length || 0;
+  const {
+    phoneDisplay,
+    telHref,
+    email: contactEmail,
+    address: contactAddress,
+  } = getCustomerContactLinks(settings);
 
   const isActive = (path) => location.pathname === path;
   const isTourActive = location.pathname.startsWith('/tour') || location.pathname.startsWith('/tours');
@@ -48,22 +55,35 @@ const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout: 
         <Container>
           <div className="d-flex flex-wrap justify-content-center justify-content-md-end align-items-center gap-3 gap-md-4">
             {/* Phone */}
-            <a href={`tel:${settings?.phone || '0123456789'}`} className="header-topbar-item">
-              <Phone size={14} aria-hidden="true" />
-              <span>{settings?.phone || '0123.456.789'}</span>
-            </a>
+            {phoneDisplay && (
+              telHref ? (
+                <a href={telHref} className="header-topbar-item">
+                  <Phone size={14} aria-hidden="true" />
+                  <span>{phoneDisplay}</span>
+                </a>
+              ) : (
+                <span className="header-topbar-item">
+                  <Phone size={14} aria-hidden="true" />
+                  <span>{phoneDisplay}</span>
+                </span>
+              )
+            )}
 
             {/* Email */}
-            <a href={`mailto:${settings?.email || 'contact@tourgo.com'}`} className="header-topbar-item">
-              <Mail size={14} aria-hidden="true" />
-              <span>{settings?.email || 'contact@tourgo.com'}</span>
-            </a>
+            {contactEmail && (
+              <a href={`mailto:${contactEmail}`} className="header-topbar-item">
+                <Mail size={14} aria-hidden="true" />
+                <span>{contactEmail}</span>
+              </a>
+            )}
 
             {/* Address */}
-            <span className="header-topbar-item d-none d-sm-inline-flex">
-              <MapPin size={14} aria-hidden="true" />
-              <span>{settings?.address || 'Số 123, đường ABC, thành phố XYZ'}</span>
-            </span>
+            {contactAddress && (
+              <span className="header-topbar-item d-none d-sm-inline-flex">
+                <MapPin size={14} aria-hidden="true" />
+                <span>{contactAddress}</span>
+              </span>
+            )}
           </div>
         </Container>
       </div>

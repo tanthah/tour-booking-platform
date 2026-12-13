@@ -86,7 +86,22 @@ async function run() {
   assert.strictEqual(full.subject, 'Cập nhật lịch Phú Quốc');
   assert.ok(full.html.includes('Cổng số 2'));
   assert.ok(full.html.includes('https://tourgo.vn/my-orders'));
-  assert.ok(full.html.includes('0867.208.239'));
+  assert.ok(!full.html.includes('0867.208.239'), 'Must not render hardcoded phone when DB contact is empty');
+  assert.ok(!full.html.includes('Hotline:'), 'Must omit Hotline label when phone is empty');
+
+  const fullWithBrand = buildCampaignRenderedEmail({
+    subject: 'Thông báo từ DB',
+    bodySource: 'Nội dung thử nghiệm',
+    brand: {
+      brandName: 'TourGo',
+      phone: '0912.345.678',
+      email: 'cskh@tourgo.vn',
+      address: 'Quận 1, TP.HCM',
+    },
+  });
+  assert.ok(fullWithBrand.html.includes('0912.345.678'));
+  assert.ok(fullWithBrand.html.includes('cskh@tourgo.vn'));
+  assert.ok(fullWithBrand.html.includes('Quận 1, TP.HCM'));
   console.log('PASS [4]: Full campaign layout render verified');
 
   // 6. Manual email parsing

@@ -3,15 +3,11 @@ const mongoose = require('mongoose');
 const BRAND_NAME = 'TourGo';
 const DEFAULT_CONTACT = Object.freeze({
   brandName: BRAND_NAME,
-  phone: '0867.208.239',
-  email: 'support@tourgo.vn',
-  address: 'Số 123 Nguyễn Văn Cừ, Long Biên, Hà Nội',
+  phone: '',
+  email: '',
+  address: '',
   logoUrl: '',
 });
-
-const CACHE_TTL_MS = 5 * 60 * 1000;
-let cachedSettings = null;
-let cacheExpiresAt = 0;
 
 function isSafeHttpsUrl(value) {
   if (!value || typeof value !== 'string') return false;
@@ -24,15 +20,10 @@ function isSafeHttpsUrl(value) {
 }
 
 /**
- * Đọc thông tin liên hệ & logo từ collection `Setting` với cache ngắn 5 phút.
- * Fallback thống nhất với `contactLinks.js` của website Khách hàng.
+ * Đọc trực tiếp thông tin liên hệ & logo từ collection `Setting` trong cơ sở dữ liệu.
+ * Nếu không có dữ liệu hoặc lỗi truy vấn DB thì để trống phone/email/address/logoUrl.
  */
 async function getBrandSettings() {
-  const now = Date.now();
-  if (cachedSettings && now < cacheExpiresAt) {
-    return cachedSettings;
-  }
-
   let setting = null;
   if (mongoose.connection.readyState === 1) {
     try {
@@ -43,22 +34,17 @@ async function getBrandSettings() {
     }
   }
 
-  const resolved = {
+  return {
     brandName: BRAND_NAME,
-    phone: (setting?.phone || '').trim() || DEFAULT_CONTACT.phone,
-    email: (setting?.email || '').trim() || DEFAULT_CONTACT.email,
-    address: (setting?.address || '').trim() || DEFAULT_CONTACT.address,
+    phone: typeof setting?.phone === 'string' ? setting.phone.trim() : '',
+    email: typeof setting?.email === 'string' ? setting.email.trim() : '',
+    address: typeof setting?.address === 'string' ? setting.address.trim() : '',
     logoUrl: isSafeHttpsUrl(setting?.logo_url) ? setting.logo_url.trim() : '',
   };
-
-  cachedSettings = resolved;
-  cacheExpiresAt = now + CACHE_TTL_MS;
-  return resolved;
 }
 
 function invalidateBrandSettingsCache() {
-  cachedSettings = null;
-  cacheExpiresAt = 0;
+  // Giữ lại để tương thích ngược; getBrandSettings luôn đọc trực tiếp từ cơ sở dữ liệu.
 }
 
 module.exports = {
