@@ -52,7 +52,7 @@ function buildSouvenirEmailContent({
       )
       .join('');
     return {
-      html: `<div><h2>Xin chào ${safeRecipientName},</h2><p>Thiệp kỷ niệm chuyến đi ${safeTourName}</p>${cardsHtml}<p>Hotline: ${escapeHtml(contact.phone)}</p></div>`,
+      html: `<div><h2>Xin chào ${safeRecipientName},</h2><p>Thiệp kỷ niệm chuyến đi ${safeTourName}</p>${cardsHtml}${contact.phone ? `<p>Hotline: ${escapeHtml(contact.phone)}</p>` : ''}</div>`,
       text: `Xin chào ${recipientName || 'bạn'}, thiệp kỷ niệm chuyến đi ${tourName || 'chuyến đi'} đã sẵn sàng.`,
     };
   }
@@ -63,6 +63,15 @@ function buildSouvenirEmailContent({
     url: `${baseUrl}/account/souvenirs/${encodeURIComponent(c.public_code || '')}`,
     ctaLabel: 'Mở xem thiệp kỷ niệm',
   }));
+
+  const contactNoteParts = [
+    contact.phone ? `hotline ${contact.phone}` : '',
+    contact.email ? `email ${contact.email}` : '',
+  ].filter(Boolean);
+  const contactSentence =
+    contactNoteParts.length > 0
+      ? ` Mọi thắc mắc vui lòng liên hệ ${contactNoteParts.join(' hoặc ')}.`
+      : '';
 
   return renderEmailLayout({
     title: 'Kỷ Niệm Chuyến Đi Cùng TourGo',
@@ -83,7 +92,7 @@ function buildSouvenirEmailContent({
         items: cardItems,
       },
     ],
-    note: `Lưu ý bảo mật: Bạn cần đăng nhập đúng tài khoản TourGo đã đặt tour để xem thiệp và tải ảnh kỷ niệm riêng. Mọi thắc mắc vui lòng liên hệ hotline ${contact.phone} hoặc email ${contact.email}.`,
+    note: `Lưu ý bảo mật: Bạn cần đăng nhập đúng tài khoản TourGo đã đặt tour để xem thiệp và tải ảnh kỷ niệm riêng.${contactSentence}`,
   });
 }
 

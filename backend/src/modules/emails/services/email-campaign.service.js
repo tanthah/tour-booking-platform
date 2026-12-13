@@ -83,10 +83,10 @@ function buildCampaignRenderedEmail({
   const layout = renderEmailLayout({
     title: renderedSubject || 'Thông báo từ TourGo',
     badge: 'Thông báo từ TourGo',
-    headerColor: safeColor,
+    themeColor: safeColor,
     blocks,
     preheader: renderedSubject || 'Thông báo mới từ TourGo',
-    brand,
+    footerContact: brand,
   });
 
   return {

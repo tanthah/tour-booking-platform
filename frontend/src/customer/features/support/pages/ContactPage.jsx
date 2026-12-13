@@ -3,6 +3,7 @@ import { Container, Row, Col, Card, Form, Button, Alert } from 'react-bootstrap'
 import { Phone, Mail, MapPin, Send } from 'lucide-react';
 import supportService from '../api/support.api';
 import CustomerBreadcrumb from '../../../shared/components/CustomerBreadcrumb';
+import { getCustomerContactLinks } from '../../../shared/lib/contactLinks';
 
 const INITIAL_FORM = { full_name: '', email: '', phone: '', subject: '', message: '', website: '' };
 
@@ -10,6 +11,7 @@ const ContactPage = ({ settings }) => {
   const [form, setForm] = useState(INITIAL_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', text: '' });
+  const { phoneDisplay, email: contactEmail, address: contactAddress } = getCustomerContactLinks(settings);
 
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -52,21 +54,21 @@ const ContactPage = ({ settings }) => {
                   <Phone size={18} color="var(--cust-primary)" className="mt-1 flex-shrink-0" aria-hidden="true" />
                   <div>
                     <div className="small text-muted">Hotline</div>
-                    <div className="fw-semibold tabular-nums">{settings?.phone || '0867.208.239'}</div>
+                    <div className="fw-semibold tabular-nums">{phoneDisplay}</div>
                   </div>
                 </div>
                 <div className="d-flex align-items-start gap-3 mb-3">
                   <Mail size={18} color="var(--cust-primary)" className="mt-1 flex-shrink-0" aria-hidden="true" />
                   <div>
                     <div className="small text-muted">Email</div>
-                    <div className="fw-semibold">{settings?.email || 'support@tourgo.vn'}</div>
+                    <div className="fw-semibold">{contactEmail}</div>
                   </div>
                 </div>
                 <div className="d-flex align-items-start gap-3">
                   <MapPin size={18} color="var(--cust-primary)" className="mt-1 flex-shrink-0" aria-hidden="true" />
                   <div>
                     <div className="small text-muted">Văn phòng</div>
-                    <div className="fw-semibold">{settings?.address || 'Số 123 Nguyễn Văn Cừ, Long Biên, Hà Nội'}</div>
+                    <div className="fw-semibold">{contactAddress}</div>
                   </div>
                 </div>
               </Card.Body>
