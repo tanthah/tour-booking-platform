@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { AUTH } = require('../../../config/business.config');
 
 const otpVerificationSchema = new mongoose.Schema(
   {
@@ -29,7 +30,7 @@ const otpVerificationSchema = new mongoose.Schema(
     expires_at: {
       type: Date,
       required: true,
-      default: () => new Date(Date.now() + 5 * 60 * 1000),
+      default: () => new Date(Date.now() + AUTH.OTP_EXPIRY_MS),
     },
   },
   {

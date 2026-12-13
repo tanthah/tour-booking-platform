@@ -1,5 +1,8 @@
 const { escapeHtml, renderEmailLayout } = require('./email-layout.template');
 const { getMailPolicyConfig } = require('../../../config/mail.config');
+const { AUTH } = require('../../../config/business.config');
+
+const OTP_EXPIRY_LABEL = `${AUTH.OTP_EXPIRY_MINUTES} phút`;
 
 // Legacy fallback templates (chỉ dùng khi bật MAIL_USE_LEGACY_AUTH_TEMPLATE=true)
 const buildLegacyWelcomeOtpHtml = (fullName, otp) => `
@@ -9,7 +12,7 @@ const buildLegacyWelcomeOtpHtml = (fullName, otp) => `
     </div>
     <div style="background:#fff;padding:36px;border-radius:0 0 16px 16px;">
       <h2>Chào mừng ${escapeHtml(fullName || 'bạn')}!</h2>
-      <p>Mã OTP xác thực tài khoản của bạn là: <strong>${escapeHtml(otp)}</strong> (hiệu lực 5 phút).</p>
+      <p>Mã OTP xác thực tài khoản của bạn là: <strong>${escapeHtml(otp)}</strong> (hiệu lực ${OTP_EXPIRY_LABEL}).</p>
     </div>
   </div>
 `;
@@ -22,13 +25,13 @@ const buildWelcomeOtpEmail = (fullName, otp, footerContact) => {
   if (useLegacyAuthTemplate) {
     return {
       html: buildLegacyWelcomeOtpHtml(fullName, otp),
-      text: `Xin chào ${fullName || 'bạn'}, mã OTP xác thực tài khoản TourGo của bạn là ${otp} (hiệu lực 5 phút).`,
+      text: `Xin chào ${fullName || 'bạn'}, mã OTP xác thực tài khoản TourGo của bạn là ${otp} (hiệu lực ${OTP_EXPIRY_LABEL}).`,
     };
   }
   return renderEmailLayout({
     title: 'Xác thực tài khoản TourGo',
     subtitle: 'Chào mừng bạn bắt đầu hành trình cùng TourGo',
-    preheader: `Mã OTP xác thực tài khoản TourGo của bạn có hiệu lực trong 5 phút.`,
+    preheader: `Mã OTP xác thực tài khoản TourGo của bạn có hiệu lực trong ${OTP_EXPIRY_LABEL}.`,
     greetingName: fullName || 'bạn',
     themeColor: '#ea580c',
     footerContact,
@@ -41,7 +44,7 @@ const buildWelcomeOtpEmail = (fullName, otp, footerContact) => {
         type: 'highlight',
         label: 'Mã xác thực tài khoản',
         code: otp,
-        hint: 'Mã có hiệu lực trong 5 phút',
+        hint: `Mã có hiệu lực trong ${OTP_EXPIRY_LABEL}`,
       },
     ],
     note: 'Vui lòng không chia sẻ mã OTP này với bất kỳ ai. Nếu bạn không yêu cầu đăng ký, hãy bỏ qua email này.',
@@ -58,13 +61,13 @@ const buildForgotPasswordEmail = (otp, footerContact) => {
   const { useLegacyAuthTemplate } = getMailPolicyConfig();
   if (useLegacyAuthTemplate) {
     return {
-      html: `<p>Mã OTP khôi phục mật khẩu TourGo: <strong>${escapeHtml(otp)}</strong> (hiệu lực 5 phút).</p>`,
-      text: `Mã OTP khôi phục mật khẩu TourGo của bạn là ${otp} (hiệu lực 5 phút).`,
+      html: `<p>Mã OTP khôi phục mật khẩu TourGo: <strong>${escapeHtml(otp)}</strong> (hiệu lực ${OTP_EXPIRY_LABEL}).</p>`,
+      text: `Mã OTP khôi phục mật khẩu TourGo của bạn là ${otp} (hiệu lực ${OTP_EXPIRY_LABEL}).`,
     };
   }
   return renderEmailLayout({
     title: 'Khôi phục mật khẩu tài khoản',
-    preheader: 'Nhập mã OTP để đặt lại mật khẩu tài khoản TourGo của bạn (hiệu lực 5 phút).',
+    preheader: `Nhập mã OTP để đặt lại mật khẩu tài khoản TourGo của bạn (hiệu lực ${OTP_EXPIRY_LABEL}).`,
     greetingName: 'bạn',
     themeColor: '#ea580c',
     footerContact,
@@ -77,7 +80,7 @@ const buildForgotPasswordEmail = (otp, footerContact) => {
         type: 'highlight',
         label: 'Mã khôi phục mật khẩu',
         code: otp,
-        hint: 'Mã có hiệu lực trong 5 phút',
+        hint: `Mã có hiệu lực trong ${OTP_EXPIRY_LABEL}`,
       },
     ],
     note: 'Nếu bạn không thực hiện yêu cầu này, hãy bỏ qua email này để giữ an toàn cho tài khoản.',

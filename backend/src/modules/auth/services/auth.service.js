@@ -5,6 +5,7 @@ const userQueryService = require('./user-query.service');
 const Role = require('../../rbac/models/role.model');
 const permissionService = require('../../rbac/services/permission.service');
 const { JWT_SECRET, JWT_EXPIRES_IN } = require('../../../config/jwt.config');
+const { AUTH } = require('../../../config/business.config');
 const { generateOTP } = require('../../../common/utils/otp-generator.util');
 const {
   sendWelcomeOtpEmail,
@@ -292,7 +293,7 @@ class AuthService {
       email,
       otp_code: otp,
       type,
-      expires_at: new Date(Date.now() + 5 * 60 * 1000),
+      expires_at: new Date(Date.now() + AUTH.OTP_EXPIRY_MS),
     });
 
     if (type === 'REGISTER') {
