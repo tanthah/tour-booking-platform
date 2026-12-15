@@ -104,8 +104,10 @@ const processRefund = async (refundId, staffId) => {
     throw err;
   }
 
-  if (refund.status !== 'PENDING') {
-    const err = new Error('Chỉ có thể xử lý yêu cầu hoàn tiền đang ở trạng thái Chờ duyệt (PENDING).');
+  if (!['PENDING', 'FAILED'].includes(refund.status)) {
+    const err = new Error(
+      'Chỉ có thể xử lý yêu cầu hoàn tiền đang ở trạng thái Chờ duyệt (PENDING) hoặc Thất bại (FAILED).'
+    );
     err.statusCode = 400;
     throw err;
   }

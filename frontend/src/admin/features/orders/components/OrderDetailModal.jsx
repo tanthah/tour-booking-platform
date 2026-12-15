@@ -247,17 +247,27 @@ function OrderDetailModal({ show = true, order, updating, onClose, onUpdateStatu
     }
   };
 
-  const handleZaloPayRefund = (refundId) => {
+  const handleZaloPayRefund = (refundItem) => {
+    const refundId = typeof refundItem === 'string' ? refundItem : refundItem?._id;
+    const isSyncOnly =
+      typeof refundItem === 'object' &&
+      refundItem?.status === 'PROCESSING' &&
+      Boolean(refundItem?.m_refund_id);
+
     setConfirmState({
-      title: 'Hoàn tiền qua ZaloPay Gateway',
-      message: 'Xác nhận thực hiện hoàn tiền tự động qua cổng ZaloPay API?',
-      confirmText: 'Hoàn tiền ZaloPay',
+      title: isSyncOnly ? 'Đồng bộ kết quả hoàn tiền ZaloPay' : 'Hoàn tiền qua ZaloPay Gateway',
+      message: isSyncOnly
+        ? 'Truy vấn trạng thái hoàn tiền mới nhất từ cổng ZaloPay API?'
+        : 'Xác nhận thực hiện hoàn tiền tự động qua cổng ZaloPay API?',
+      confirmText: isSyncOnly ? 'Đồng bộ ZaloPay' : 'Hoàn tiền ZaloPay',
       variant: 'primary',
       onConfirm: () =>
         runAction(() => adminOrdersApi.zaloPayRefund(refundId), {
           reloadExtra: true,
           successMsg: (res) =>
-            `Hoàn tiền ZaloPay thành công! Mã ZaloPay: ${res?.data?.zp_refund_id || 'Đã ghi nhận'}`,
+            res?.data?.return_code === 3
+              ? 'ZaloPay đã tiếp nhận yêu cầu hoàn tiền (Đang xử lý). Bấm Đồng bộ để kiểm tra kết quả.'
+              : `Hoàn tiền ZaloPay thành công! Mã ZaloPay: ${res?.data?.zp_refund_id || res?.data?.m_refund_id || 'Đã ghi nhận'}`,
           fallbackErr: 'Lỗi khi hoàn tiền qua ZaloPay',
         }),
     });
@@ -528,41 +538,56 @@ function OrderDetailModal({ show = true, order, updating, onClose, onUpdateStatu
                     Phương thức: {rf.refund_method} | Tạo:{' '}
                     {new Date(rf.created_at).toLocaleString('vi-VN')}
                   </div>
+                  {rf.note && (
+                    <div className="admin-cell-sub" style={{ marginTop: '4px' }}>
+                      Ghi chú: {rf.note}
+                    </div>
+                  )}
                   <Can perform={PERMISSIONS.REFUND_PROCESS}>
                     <div
                       className="admin-row-gap-sm"
                       style={{ marginTop: '10px', flexWrap: 'wrap' }}
                     >
-                      {rf.status === 'PENDING' && (
+                      {['PENDING', 'FAILED'].includes(rf.status) && (
                         <>
-                          <button
-                            type="button"
-                            className="btn btn-outline-primary btn-sm"
-                            disabled={localUpdating}
-                            onClick={() => handleZaloPayRefund(rf._id)}
-                          >
-                            <Zap size={13} /> Hoàn tiền ZaloPay Gateway
-                          </button>
+                          {rf.refund_method === 'ZALOPAY' && (
+                            <button
+                              type="button"
+                              className="btn btn-outline-primary btn-sm"
+                              disabled={localUpdating}
+                              onClick={() => handleZaloPayRefund(rf)}
+                            >
+                              <Zap size={13} />{' '}
+                              {rf.status === 'FAILED'
+                                ? 'Thử lại hoàn ZaloPay'
+                                : 'Hoàn tiền ZaloPay Gateway'}
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
                             disabled={localUpdating}
                             onClick={() => handleRefundAction(rf._id, 'process')}
                           >
-                            Duyệt thủ công
+                            {rf.status === 'FAILED' ? 'Chuyển duyệt thủ công' : 'Duyệt thủ công'}
                           </button>
                         </>
                       )}
                       {rf.status === 'PROCESSING' && (
                         <>
-                          <button
-                            type="button"
-                            className="btn btn-outline-primary btn-sm"
-                            disabled={localUpdating}
-                            onClick={() => handleZaloPayRefund(rf._id)}
-                          >
-                            <Zap size={13} /> Hoàn tiền ZaloPay Gateway
-                          </button>
+                          {rf.refund_method === 'ZALOPAY' && (
+                            <button
+                              type="button"
+                              className="btn btn-outline-primary btn-sm"
+                              disabled={localUpdating}
+                              onClick={() => handleZaloPayRefund(rf)}
+                            >
+                              <Zap size={13} />{' '}
+                              {rf.m_refund_id
+                                ? 'Đồng bộ kết quả ZaloPay'
+                                : 'Hoàn tiền ZaloPay Gateway'}
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="btn btn-success btn-sm"

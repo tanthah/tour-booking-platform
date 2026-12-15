@@ -36,11 +36,31 @@ function generateQueryOrderMac(queryData, key1) {
 }
 
 /**
- * Tạo MAC cho yêu cầu hoàn tiền ZaloPay v2
- * Data format: app_id|m_refund_id|zp_trans_id|amount|timestamp
+ * Tạo MAC cho yêu cầu hoàn tiền ZaloPay v2 (và cổng Sandbox TPE partialrefund)
+ * Data format chuẩn ZaloPay:
+ * - Không có phí hoàn: app_id|zp_trans_id|amount|description|timestamp
+ * - Có phí hoàn (> 0): app_id|zp_trans_id|amount|refund_fee_amount|description|timestamp
  */
 function generateRefundMac(refundData, key1) {
-  const data = `${refundData.app_id}|${refundData.m_refund_id}|${refundData.zp_trans_id}|${refundData.amount}|${refundData.timestamp}`;
+  const description = refundData.description ?? '';
+  const hasRefundFee =
+    refundData.refund_fee_amount !== undefined &&
+    refundData.refund_fee_amount !== null &&
+    Number(refundData.refund_fee_amount) > 0;
+
+  const data = hasRefundFee
+    ? `${refundData.app_id}|${refundData.zp_trans_id}|${refundData.amount}|${refundData.refund_fee_amount}|${description}|${refundData.timestamp}`
+    : `${refundData.app_id}|${refundData.zp_trans_id}|${refundData.amount}|${description}|${refundData.timestamp}`;
+
+  return crypto.createHmac('sha256', key1).update(data).digest('hex');
+}
+
+/**
+ * Tạo MAC truy vấn trạng thái hoàn tiền ZaloPay v2 (/v2/query_refund)
+ * Data format: app_id|m_refund_id|timestamp
+ */
+function generateQueryRefundMac(queryData, key1) {
+  const data = `${queryData.app_id}|${queryData.m_refund_id}|${queryData.timestamp}`;
   return crypto.createHmac('sha256', key1).update(data).digest('hex');
 }
 
@@ -49,4 +69,5 @@ module.exports = {
   verifyCallbackMac,
   generateQueryOrderMac,
   generateRefundMac,
+  generateQueryRefundMac,
 };
