@@ -55,7 +55,7 @@ vi.mock('../features/dashboard/api/dashboard.api', () => ({
       data: {
         range: { granularity: 'day' },
         totals: { gross_revenue: 16000000, refunded_amount: 1000000, net_revenue: 15000000, paid_order_count: 5 },
-        series: [{ label: '01/05', net_revenue: 5000000, gross_revenue: 5000000, order_count: 2 }],
+        series: [{ key: '2026-05-01', label: '01/05', net_revenue: 5000000, gross_revenue: 5000000, order_count: 2 }],
       },
     })
   ),

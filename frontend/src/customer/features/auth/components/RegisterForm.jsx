@@ -63,7 +63,7 @@ const RegisterForm = ({ onSwitchToLogin, onRegisterSuccess }) => {
       errors.password = 'Mật khẩu là bắt buộc';
     } else if (formData.password.length < 8) {
       errors.password = 'Mật khẩu phải có ít nhất 8 ký tự';
-    } else if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#^()_+\-=\[\]{};':"|,.<>\/?]).{8,}$/.test(formData.password)) {
+    } else if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#^()_+\-=[\]{};':"|,.<>/?]).{8,}$/.test(formData.password)) {
       errors.password = 'Mật khẩu phải chứa chữ thường, chữ hoa, số và ký tự đặc biệt';
     }
 

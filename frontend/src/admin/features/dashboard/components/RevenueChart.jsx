@@ -124,7 +124,7 @@ export default function RevenueChart({ data, loading }) {
 
                 return (
                   <g
-                    key={item.key}
+                    key={item.key ?? item.label ?? idx}
                     onMouseEnter={() => setHoveredIdx(idx)}
                     onMouseLeave={() => setHoveredIdx(null)}
                     style={{ cursor: 'pointer' }}

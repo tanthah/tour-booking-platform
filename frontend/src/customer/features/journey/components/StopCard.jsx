@@ -23,7 +23,7 @@ function StopCard({ stop, index, isSelected, onSelect }) {
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') onSelect && onSelect(stop);
+        if (e.key === 'Enter' || e.key === ' ') onSelect?.(stop);
       }}
       className="p-3 rounded-3 mb-3 position-relative"
       style={{
