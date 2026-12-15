@@ -23,16 +23,18 @@ export default function RefundProcessPanel({ refunds = [], onUpdated }) {
   const { showSuccess, showError } = useAdminFeedback();
 
   const [busyId, setBusyId] = useState(null);
-  const [zaloTargetId, setZaloTargetId] = useState(null);
+  const [zaloTarget, setZaloTarget] = useState(null);
   const [completeTargetId, setCompleteTargetId] = useState(null);
   const [failTargetId, setFailTargetId] = useState(null);
 
   const runAction = async (refundId, fn, successText) => {
     try {
       setBusyId(refundId);
-      await fn();
-      if (successText) showSuccess(successText);
-      setZaloTargetId(null);
+      const res = await fn();
+      const resolvedSuccess =
+        typeof successText === 'function' ? successText(res) : successText;
+      if (resolvedSuccess) showSuccess(resolvedSuccess);
+      setZaloTarget(null);
       setCompleteTargetId(null);
       setFailTargetId(null);
       if (onUpdated) await onUpdated();
@@ -97,16 +99,19 @@ export default function RefundProcessPanel({ refunds = [], onUpdated }) {
                     className="admin-row-gap-sm"
                     style={{ flexWrap: 'wrap', marginTop: '8px' }}
                   >
-                    {rf.status === 'PENDING' && (
+                    {['PENDING', 'FAILED'].includes(rf.status) && (
                       <>
                         {rf.refund_method === 'ZALOPAY' && (
                           <button
                             type="button"
                             className="btn btn-primary btn-sm"
                             disabled={isBusy}
-                            onClick={() => setZaloTargetId(rf._id)}
+                            onClick={() => setZaloTarget(rf)}
                           >
-                            <Zap size={14} /> Hoàn tự động ZaloPay
+                            <Zap size={14} />{' '}
+                            {rf.status === 'FAILED'
+                              ? 'Thử lại hoàn ZaloPay'
+                              : 'Hoàn tự động ZaloPay'}
                           </button>
                         )}
                         <button
@@ -121,20 +126,36 @@ export default function RefundProcessPanel({ refunds = [], onUpdated }) {
                             )
                           }
                         >
-                          <PlayCircle size={14} /> Bắt đầu xử lý
+                          <PlayCircle size={14} />{' '}
+                          {rf.status === 'FAILED' ? 'Chuyển xử lý thủ công' : 'Bắt đầu xử lý'}
                         </button>
                       </>
                     )}
 
                     {rf.status === 'PROCESSING' && (
-                      <button
-                        type="button"
-                        className="btn btn-success btn-sm"
-                        disabled={isBusy}
-                        onClick={() => setCompleteTargetId(rf._id)}
-                      >
-                        <CheckCircle2 size={14} /> Xác nhận đã hoàn tiền
-                      </button>
+                      <>
+                        {rf.refund_method === 'ZALOPAY' && (
+                          <button
+                            type="button"
+                            className="btn btn-outline-primary btn-sm"
+                            disabled={isBusy}
+                            onClick={() => setZaloTarget(rf)}
+                          >
+                            <Zap size={14} />{' '}
+                            {rf.m_refund_id
+                              ? 'Đồng bộ kết quả ZaloPay'
+                              : 'Hoàn tự động ZaloPay'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-success btn-sm"
+                          disabled={isBusy}
+                          onClick={() => setCompleteTargetId(rf._id)}
+                        >
+                          <CheckCircle2 size={14} /> Xác nhận đã hoàn tiền
+                        </button>
+                      </>
                     )}
 
                     {['PENDING', 'PROCESSING'].includes(rf.status) && (
@@ -156,21 +177,36 @@ export default function RefundProcessPanel({ refunds = [], onUpdated }) {
       )}
 
       <ConfirmDialog
-        show={Boolean(zaloTargetId)}
-        title="Hoàn tiền tự động ZaloPay"
-        message="Thực hiện hoàn tiền tự động qua ZaloPay API cho giao dịch này?"
-        confirmText="Hoàn tiền ZaloPay"
+        show={Boolean(zaloTarget)}
+        title={
+          zaloTarget?.status === 'PROCESSING' && zaloTarget?.m_refund_id
+            ? 'Đồng bộ kết quả hoàn tiền ZaloPay'
+            : 'Hoàn tiền tự động ZaloPay'
+        }
+        message={
+          zaloTarget?.status === 'PROCESSING' && zaloTarget?.m_refund_id
+            ? 'Truy vấn trạng thái hoàn tiền mới nhất từ ZaloPay cho giao dịch này?'
+            : 'Thực hiện hoàn tiền tự động qua ZaloPay API cho giao dịch này?'
+        }
+        confirmText={
+          zaloTarget?.status === 'PROCESSING' && zaloTarget?.m_refund_id
+            ? 'Đồng bộ ZaloPay'
+            : 'Hoàn tiền ZaloPay'
+        }
         variant="primary"
         loading={Boolean(busyId)}
         onConfirm={() =>
-          zaloTargetId &&
+          zaloTarget &&
           runAction(
-            zaloTargetId,
-            () => adminCancellationsApi.zaloPayRefund(zaloTargetId),
-            'Hoàn tiền tự động qua ZaloPay thành công!',
+            zaloTarget._id,
+            () => adminCancellationsApi.zaloPayRefund(zaloTarget._id),
+            (res) =>
+              res?.data?.return_code === 3
+                ? 'ZaloPay đã tiếp nhận yêu cầu hoàn tiền (Đang xử lý). Bấm Đồng bộ để kiểm tra kết quả.'
+                : 'Hoàn tiền tự động qua ZaloPay thành công!',
           )
         }
-        onCancel={() => !busyId && setZaloTargetId(null)}
+        onCancel={() => !busyId && setZaloTarget(null)}
       />
 
       <PromptDialog

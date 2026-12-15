@@ -6,6 +6,7 @@
  * - Xác minh các policy & utility cốt lõi (booking.policy, payments, cancellations, RBAC permission-keys)
  */
 const assert = require('assert');
+const crypto = require('crypto');
 const http = require('http');
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'tourgo-unit-test-secret';
@@ -21,7 +22,17 @@ const {
 } = require('../src/modules/bookings/services/booking.policy');
 const paymentService = require('../src/modules/payments/services/payment.service');
 const cancellationService = require('../src/modules/cancellations/services/cancellation.service');
-const { verifyCallbackMac } = require('../src/infrastructure/zalopay/zalopay-signature.util');
+const {
+  verifyCallbackMac,
+  generateRefundMac,
+  generateQueryRefundMac,
+} = require('../src/infrastructure/zalopay/zalopay-signature.util');
+const {
+  refundZaloPayTransaction,
+  queryZaloPayRefundStatus,
+  normalizeRefundResponse,
+} = require('../src/infrastructure/zalopay/zalopay.client');
+const { allocateRefundAcrossPayments } = require('../src/modules/payments/services/payment-refund.service');
 const { PERMISSIONS, ALL_PERMISSIONS, PERMISSION_META } = require('../src/common/constants/permission-keys');
 
 function requestJson(port, method, urlPath, bodyObj = null) {
@@ -103,6 +114,230 @@ async function runTests() {
   );
   assert.strictEqual(verifyCallbackMac('{"test":1}', 'wrong_mac'), false);
   assertions += 11;
+
+  // 2b. ZaloPay Refund MAC, safe HTML handling, Sandbox TPE 403 fallback & multi-payment allocation
+  {
+    const key1 = process.env.ZALOPAY_KEY1;
+    const sampleRefund = {
+      app_id: 2554,
+      m_refund_id: '261214_2554_123456',
+      zp_trans_id: '261214000000111',
+      amount: 500000,
+      description: 'Hoàn tiền tour #ORD-01',
+      timestamp: 1797264000000,
+    };
+    const expectedMac = crypto
+      .createHmac('sha256', key1)
+      .update('2554|261214000000111|500000|Hoàn tiền tour #ORD-01|1797264000000')
+      .digest('hex');
+    assert.strictEqual(generateRefundMac(sampleRefund, key1), expectedMac);
+
+    const expectedMacWithFee = crypto
+      .createHmac('sha256', key1)
+      .update('2554|261214000000111|500000|10000|Hoàn tiền tour #ORD-01|1797264000000')
+      .digest('hex');
+    assert.strictEqual(
+      generateRefundMac({ ...sampleRefund, refund_fee_amount: 10000 }, key1),
+      expectedMacWithFee
+    );
+
+    const expectedQueryMac = crypto
+      .createHmac('sha256', key1)
+      .update('2554|261214_2554_123456|1797264000000')
+      .digest('hex');
+    assert.strictEqual(
+      generateQueryRefundMac(
+        { app_id: 2554, m_refund_id: '261214_2554_123456', timestamp: 1797264000000 },
+        key1
+      ),
+      expectedQueryMac
+    );
+    assertions += 3;
+
+    // Multi-payment allocation (deposit 3M + remaining 7M, refund 8M -> 7M + 1M)
+    const allocSplit = allocateRefundAcrossPayments(
+      [
+        { _id: 'p2', zp_trans_id: 'zp_rem', amount: 7000000 },
+        { _id: 'p1', zp_trans_id: 'zp_dep', amount: 3000000 },
+      ],
+      8000000
+    );
+    assert.strictEqual(allocSplit.length, 2);
+    assert.strictEqual(allocSplit[0].amount, 7000000);
+    assert.strictEqual(allocSplit[1].amount, 1000000);
+
+    // Single payment match preferred when one payment covers full refund
+    const allocSingle = allocateRefundAcrossPayments(
+      [
+        { _id: 'p2', zp_trans_id: 'zp_rem', amount: 7000000 },
+        { _id: 'p1', zp_trans_id: 'zp_dep', amount: 3000000 },
+      ],
+      5000000
+    );
+    assert.strictEqual(allocSingle.length, 1);
+    assert.strictEqual(allocSingle[0].payment._id, 'p2');
+    assert.strictEqual(allocSingle[0].amount, 5000000);
+
+    assert.throws(
+      () =>
+        allocateRefundAcrossPayments([{ _id: 'p1', zp_trans_id: '', amount: 5000000 }], 1000000),
+      /zp_trans_id/
+    );
+    assertions += 7;
+
+    // Mock fetch: Sandbox /v2/refund HTTP 403 HTML -> automatic fallback to Sandbox TPE partialrefund
+    const origFetch = global.fetch;
+    const origRefundEndpoint = process.env.ZALOPAY_REFUND_ENDPOINT;
+    try {
+      const calls = [];
+      process.env.ZALOPAY_REFUND_ENDPOINT = 'https://sb-openapi.zalopay.vn/v2/refund';
+      global.fetch = async (url, opts) => {
+        calls.push({ url: String(url), opts });
+        if (String(url).includes('/v2/refund')) {
+          return {
+            ok: false,
+            status: 403,
+            text: async () =>
+              '<html><head><title> 403 Error - Permission Denied</title></head><body>403</body></html>',
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              returncode: 1,
+              returnmessage: 'Giao dịch thành công',
+              refundid: 99887766,
+            }),
+        };
+      };
+
+      const fallbackRes = await refundZaloPayTransaction({
+        m_refund_id: '261214_2553_112233',
+        zp_trans_id: '261214000000222',
+        amount: 250000,
+        description: 'Hoàn tiền test fallback',
+      });
+      assert.strictEqual(calls.length, 2);
+      assert.ok(calls[1].url.includes('sandbox.zalopay.com.vn/v001/tpe/partialrefund'));
+      assert.strictEqual(fallbackRes.return_code, 1);
+      assert.strictEqual(fallbackRes.zp_refund_id, '99887766');
+      assert.strictEqual(fallbackRes.gateway_channel, 'sandbox_tpe_v1');
+
+      // Sandbox TPE v1 returncode=2 ("Giao dịch đang refund!") -> normalized to v2 return_code=3 (PROCESSING)
+      global.fetch = async (url) => {
+        if (String(url).includes('/v2/refund')) {
+          return {
+            ok: false,
+            status: 403,
+            text: async () => '<html><title>403 Forbidden</title></html>',
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              returncode: 2,
+              returnmessage: 'Giao dịch đang refund!',
+              refundid: 261215000000119,
+            }),
+        };
+      };
+      const tpeProcessingRes = await refundZaloPayTransaction({
+        m_refund_id: '261215_2554_112233',
+        zp_trans_id: '261215000000118',
+        amount: 743750,
+        description: 'Hoàn tiền TPE v1 đang xử lý',
+      });
+      assert.strictEqual(tpeProcessingRes.return_code, 3);
+      assert.strictEqual(tpeProcessingRes.raw_return_code, 2);
+      assert.strictEqual(tpeProcessingRes.zp_refund_id, '261215000000119');
+      assert.strictEqual(tpeProcessingRes.gateway_channel, 'sandbox_tpe_v1');
+
+      // Sandbox TPE v1 query_refund returncode=2 -> normalized to v2 return_code=3 (PROCESSING)
+      global.fetch = async (url) => {
+        if (String(url).includes('/v2/query_refund')) {
+          return {
+            ok: false,
+            status: 403,
+            text: async () => '<html><title>403 Forbidden</title></html>',
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              returncode: 2,
+              returnmessage: 'Giao dịch đang refund!',
+            }),
+        };
+      };
+      const tpeQueryProcessingRes = await queryZaloPayRefundStatus('261215_2554_112233');
+      assert.strictEqual(tpeQueryProcessingRes.return_code, 3);
+      assert.strictEqual(tpeQueryProcessingRes.raw_return_code, 2);
+      assert.strictEqual(tpeQueryProcessingRes.gateway_channel, 'sandbox_tpe_v1_query');
+
+      // Ensure TPE v1 negative codes stay FAIL and OpenAPI v2 return_code=2 stays FAIL (not mapped to 3)
+      const tpeFailedRes = normalizeRefundResponse(
+        { returncode: -13, returnmessage: 'Quá thời hạn cho phép refund.' },
+        { gateway_channel: 'sandbox_tpe_v1' }
+      );
+      assert.strictEqual(tpeFailedRes.return_code, -13);
+      assert.strictEqual(tpeFailedRes.raw_return_code, -13);
+
+      const v2FailedRes = normalizeRefundResponse(
+        { return_code: 2, return_message: 'Giao dịch thất bại', sub_return_code: -14 },
+        { gateway_channel: 'openapi_v2' }
+      );
+      assert.strictEqual(v2FailedRes.return_code, 2);
+      assert.strictEqual(v2FailedRes.raw_return_code, 2);
+
+      const v2QueryFailedRes = normalizeRefundResponse(
+        { return_code: 2, return_message: 'Hoàn tiền thất bại' },
+        { gateway_channel: 'openapi_v2_query' }
+      );
+      assert.strictEqual(v2QueryFailedRes.return_code, 2);
+      assertions += 12;
+
+      // Production endpoint must NEVER fall back to Sandbox TPE on HTTP 403 HTML
+      process.env.ZALOPAY_REFUND_ENDPOINT = 'https://openapi.zalopay.vn/v2/refund';
+      const prodCalls = [];
+      global.fetch = async (url) => {
+        prodCalls.push(String(url));
+        return {
+          ok: false,
+          status: 403,
+          text: async () =>
+            '<html><head><title>403 Error - Permission Denied</title></head><body>403</body></html>',
+        };
+      };
+      await assert.rejects(
+        () =>
+          refundZaloPayTransaction({
+            m_refund_id: '261214_2553_445566',
+            zp_trans_id: '261214000000333',
+            amount: 250000,
+            description: 'Hoàn tiền prod test',
+          }),
+        (err) =>
+          err.statusCode === 502 &&
+          err.message.includes('HTTP 403') &&
+          !err.message.includes("Unexpected token '<'")
+      );
+      assert.strictEqual(prodCalls.length, 1);
+      assertions += 7;
+    } finally {
+      global.fetch = origFetch;
+      if (origRefundEndpoint === undefined) {
+        delete process.env.ZALOPAY_REFUND_ENDPOINT;
+      } else {
+        process.env.ZALOPAY_REFUND_ENDPOINT = origRefundEndpoint;
+      }
+    }
+  }
 
   // 3. Parallel /api/* + /api/v1/* routing smoke tests
   const server = await new Promise((resolve) => {
