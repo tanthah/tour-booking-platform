@@ -1,5 +1,6 @@
 const ApiResponse = require('../../../common/utils/api-response');
 const emailCampaignService = require('../services/email-campaign.service');
+const newsletterService = require('../services/newsletter.service');
 
 const getClientMeta = (req) => ({
   ip: req.ip || req.headers['x-forwarded-for'] || '',
@@ -127,6 +128,20 @@ const getQuota = async (_req, res, next) => {
   }
 };
 
+const listSubscribers = async (req, res, next) => {
+  try {
+    const data = await newsletterService.listSubscribers({
+      page: req.query.page,
+      limit: req.query.limit,
+      status: req.query.status,
+      search: req.query.search,
+    });
+    return ApiResponse.success(res, 200, 'Lấy danh sách đăng ký nhận tin thành công.', data);
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   previewRecipients,
   previewRender,
@@ -137,4 +152,5 @@ module.exports = {
   cancelCampaign,
   listDeliveryLogs,
   getQuota,
+  listSubscribers,
 };

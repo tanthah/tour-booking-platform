@@ -243,7 +243,8 @@ class NewsService {
       .populate('category_id', 'name slug')
       .populate('draft_version.category_id', 'name slug')
       .populate('draft_version.updated_by', 'full_name email')
-      .populate('related_tour_ids', 'title code cover_image original_price sale_price')
+      .populate('draft_version.related_tour_ids', 'title code main_image cover_image original_price sale_price')
+      .populate('related_tour_ids', 'title code main_image cover_image original_price sale_price')
       .populate('created_by', 'full_name email')
       .populate('assigned_to', 'full_name email')
       .lean();
@@ -361,7 +362,7 @@ class NewsService {
     )
       .select('-draft_version')
       .populate('category_id', 'name slug')
-      .populate('related_tour_ids', 'title code cover_image original_price sale_price rating total_reviews slug')
+      .populate('related_tour_ids', 'title code main_image cover_image original_price sale_price rating total_reviews slug')
       .lean();
 
     if (!article) {

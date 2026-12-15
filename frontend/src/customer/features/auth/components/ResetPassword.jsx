@@ -107,8 +107,14 @@ const ResetPassword = ({ email, onResetSuccess, onSwitchToLogin }) => {
 
     if (!formData.new_password) {
       errors.new_password = 'Mật khẩu mới là bắt buộc';
-    } else if (formData.new_password.length < 6) {
-      errors.new_password = 'Mật khẩu mới phải có ít nhất 6 ký tự';
+    } else if (formData.new_password.length < 8) {
+      errors.new_password = 'Mật khẩu mới phải có ít nhất 8 ký tự';
+    } else if (
+      !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#^()_+\-=[\]{};':"|,.<>/?]).{8,}$/.test(
+        formData.new_password
+      )
+    ) {
+      errors.new_password = 'Mật khẩu mới phải chứa chữ thường, chữ hoa, số và ký tự đặc biệt';
     }
 
     if (!formData.confirm_password) {
@@ -251,7 +257,7 @@ const ResetPassword = ({ email, onResetSuccess, onSwitchToLogin }) => {
               name="new_password"
               autoComplete="new-password"
               className={`auth-form-input ${fieldErrors.new_password ? 'is-invalid' : ''}`}
-              placeholder="••••••"
+              placeholder="Tối thiểu 8 ký tự"
               value={formData.new_password}
               onChange={handleChange}
             />
@@ -282,7 +288,7 @@ const ResetPassword = ({ email, onResetSuccess, onSwitchToLogin }) => {
               name="confirm_password"
               autoComplete="new-password"
               className={`auth-form-input ${fieldErrors.confirm_password ? 'is-invalid' : ''}`}
-              placeholder="••••••"
+              placeholder="Tối thiểu 8 ký tự"
               value={formData.confirm_password}
               onChange={handleChange}
             />

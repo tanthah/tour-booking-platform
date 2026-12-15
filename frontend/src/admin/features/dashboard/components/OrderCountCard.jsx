@@ -20,7 +20,12 @@ export default function OrderCountCard({ orders, loading }) {
           </div>
           <div
             className="rounded-3 d-flex align-items-center justify-content-center"
-            style={{ width: 44, height: 44, backgroundColor: '#eff6ff', color: '#2563eb' }}
+            style={{
+              width: 44,
+              height: 44,
+              backgroundColor: 'var(--admin-primary-soft)',
+              color: 'var(--admin-primary-hover)',
+            }}
           >
             <ShoppingBag size={22} />
           </div>

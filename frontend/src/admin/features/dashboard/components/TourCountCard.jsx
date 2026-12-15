@@ -19,7 +19,12 @@ export default function TourCountCard({ tours, loading }) {
           </div>
           <div
             className="rounded-3 d-flex align-items-center justify-content-center"
-            style={{ width: 44, height: 44, backgroundColor: '#f5f3ff', color: '#7c3aed' }}
+            style={{
+              width: 44,
+              height: 44,
+              backgroundColor: 'var(--admin-purple-soft)',
+              color: 'var(--admin-purple)',
+            }}
           >
             <Map size={22} />
           </div>

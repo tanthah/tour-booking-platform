@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Container, Row, Col, Form, Button } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import { ArrowUp, Mail, MapPin, Phone } from 'lucide-react';
 import Logo from '../shared/components/Logo';
 import { getCustomerContactLinks } from '../shared/lib/contactLinks';
 import { useCustomerFeedback } from '../shared/hooks/useCustomerFeedback';
+import homeApi from '../features/home/api/home.api';
+
+const NEWSLETTER_EMAIL_REGEX = /^(?!.*\.\.)[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /**
  * Footer Component - Chân trang thương hiệu TourGo (Nền xanh đậm hiện đại)
@@ -12,8 +15,10 @@ import { useCustomerFeedback } from '../shared/hooks/useCustomerFeedback';
 const Footer = ({ settings }) => {
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
-  const { showSuccess, showWarning } = useCustomerFeedback();
+  const resetTimerRef = useRef(null);
+  const { showSuccess, showInfo, showWarning, showError } = useCustomerFeedback();
   const {
     facebookUrl,
     youtubeUrl,
@@ -24,20 +29,43 @@ const Footer = ({ settings }) => {
     address: contactAddress,
   } = getCustomerContactLinks(settings);
 
-  const handleSubscribe = (e) => {
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    };
+  }, []);
+
+  const handleSubscribe = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     const cleaned = email.trim();
-    if (!cleaned || !/^\S+@\S+\.\S+$/.test(cleaned)) {
+    if (!cleaned || cleaned.length > 254 || !NEWSLETTER_EMAIL_REGEX.test(cleaned)) {
       const msg = 'Vui lòng nhập địa chỉ email hợp lệ.';
       setEmailError(msg);
       showWarning(msg);
       return;
     }
+
     setEmailError('');
-    setSubscribed(true);
-    setEmail('');
-    showSuccess('Đăng ký nhận bản tin khuyến mãi thành công!');
-    setTimeout(() => setSubscribed(false), 4000);
+    setSubmitting(true);
+    try {
+      const res = await homeApi.subscribeNewsletter(cleaned);
+      if (res?.data?.alreadySubscribed) {
+        showInfo(res?.message || 'Email này đã đăng ký nhận bản tin trước đó.');
+      } else {
+        showSuccess(res?.message || 'Đăng ký nhận bản tin khuyến mãi thành công!');
+      }
+      setSubscribed(true);
+      setEmail('');
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = setTimeout(() => setSubscribed(false), 4000);
+    } catch (err) {
+      const msg = err?.message || 'Không thể đăng ký nhận tin lúc này. Vui lòng thử lại.';
+      setEmailError(msg);
+      showError(msg);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const scrollToTop = () => {
@@ -180,10 +208,13 @@ const Footer = ({ settings }) => {
             <Form onSubmit={handleSubscribe} noValidate>
               <div className="footer-newsletter-inline">
                 <Form.Control
+                  id="footer-newsletter-email"
+                  name="email"
                   type="email"
                   placeholder="Nhập email của bạn"
                   aria-label="Email đăng ký nhận tin"
                   value={email}
+                  disabled={submitting}
                   onChange={(e) => {
                     setEmail(e.target.value);
                     if (emailError) setEmailError('');
@@ -192,8 +223,13 @@ const Footer = ({ settings }) => {
                   className="footer-newsletter-input"
                   autoComplete="email"
                 />
-                <Button type="submit" variant="primary" className="footer-newsletter-btn">
-                  {subscribed ? 'Đã gửi' : 'Đăng ký'}
+                <Button
+                  type="submit"
+                  variant="primary"
+                  className="footer-newsletter-btn"
+                  disabled={submitting || subscribed}
+                >
+                  {submitting ? 'Đang gửi...' : subscribed ? 'Đã gửi' : 'Đăng ký'}
                 </Button>
               </div>
               {emailError && (

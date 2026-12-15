@@ -7,6 +7,7 @@ const { getCancelFeePercent, calculateRefundAmount } = require('./booking.policy
 const notificationService = require('../../notifications/services/notification.service');
 const EVENTS = require('../../notifications/events/notification.events');
 const { buildMongoRegexFilter } = require('../../../common/utils/regex.util');
+const { PAYMENT } = require('../../../config/business.config');
 
 const getAllOrdersAdmin = async (queryParams) => {
   const page = parseInt(queryParams.page, 10) || 1;
@@ -152,7 +153,7 @@ const confirmDeposit = async (orderId, staffId = null) => {
     throw err;
   }
 
-  const deposit = order.deposit_amount || Math.ceil(order.total_amount * 0.3);
+  const deposit = order.deposit_amount || Math.ceil(order.total_amount * PAYMENT.DEPOSIT_RATE);
   order.payment_type = 'DEPOSIT_30';
   order.deposit_amount = deposit;
   order.paid_amount = deposit;

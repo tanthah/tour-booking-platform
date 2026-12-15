@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { ConfirmDialog, PromptDialog, ReasonDialog } from '../shared/components';
+import { ConfirmDialog, GlobalAlert, PromptDialog, ReasonDialog } from '../shared/components';
 
 describe('ConfirmDialog, PromptDialog & ReasonDialog', () => {
   it('enforces minLength=10 for RBAC BR-12 ReasonDialog and submits valid reason', () => {
@@ -91,5 +91,35 @@ describe('ConfirmDialog, PromptDialog & ReasonDialog', () => {
 
     expect(screen.getByRole('button', { name: 'Hủy' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Xác nhận' })).toBeDisabled();
+  });
+
+  it('supports legacy message/onCancel props on ConfirmDialog and error/onDismiss on GlobalAlert', () => {
+    const onCancel = vi.fn();
+    const onDismiss = vi.fn();
+
+    render(
+      <div>
+        <ConfirmDialog
+          show={true}
+          title="Xác nhận duyệt"
+          message="Xác nhận duyệt thiệp điện tử?"
+          onCancel={onCancel}
+          onConfirm={vi.fn()}
+        />
+        <GlobalAlert
+          variant="error"
+          message="Có lỗi xảy ra"
+          onDismiss={onDismiss}
+        />
+      </div>
+    );
+
+    expect(screen.getByText('Xác nhận duyệt thiệp điện tử?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Có lỗi xảy ra');
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng thông báo' }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 });

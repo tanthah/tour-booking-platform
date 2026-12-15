@@ -1,7 +1,7 @@
 import { DollarSign, TrendingUp, TrendingDown } from 'lucide-react';
 
 function formatVnd(amount) {
-  return `${new Intl.NumberFormat('vi-VN').format(Math.round(Number(amount) || 0))} ₫`;
+  return `${new Intl.NumberFormat('vi-VN').format(Math.round(Number(amount) || 0))} đ`;
 }
 
 export default function RevenueCard({ revenue, loading }) {
@@ -23,7 +23,12 @@ export default function RevenueCard({ revenue, loading }) {
           </div>
           <div
             className="rounded-3 d-flex align-items-center justify-content-center"
-            style={{ width: 44, height: 44, backgroundColor: '#ecfdf5', color: '#059669' }}
+            style={{
+              width: 44,
+              height: 44,
+              backgroundColor: 'var(--admin-success-soft)',
+              color: 'var(--admin-success-hover)',
+            }}
           >
             <DollarSign size={22} />
           </div>

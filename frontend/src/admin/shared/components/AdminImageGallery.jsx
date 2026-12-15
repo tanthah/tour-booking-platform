@@ -8,7 +8,7 @@ const isSafeImageUrl = (url) =>
 /**
  * Gallery ảnh độc lập dành cho phân hệ Quản trị (cắt import chéo từ customer/ — HIGH-04).
  */
-const AdminImageGallery = ({ images = [], thumbSize = 82 }) => {
+const AdminImageGallery = ({ images = [], thumbSize = 82, title = 'Ảnh đính kèm' }) => {
   const [activeIndex, setActiveIndex] = useState(null);
 
   const validImages = Array.isArray(images) ? images.filter(isSafeImageUrl) : [];
@@ -51,10 +51,17 @@ const AdminImageGallery = ({ images = [], thumbSize = 82 }) => {
         ))}
       </div>
 
-      <Modal show={isOpen} onHide={() => setActiveIndex(null)} centered size="lg">
-        <Modal.Header closeButton className="py-2">
-          <Modal.Title style={{ fontSize: '15px', fontWeight: 600 }}>
-            Ảnh đánh giá ({isOpen ? activeIndex + 1 : 0}/{validImages.length})
+      <Modal
+        show={isOpen}
+        onHide={() => setActiveIndex(null)}
+        centered
+        size="lg"
+        className="admin-root admin-modal"
+        dialogClassName="admin-modal-dialog"
+      >
+        <Modal.Header closeButton className="py-2 admin-modal-header">
+          <Modal.Title className="admin-modal-title" style={{ fontSize: '15px', fontWeight: 600 }}>
+            {title} ({isOpen ? activeIndex + 1 : 0}/{validImages.length})
           </Modal.Title>
         </Modal.Header>
         <Modal.Body className="text-center bg-dark p-3 position-relative">

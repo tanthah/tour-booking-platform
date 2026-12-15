@@ -107,7 +107,9 @@ export default function RecipientSelector({
     const hasInput =
       sourceType === 'manual'
         ? manualEmails.trim().length > 0
-        : Boolean(filterCriteria?.tourId || filterCriteria?.departureId);
+        : sourceType === 'newsletter_subscribers'
+          ? true
+          : Boolean(filterCriteria?.tourId || filterCriteria?.departureId);
 
     if (!hasInput) {
       setPreviewData(null);
@@ -125,6 +127,7 @@ export default function RecipientSelector({
     manualEmails,
     filterCriteria?.tourId,
     filterCriteria?.departureId,
+    filterCriteria?.search,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     JSON.stringify(filterCriteria?.orderStatuses || []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -203,6 +206,32 @@ export default function RecipientSelector({
             Hệ thống tự động loại bỏ email trùng lặp, sai định dạng và các địa chỉ đã bị chặn.
           </div>
         </div>
+      ) : sourceType === 'newsletter_subscribers' ? (
+        <div className="admin-stack-sm">
+          <div>
+            <label htmlFor="email-newsletter-search" className="form-label">
+              Lọc nhanh khách đăng ký nhận bản tin (tùy chọn)
+            </label>
+            <input
+              id="email-newsletter-search"
+              type="text"
+              className="form-control"
+              value={filterCriteria?.search || ''}
+              onChange={(e) => {
+                onExcludedRefsChange([]);
+                onFilterCriteriaChange({
+                  ...filterCriteria,
+                  search: e.target.value,
+                });
+              }}
+              placeholder="Tìm theo email hoặc tên người đăng ký..."
+            />
+          </div>
+          <div className="admin-cell-sub">
+            Hệ thống tự động lấy toàn bộ email đã đăng ký nhận tin ở trạng thái đang hoạt động
+            và bỏ qua các email nằm trong danh sách chặn/tự hủy.
+          </div>
+        </div>
       ) : (
         <div className="admin-stack-sm">
           <div className="admin-grid-2">
@@ -226,7 +255,7 @@ export default function RecipientSelector({
                 <option value="">-- Chọn Tour --</option>
                 {tours.map((t) => (
                   <option key={t._id} value={t._id}>
-                    {t.name} ({t.code || 'Tour'})
+                    {t.title || t.name} ({t.code || 'Tour'})
                   </option>
                 ))}
               </select>
@@ -254,7 +283,7 @@ export default function RecipientSelector({
                 </option>
                 {departures.map((d) => (
                   <option key={d._id} value={d._id}>
-                    {formatShortDate(d.start_date)} — {d.meeting_point || 'Chưa có điểm hẹn'}
+                    {formatShortDate(d.start_datetime || d.departure_date || d.start_date)} — {d.meeting_point || 'Chưa có điểm hẹn'}
                   </option>
                 ))}
               </select>

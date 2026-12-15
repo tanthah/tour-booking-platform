@@ -53,39 +53,39 @@ const CheckoutSummaryCard = ({
         Tóm tắt đơn đặt ({selectedCartItems.length} tour)
       </h3>
 
-      <div className="mb-3" style={{ borderBottom: '1px solid #f1f5f9', paddingBottom: '12px' }}>
+      <div className="mb-3" style={{ borderBottom: '1px solid var(--cust-border-subtle)', paddingBottom: '12px' }}>
         {selectedCartItems.map((item) => (
           <div
             key={item._id}
             className="mb-3 p-3"
-            style={{ background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}
+            style={{ background: 'var(--cust-bg-page)', borderRadius: 'var(--cust-radius-md)', border: '1px solid var(--cust-border)' }}
           >
             {/* Tên Tour */}
-            <div style={{ fontWeight: 800, fontSize: '14px', color: '#0f172a', marginBottom: '8px', lineHeight: 1.4 }}>
+            <div style={{ fontWeight: 800, fontSize: '14px', color: 'var(--cust-text)', marginBottom: '8px', lineHeight: 1.4 }}>
               {item.title}
             </div>
 
             {/* Thông tin chuyến đi */}
-            <div className="d-flex flex-column gap-1 mb-2" style={{ fontSize: '12.5px', color: '#475569' }}>
+            <div className="d-flex flex-column gap-1 mb-2" style={{ fontSize: '12.5px', color: 'var(--cust-text-secondary)' }}>
               <div className="d-flex align-items-center gap-2">
-                <Calendar size={14} color="#ea580c" />
+                <Calendar size={14} style={{ color: 'var(--cust-primary)' }} />
                 <span>Ngày đi: <strong className="text-dark">{formatDepartureDate(item.departure_date)}</strong></span>
               </div>
               {(item.meeting_point || item.departure_location) && (
                 <div className="d-flex align-items-center gap-2">
-                  <MapPin size={14} color="#0284c7" />
+                  <MapPin size={14} style={{ color: 'var(--cust-info)' }} />
                   <span>Điểm tập trung: <strong className="text-dark">{item.meeting_point || item.departure_location}</strong></span>
                 </div>
               )}
               {item.destination_location && (
                 <div className="d-flex align-items-center gap-2">
-                  <MapPin size={14} color="#16a34a" />
+                  <MapPin size={14} style={{ color: 'var(--cust-success)' }} />
                   <span>Đến: <strong className="text-dark">{item.destination_location}</strong></span>
                 </div>
               )}
               {item.duration && (
                 <div className="d-flex align-items-center gap-2">
-                  <Clock size={14} color="#8b5cf6" />
+                  <Clock size={14} style={{ color: 'var(--cust-secondary)' }} />
                   <span>Thời gian: <strong className="text-dark">{item.duration}</strong></span>
                 </div>
               )}
@@ -94,10 +94,10 @@ const CheckoutSummaryCard = ({
             {/* Chi tiết số lượng khách & Đơn giá */}
             <div
               className="mt-2 pt-2"
-              style={{ borderTop: '1px dashed #cbd5e1', fontSize: '12.5px', color: '#334155' }}
+              style={{ borderTop: '1px dashed var(--cust-border-strong)', fontSize: '12.5px', color: 'var(--cust-text-secondary)' }}
             >
               <div className="d-flex align-items-center gap-1 mb-1">
-                <Users size={13} color="#64748b" />
+                <Users size={13} style={{ color: 'var(--cust-muted)' }} />
                 <span style={{ fontWeight: 600 }}>Chi tiết hành khách:</span>
               </div>
               <div className="ps-3 tabular-nums">
@@ -135,14 +135,14 @@ const CheckoutSummaryCard = ({
       <div
         className="mb-3 p-3"
         style={{
-          background: '#f8fafc',
-          borderRadius: '10px',
-          border: '1px solid #e2e8f0',
+          background: 'var(--cust-bg-page)',
+          borderRadius: 'var(--cust-radius-md)',
+          border: '1px solid var(--cust-border)',
         }}
       >
         <div className="d-flex align-items-center justify-content-between mb-2">
-          <div className="d-flex align-items-center gap-2" style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b' }}>
-            <Tag size={15} color="#ea580c" />
+          <div className="d-flex align-items-center gap-2" style={{ fontSize: '13px', fontWeight: 700, color: 'var(--cust-text)' }}>
+            <Tag size={15} style={{ color: 'var(--cust-primary)' }} />
             <span>Mã giảm giá ưu đãi</span>
           </div>
           {onRecommendCoupon && !appliedCoupon && (
@@ -210,7 +210,7 @@ const CheckoutSummaryCard = ({
             style={{
               fontSize: '12px',
               marginTop: '6px',
-              color: couponError ? '#dc2626' : '#16a34a',
+              color: couponError ? 'var(--cust-danger)' : 'var(--cust-success)',
               fontWeight: 600,
             }}
           >
@@ -281,7 +281,7 @@ const CheckoutSummaryCard = ({
       </button>
 
       <div className="text-center mt-3">
-        <Link to="/gio-hang" style={{ fontSize: '13px', color: '#64748b', textDecoration: 'none' }}>
+        <Link to="/gio-hang" style={{ fontSize: '13px', color: 'var(--cust-muted)', textDecoration: 'none' }}>
           &larr; Quay lại giỏ hàng
         </Link>
       </div>

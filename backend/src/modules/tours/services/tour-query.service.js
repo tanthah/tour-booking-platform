@@ -35,6 +35,7 @@ class TourQueryService {
       min_price,
       max_price,
       departure_date,
+      min_slots,
     } = queryParams;
 
     const safePage = Math.max(1, Number(page) || 1);
@@ -91,25 +92,30 @@ class TourQueryService {
       if (max_price) filter.sale_price.$lte = Number(max_price);
     }
 
-    // 3. Lọc theo lịch khởi hành (HIGH-07: departure_date)
+    // 3. Lọc theo lịch khởi hành và số chỗ còn lại (HIGH-07: departure_date / min_slots)
     const hasDepartureDate = Boolean(departure_date && String(departure_date).trim());
-    if (hasDepartureDate) {
-      const range = parseVietnamDayRange(departure_date);
-      if (!range) {
-        return this._emptyPaginated(safePage, safeLimit);
-      }
-
+    const minSlotsNum = Number(min_slots);
+    const hasMinSlots = Number.isFinite(minSlotsNum) && minSlotsNum > 1;
+    if (hasDepartureDate || hasMinSlots) {
+      const requiredSlots = hasMinSlots ? Math.floor(minSlotsNum) : 1;
       const depFilter = {
         status: 'OPEN',
         deleted_at: null,
-        start_datetime: { $gte: range.start, $lte: range.end },
         $expr: {
-          $gt: [
+          $gte: [
             { $subtract: ['$total_slots', { $add: ['$booked_slots', '$reserved_slots'] }] },
-            0,
+            requiredSlots,
           ],
         },
       };
+
+      if (hasDepartureDate) {
+        const range = parseVietnamDayRange(departure_date);
+        if (!range) {
+          return this._emptyPaginated(safePage, safeLimit);
+        }
+        depFilter.start_datetime = { $gte: range.start, $lte: range.end };
+      }
 
       const matchedTourIds = await TourDeparture.find(depFilter).distinct('product_id');
       if (!matchedTourIds.length) {

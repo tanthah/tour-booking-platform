@@ -68,6 +68,7 @@ function JourneyDetail() {
     if (!journeyId) return;
 
     const socket = createJourneySocket();
+    if (!socket) return undefined;
     socketRef.current = socket;
 
     socket.on('connect', () => {

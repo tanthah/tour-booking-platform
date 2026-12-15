@@ -86,7 +86,7 @@ const newsApi = {
 
   // ==================== GỢI Ý TOUR ====================
   getToursForSelect: (search = '') =>
-    axiosAdmin.get('/tours', { params: { search, limit: 20 } }),
+    axiosAdmin.get('/tours/public', { params: { search, limit: 20 } }),
 };
 
 export default newsApi;

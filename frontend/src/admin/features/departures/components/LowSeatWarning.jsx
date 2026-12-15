@@ -28,9 +28,9 @@ function LowSeatWarning({ departure }) {
           borderRadius: '999px',
           fontSize: '0.72rem',
           fontWeight: 700,
-          backgroundColor: '#fee2e2',
-          color: '#b91c1c',
-          border: '1px solid #fecaca',
+          backgroundColor: 'var(--admin-danger-soft)',
+          color: 'var(--admin-danger-hover)',
+          border: '1px solid var(--admin-danger-border)',
           whiteSpace: 'nowrap',
         }}
         title="Đợt khởi hành đã hết chỗ trống"
@@ -59,9 +59,9 @@ function LowSeatWarning({ departure }) {
         borderRadius: '999px',
         fontSize: '0.72rem',
         fontWeight: 700,
-        backgroundColor: '#ffedd5',
-        color: '#c2410c',
-        border: '1px solid #fed7aa',
+        backgroundColor: 'var(--admin-accent-soft)',
+        color: 'var(--admin-accent-hover)',
+        border: '1px solid var(--admin-accent-border)',
         whiteSpace: 'nowrap',
       }}
       title="Lịch khởi hành sắp hết chỗ — cần theo dõi và điều phối thêm đợt nếu cần"

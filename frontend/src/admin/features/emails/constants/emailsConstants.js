@@ -1,6 +1,7 @@
 export const EMAIL_SOURCE_OPTIONS = [
   { value: 'manual', label: 'Nhập email thủ công' },
   { value: 'departure_filter', label: 'Khách theo Tour / Đợt khởi hành' },
+  { value: 'newsletter_subscribers', label: 'Khách đăng ký nhận tin (Footer)' },
 ];
 
 export const ORDER_STATUS_OPTIONS = [
@@ -23,6 +24,7 @@ export const EMAIL_THEME_COLORS = [
 
 export const MERGE_TAGS_BY_SOURCE = {
   manual: [{ key: 'fullName', token: '{{fullName|Bạn}}', label: 'Tên người nhận' }],
+  newsletter_subscribers: [{ key: 'fullName', token: '{{fullName|Bạn}}', label: 'Tên người đăng ký' }],
   departure_filter: [
     { key: 'fullName', token: '{{fullName|Bạn}}', label: 'Tên khách' },
     { key: 'orderCode', token: '{{orderCode}}', label: 'Mã đơn' },
@@ -92,4 +94,10 @@ export const RECIPIENT_ROLE_MAP = {
   booker: { label: 'Người đặt', tone: 'primary' },
   passenger: { label: 'Hành khách', tone: 'info' },
   manual: { label: 'Nhập tay', tone: 'neutral' },
+  subscriber: { label: 'Nhận bản tin', tone: 'success' },
+};
+
+export const NEWSLETTER_STATUS_MAP = {
+  ACTIVE: { label: 'Đang nhận tin', tone: 'success' },
+  UNSUBSCRIBED: { label: 'Đã hủy nhận tin', tone: 'neutral' },
 };

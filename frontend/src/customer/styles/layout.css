@@ -582,7 +582,7 @@
 .customer-root .footer-newsletter-error {
   margin-top: 6px;
   font-size: 0.75rem;
-  color: #fca5a5;
+  color: var(--cust-danger-border);
 }
 
 .customer-root .footer-divider {

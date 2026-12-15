@@ -16,6 +16,7 @@ import CustomerBreadcrumb from '../../../shared/components/CustomerBreadcrumb';
 import LoadingState from '../../../shared/components/LoadingState';
 import ErrorState from '../../../shared/components/ErrorState';
 import { formatDate } from '../../../shared/utils/formatters';
+import { getCustomerContactLinks } from '../../../shared/lib/contactLinks';
 import TourGallery from '../components/TourGallery';
 import DepartureCalendar from '../components/DepartureCalendar';
 import TourHighlightsSection from '../components/TourHighlightsSection';
@@ -39,8 +40,9 @@ const TAB_LIST = [
 /**
  * TourDetailPage — Trang Chi Tiết Tour (<200 dòng), ghép các thành phần chức năng độc lập.
  */
-const TourDetailPage = () => {
+const TourDetailPage = ({ settings }) => {
   const { id } = useParams();
+  const { phoneDisplay, telHref } = getCustomerContactLinks(settings);
   const [activeTab, setActiveTab] = useState('highlights');
   const {
     tour, loading, error,
@@ -119,6 +121,11 @@ const TourDetailPage = () => {
             <Star size={14} style={{ fill: hasReviews ? '#16a34a' : 'none', color: '#16a34a' }} />
             <span>{hasReviews ? `${averageRating} (${totalReviews} đánh giá)` : 'Chưa có đánh giá'}</span>
           </span>
+          {tour.code && (
+            <span className="tour-meta-pill is-neutral">
+              <span>Mã tour: <strong>{tour.code}</strong></span>
+            </span>
+          )}
           {tour.duration && <span className="tour-meta-pill is-duration"><Calendar size={14} /><span>{tour.duration}</span></span>}
           <span className="tour-meta-pill is-neutral"><ShieldCheck size={14} /><span>Đảm bảo chất lượng</span></span>
           <span className="tour-meta-pill is-neutral"><Headphones size={14} /><span>Hỗ trợ 24/7</span></span>
@@ -195,7 +202,14 @@ const TourDetailPage = () => {
                 <div className="tour-support-info">
                   <div className="tour-support-title">Cần hỗ trợ?</div>
                   <div className="tour-support-sub">Tư vấn miễn phí 24/7</div>
-                  <a href="tel:19001234" className="tour-support-phone"><Phone size={15} /><span>1900 1234</span></a>
+                  {telHref && phoneDisplay ? (
+                    <a href={telHref} className="tour-support-phone">
+                      <Phone size={15} />
+                      <span>{phoneDisplay}</span>
+                    </a>
+                  ) : (
+                    <div className="tour-support-sub">Liên hệ qua trang Hỗ trợ</div>
+                  )}
                 </div>
               </div>
             </div>

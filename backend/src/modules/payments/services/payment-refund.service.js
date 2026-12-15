@@ -334,6 +334,9 @@ async function syncProcessingZaloPayRefund({ refund, adminId, notes, orderDoc })
 async function processZaloPayRefund({ cancellationId, adminId, notes }) {
   let refund = await Refund.findById(cancellationId);
   if (!refund) {
+    refund = await Refund.findOne({ cancellation_request_id: cancellationId });
+  }
+  if (!refund) {
     refund = await Refund.findOne({ order_id: cancellationId });
   }
 

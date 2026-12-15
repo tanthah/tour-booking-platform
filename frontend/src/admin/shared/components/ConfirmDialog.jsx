@@ -14,9 +14,11 @@ const VARIANT_CONFIG = {
 function ConfirmDialog({
   show = false,
   onClose,
+  onCancel,
   onConfirm,
   title = 'Xác nhận thao tác',
   description = '',
+  message = '',
   confirmText = 'Xác nhận',
   cancelText = 'Hủy',
   variant = 'danger',
@@ -24,11 +26,13 @@ function ConfirmDialog({
 }) {
   const cfg = VARIANT_CONFIG[variant] || VARIANT_CONFIG.danger;
   const Icon = cfg.Icon;
+  const resolvedDescription = description || message;
+  const handleClose = onClose || onCancel;
 
   return (
     <AdminModal
       show={show}
-      onClose={onClose}
+      onClose={handleClose}
       title={title}
       loading={loading}
       size="sm"
@@ -37,7 +41,7 @@ function ConfirmDialog({
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={onClose}
+            onClick={handleClose}
             disabled={loading}
           >
             {cancelText}
@@ -58,7 +62,7 @@ function ConfirmDialog({
         <div className={`admin-dialog-icon ${cfg.iconClass}`} aria-hidden="true">
           <Icon size={20} />
         </div>
-        <div className="admin-dialog-description">{description}</div>
+        <div className="admin-dialog-description">{resolvedDescription}</div>
       </div>
     </AdminModal>
   );

@@ -5,6 +5,7 @@ const TourDeparture = require('../../departures/models/tourDeparture.model');
 const Tour = require('../../tours/models/tour.model');
 const TourJourney = require('../../journeys/models/tourJourney.model');
 const { resolvePublicId, safeDeleteFromCloudinary } = require('../../../infrastructure/storage/cloudinary.service');
+const { buildMongoRegexFilter } = require('../../../common/utils/regex.util');
 const {
   createHttpError,
   isDepartureCompleted,
@@ -40,12 +41,10 @@ class AlbumService {
 
     const filter = { ...baseFilter };
 
-    if (options.search) {
+    const safeSearch = buildMongoRegexFilter(options.search, 'i');
+    if (safeSearch) {
       const matchingTours = await Tour.find({
-        $or: [
-          { title: { $regex: options.search, $options: 'i' } },
-          { name: { $regex: options.search, $options: 'i' } },
-        ],
+        $or: [{ title: safeSearch }, { name: safeSearch }],
         deleted_at: null,
       })
         .select('_id')

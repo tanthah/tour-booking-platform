@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { BarChart3 } from 'lucide-react';
 
 function formatVnd(amount) {
-  return `${new Intl.NumberFormat('vi-VN').format(Math.round(Number(amount) || 0))} ₫`;
+  return `${new Intl.NumberFormat('vi-VN').format(Math.round(Number(amount) || 0))} đ`;
 }
 
 function formatCompactVnd(amount) {
@@ -46,7 +46,12 @@ export default function RevenueChart({ data, loading }) {
           <div className="d-flex align-items-center gap-2">
             <div
               className="rounded-3 d-flex align-items-center justify-content-center"
-              style={{ width: 36, height: 36, backgroundColor: '#fff7ed', color: '#ea580c' }}
+              style={{
+                width: 36,
+                height: 36,
+                backgroundColor: 'var(--admin-accent-soft)',
+                color: 'var(--admin-accent)',
+              }}
             >
               <BarChart3 size={18} />
             </div>
@@ -95,7 +100,7 @@ export default function RevenueChart({ data, loading }) {
                       y1={y}
                       x2={minWidth - paddingRight}
                       y2={y}
-                      stroke="#e2e8f0"
+                      stroke="var(--admin-border)"
                       strokeDasharray={ratio === 0 ? undefined : '4 4'}
                     />
                     <text
@@ -103,7 +108,7 @@ export default function RevenueChart({ data, loading }) {
                       y={y + 4}
                       textAnchor="end"
                       fontSize="11"
-                      fill="#64748b"
+                      fill="var(--admin-muted)"
                     >
                       {formatCompactVnd(value)}
                     </text>
@@ -142,7 +147,7 @@ export default function RevenueChart({ data, loading }) {
                       width={barWidth}
                       height={barHeight}
                       rx={4}
-                      fill={isHovered ? '#c2410c' : '#ea580c'}
+                      fill={isHovered ? 'var(--admin-accent-hover)' : 'var(--admin-accent)'}
                     >
                       <title>{`${item.label}: ${formatVnd(item.net_revenue)} (${item.order_count} đơn)`}</title>
                     </rect>
@@ -152,7 +157,7 @@ export default function RevenueChart({ data, loading }) {
                         y={chartHeight - 10}
                         textAnchor="middle"
                         fontSize="11"
-                        fill={isHovered ? '#0f172a' : '#64748b'}
+                        fill={isHovered ? 'var(--admin-text)' : 'var(--admin-muted)'}
                         fontWeight={isHovered ? '700' : '400'}
                       >
                         {item.label}

@@ -25,21 +25,19 @@ const TAB_ITEMS = [
  */
 export default function ProfileTabsNav({ activeTab, unreadCount = 0, onSelectTab, onLogout }) {
   return (
-    <Nav variant="pills" className="flex-column gap-1" activeKey={activeTab} onSelect={onSelectTab}>
+    <Nav
+      variant="pills"
+      className="user-sidebar-nav flex-column"
+      activeKey={activeTab}
+      onSelect={onSelectTab}
+    >
       {TAB_ITEMS.map(({ key, label, icon: Icon, showUnread }) => {
         const isActive = activeTab === key;
         return (
           <Nav.Item key={key}>
             <Nav.Link
               eventKey={key}
-              className="d-flex align-items-center justify-content-between py-2 px-3 rounded-3"
-              style={{
-                backgroundColor: isActive ? '#eff6ff' : 'transparent',
-                color: isActive ? '#0066cc' : '#475569',
-                fontWeight: isActive ? 600 : 500,
-                fontSize: '14.5px',
-                cursor: 'pointer',
-              }}
+              className={`d-flex align-items-center justify-content-between ${isActive ? 'active' : ''}`}
             >
               <span className="d-flex align-items-center gap-2">
                 <Icon size={18} /> {label}
@@ -47,12 +45,12 @@ export default function ProfileTabsNav({ activeTab, unreadCount = 0, onSelectTab
               {showUnread && unreadCount > 0 && (
                 <span
                   style={{
-                    backgroundColor: '#ef4444',
-                    color: '#fff',
+                    backgroundColor: isActive ? 'var(--cust-surface)' : 'var(--cust-danger)',
+                    color: isActive ? 'var(--cust-primary)' : 'var(--cust-on-primary)',
                     fontSize: '11px',
                     fontWeight: 700,
                     padding: '2px 7px',
-                    borderRadius: '999px',
+                    borderRadius: 'var(--cust-radius-full)',
                   }}
                 >
                   {unreadCount > 99 ? '99+' : unreadCount}
@@ -66,11 +64,7 @@ export default function ProfileTabsNav({ activeTab, unreadCount = 0, onSelectTab
       <hr className="my-2 border-light" />
 
       <Nav.Item>
-        <Nav.Link
-          onClick={onLogout}
-          className="d-flex align-items-center gap-2 py-2 px-3 rounded-3 text-danger"
-          style={{ fontWeight: 500, fontSize: '14.5px', cursor: 'pointer' }}
-        >
+        <Nav.Link onClick={onLogout} className="nav-link-logout d-flex align-items-center gap-2">
           <LogOut size={18} /> Đăng xuất
         </Nav.Link>
       </Nav.Item>

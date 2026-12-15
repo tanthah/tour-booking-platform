@@ -104,4 +104,13 @@ router.get(
   adminEmailsController.listDeliveryLogs
 );
 
+// 10. Danh sách khách hàng đăng ký nhận bản tin từ Footer
+router.get(
+  '/subscribers',
+  requirePermission(PERMISSIONS.EMAIL_VIEW),
+  paginationQueryValidation,
+  validate,
+  adminEmailsController.listSubscribers
+);
+
 module.exports = router;

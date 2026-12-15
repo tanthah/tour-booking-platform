@@ -7,7 +7,13 @@ import { setCustomerSession } from '../../../shared/constants/storageKeys';
  * LoginForm Component - Form Đăng nhập dành riêng cho Website Khách hàng.
  * Lưu phiên độc lập vào `tourgo_customer_*`, không ghi đè hoặc chuyển hướng lẫn phiên Admin (CRIT-02).
  */
-const LoginForm = ({ onSwitchToRegister, onSwitchToForgot, onLoginSuccess, onClose }) => {
+const LoginForm = ({
+  onSwitchToRegister,
+  onSwitchToForgot,
+  onSwitchToOtp,
+  onLoginSuccess,
+  onClose,
+}) => {
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -16,6 +22,7 @@ const LoginForm = ({ onSwitchToRegister, onSwitchToForgot, onLoginSuccess, onClo
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
 
   const handleChange = (e) => {
@@ -32,6 +39,7 @@ const LoginForm = ({ onSwitchToRegister, onSwitchToForgot, onLoginSuccess, onClo
       });
     }
     if (error) setError('');
+    if (needsVerification) setNeedsVerification(false);
   };
 
   const validateForm = () => {
@@ -48,6 +56,7 @@ const LoginForm = ({ onSwitchToRegister, onSwitchToForgot, onLoginSuccess, onClo
     if (!validateForm()) return;
     setLoading(true);
     setError('');
+    setNeedsVerification(false);
 
     try {
       const response = await authApi.login({
@@ -63,7 +72,11 @@ const LoginForm = ({ onSwitchToRegister, onSwitchToForgot, onLoginSuccess, onClo
       }
       onClose();
     } catch (err) {
-      setError(err.message || 'Đăng nhập thất bại. Vui lòng thử lại.');
+      const msg = err.message || 'Đăng nhập thất bại. Vui lòng thử lại.';
+      setError(msg);
+      if (msg.toLowerCase().includes('chưa được xác thực')) {
+        setNeedsVerification(true);
+      }
     } finally {
       setLoading(false);
     }
@@ -79,7 +92,18 @@ const LoginForm = ({ onSwitchToRegister, onSwitchToForgot, onLoginSuccess, onClo
       {error && (
         <div className="auth-alert error" role="alert">
           <AlertTriangle size={16} aria-hidden="true" />
-          <span>{error}</span>
+          <div className="d-flex flex-column gap-1">
+            <span>{error}</span>
+            {needsVerification && onSwitchToOtp && formData.email.trim() && (
+              <button
+                type="button"
+                className="auth-link text-start p-0"
+                onClick={() => onSwitchToOtp(formData.email.trim())}
+              >
+                Xác thực OTP ngay
+              </button>
+            )}
+          </div>
         </div>
       )}
 

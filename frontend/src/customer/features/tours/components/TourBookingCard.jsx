@@ -193,7 +193,13 @@ const TourBookingCard = ({
             {selectedIsFull && <Ban size={14} className="text-danger flex-shrink-0" />}
             <span
               style={{
-                color: selectedIsFull ? '#dc2626' : selectedIsLowSeat ? '#c2410c' : selectedIsBookable ? '#16a34a' : '#64748b',
+                color: selectedIsFull
+                  ? 'var(--cust-danger)'
+                  : selectedIsLowSeat
+                    ? 'var(--cust-primary-hover)'
+                    : selectedIsBookable
+                      ? 'var(--cust-success)'
+                      : 'var(--cust-muted)',
                 fontWeight: 600,
               }}
             >

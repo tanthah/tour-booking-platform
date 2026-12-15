@@ -46,6 +46,7 @@ const AuthModal = ({ isOpen, currentView, sharedEmail, onClose, onSwitchView, on
           <LoginForm
             onSwitchToRegister={() => onSwitchView('register')}
             onSwitchToForgot={() => onSwitchView('forgot')}
+            onSwitchToOtp={(email) => onSwitchView('otp', email)}
             onLoginSuccess={onLoginSuccess}
             onClose={onClose}
           />

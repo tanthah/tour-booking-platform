@@ -275,6 +275,10 @@ const listToursValidation = [
     .optional({ values: 'falsy' })
     .matches(/^\d{4}-\d{2}-\d{2}$/).withMessage('Ngày khởi hành phải theo định dạng YYYY-MM-DD'),
 
+  query('min_slots')
+    .optional({ values: 'falsy' })
+    .isInt({ min: 1, max: 100 }).withMessage('Số chỗ tối thiểu phải là số nguyên >= 1'),
+
   query('sort')
     .optional()
     .isIn(['price_asc', 'price_desc', 'newest', 'popular', 'departure_date_asc'])

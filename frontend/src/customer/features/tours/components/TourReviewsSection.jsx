@@ -123,7 +123,7 @@ const TourReviewsSection = ({
     <div className="tour-tab-content-card">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
-          <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#1e293b', margin: 0 }}>
+          <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--cust-text)', margin: 0 }}>
             Đánh giá của khách hàng
           </h3>
           <div className="text-muted mt-1" style={{ fontSize: '12.5px' }}>
@@ -153,8 +153,8 @@ const TourReviewsSection = ({
                         key={s}
                         size={20}
                         style={{
-                          fill: filled ? '#f59e0b' : 'none',
-                          color: filled ? '#f59e0b' : '#cbd5e1',
+                          fill: filled ? 'var(--cust-star)' : 'none',
+                          color: filled ? 'var(--cust-star)' : 'var(--cust-border-strong)',
                         }}
                       />
                     );
@@ -183,10 +183,10 @@ const TourReviewsSection = ({
                 const percent = totalReviews > 0 ? Math.round((count / totalReviews) * 100) : 0;
                 return (
                   <div key={starLevel} className="d-flex align-items-center gap-2" style={{ fontSize: '13px' }}>
-                    <span className="text-nowrap fw-semibold" style={{ width: '42px', color: '#334155' }}>
-                      {starLevel} <Star size={12} style={{ fill: '#f59e0b', color: '#f59e0b', marginTop: '-2px' }} />
+                    <span className="text-nowrap fw-semibold" style={{ width: '42px', color: 'var(--cust-text-secondary)' }}>
+                      {starLevel} <Star size={12} style={{ fill: 'var(--cust-star)', color: 'var(--cust-star)', marginTop: '-2px' }} />
                     </span>
-                    <div className="progress flex-grow-1" style={{ height: '8px', backgroundColor: '#e2e8f0' }}>
+                    <div className="progress flex-grow-1" style={{ height: '8px', backgroundColor: 'var(--cust-border)' }}>
                       <div
                         className="progress-bar bg-warning"
                         role="progressbar"
@@ -234,7 +234,7 @@ const TourReviewsSection = ({
 
       {/* Form gửi đánh giá */}
       <div className="p-3 border rounded-3 mb-4 bg-light">
-        <h4 style={{ fontSize: '15px', fontWeight: 700, color: '#1e293b', marginBottom: '12px' }}>
+        <h4 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--cust-text)', marginBottom: '12px' }}>
           Viết đánh giá của bạn
         </h4>
         {!getCustomerToken() ? (
@@ -287,8 +287,8 @@ const TourReviewsSection = ({
                       <Star
                         size={22}
                         style={{
-                          fill: active ? '#f59e0b' : 'none',
-                          color: active ? '#f59e0b' : '#cbd5e1',
+                          fill: active ? 'var(--cust-star)' : 'none',
+                          color: active ? 'var(--cust-star)' : 'var(--cust-border-strong)',
                           cursor: 'pointer',
                         }}
                       />

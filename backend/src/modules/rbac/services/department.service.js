@@ -4,6 +4,7 @@ const User = require('../../auth/models/user.model');
 const auditLogService = require('../../audit/services/auditLog.service');
 const departmentCeilingService = require('./department-ceiling.service');
 const { AUTH_ERROR_CODES, createAuthError } = require('../../../common/constants/error-codes');
+const { buildSafeRegex } = require('../../../common/utils/regex.util');
 
 class DepartmentService {
   /**
@@ -14,8 +15,8 @@ class DepartmentService {
     if (is_active !== undefined && is_active !== '') {
       filter.is_active = is_active === true || is_active === 'true';
     }
-    if (search && search.trim()) {
-      const regex = new RegExp(search.trim(), 'i');
+    const regex = buildSafeRegex(search, 'i');
+    if (regex) {
       filter.$or = [{ name: regex }, { code: regex }, { description: regex }];
     }
 

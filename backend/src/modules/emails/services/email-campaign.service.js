@@ -394,7 +394,12 @@ async function createCampaign({ actor, payload, ip = '', userAgent = '' }) {
               ? filterCriteria.orderStatuses
               : [],
           }
-        : { manualCount: resolved.total },
+        : sourceType === 'newsletter_subscribers'
+          ? {
+              subscriberSearch: String(filterCriteria?.search || '').trim(),
+              subscriberCount: resolved.total,
+            }
+          : { manualCount: resolved.total },
     excludedRefs: Array.isArray(excludedRefs)
       ? excludedRefs.map((r) => String(r || '').trim().toLowerCase()).filter(Boolean)
       : [],
