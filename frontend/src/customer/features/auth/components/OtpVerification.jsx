@@ -54,6 +54,35 @@ const OtpVerification = ({ email, onVerifySuccess, onSwitchToLogin }) => {
     return `${m}:${s.toString().padStart(2, '0')}`;
   };
 
+  // Gọi API xác thực OTP
+  const handleVerify = useCallback(
+    async (otpCode) => {
+      setLoading(true);
+      setError('');
+      setSuccess('');
+
+      try {
+        await userService.verifyOtp({ email, otp: otpCode });
+
+        setVerified(true);
+        setSuccess('Xác thực thành công! Đang chuyển sang đăng nhập...');
+
+        // Delay 1.5s rồi chuyển sang form login
+        setTimeout(() => {
+          onVerifySuccess();
+        }, 1500);
+      } catch (err) {
+        setError(err.message || 'Xác thực OTP thất bại. Vui lòng thử lại.');
+        // Clear OTP và focus ô đầu
+        setOtp(['', '', '', '', '', '']);
+        inputRefs.current[0]?.focus();
+      } finally {
+        setLoading(false);
+      }
+    },
+    [email, onVerifySuccess]
+  );
+
   // Xử lý khi nhập số vào 1 ô
   const handleChange = (index, value) => {
     // Chỉ cho phép nhập số
@@ -95,49 +124,26 @@ const OtpVerification = ({ email, onVerifySuccess, onSwitchToLogin }) => {
   };
 
   // Xử lý Paste chuỗi 6 số
-  const handlePaste = useCallback((e) => {
-    e.preventDefault();
-    const pastedData = e.clipboardData.getData('text').trim();
+  const handlePaste = useCallback(
+    (e) => {
+      e.preventDefault();
+      const pastedData = e.clipboardData.getData('text').trim();
 
-    // Kiểm tra là chuỗi 6 chữ số
-    if (/^\d{6}$/.test(pastedData)) {
-      const digits = pastedData.split('');
-      setOtp(digits);
-      setError('');
+      // Kiểm tra là chuỗi 6 chữ số
+      if (/^\d{6}$/.test(pastedData)) {
+        const digits = pastedData.split('');
+        setOtp(digits);
+        setError('');
 
-      // Focus ô cuối cùng
-      inputRefs.current[5].focus();
+        // Focus ô cuối cùng
+        inputRefs.current[5].focus();
 
-      // Tự động submit
-      handleVerify(pastedData);
-    }
-  }, []);
-
-  // Gọi API xác thực OTP
-  const handleVerify = async (otpCode) => {
-    setLoading(true);
-    setError('');
-    setSuccess('');
-
-    try {
-      await userService.verifyOtp({ email, otp: otpCode });
-
-      setVerified(true);
-      setSuccess('Xác thực thành công! Đang chuyển sang đăng nhập...');
-
-      // Delay 1.5s rồi chuyển sang form login
-      setTimeout(() => {
-        onVerifySuccess();
-      }, 1500);
-    } catch (err) {
-      setError(err.message || 'Xác thực OTP thất bại. Vui lòng thử lại.');
-      // Clear OTP và focus ô đầu
-      setOtp(['', '', '', '', '', '']);
-      inputRefs.current[0]?.focus();
-    } finally {
-      setLoading(false);
-    }
-  };
+        // Tự động submit
+        handleVerify(pastedData);
+      }
+    },
+    [handleVerify]
+  );
 
   // Form submit thủ công (khi bấm nút)
   const handleSubmit = (e) => {

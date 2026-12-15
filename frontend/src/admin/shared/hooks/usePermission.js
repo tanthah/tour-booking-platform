@@ -1,6 +1,8 @@
 import { useContext, useCallback } from 'react';
 import { AuthContext } from '../../app/providers';
 
+const EMPTY_PERMISSIONS = [];
+
 export function usePermission() {
   const ctx = useContext(AuthContext);
   if (!ctx) {
@@ -8,8 +10,10 @@ export function usePermission() {
   }
 
   const { user, loading, permissionNotice, dismissNotice, refreshAuth, updateLocalUser, logout } = ctx;
-  const permissions = Array.isArray(user?.permissions) ? user.permissions : [];
-  const grantablePermissions = Array.isArray(user?.grantable_permissions) ? user.grantable_permissions : [];
+  const permissions = Array.isArray(user?.permissions) ? user.permissions : EMPTY_PERMISSIONS;
+  const grantablePermissions = Array.isArray(user?.grantable_permissions)
+    ? user.grantable_permissions
+    : EMPTY_PERMISSIONS;
   const isAdmin = user?.role?.code === 'admin';
   const isHead = user?.position === 'HEAD';
 

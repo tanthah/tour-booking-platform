@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Container, Accordion, Form, InputGroup, Button } from 'react-bootstrap';
 import { Search, HelpCircle } from 'lucide-react';
 import supportService from '../api/support.api';
@@ -23,7 +23,13 @@ const FaqPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const fetchFaqs = async (cat = category, q = search) => {
+  const searchRef = useRef(search);
+
+  useEffect(() => {
+    searchRef.current = search;
+  }, [search]);
+
+  const fetchFaqs = useCallback(async (cat, q) => {
     setLoading(true);
     setError('');
     try {
@@ -34,11 +40,11 @@ const FaqPage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchFaqs(category, search);
-  }, [category]);
+    fetchFaqs(category, searchRef.current);
+  }, [category, fetchFaqs]);
 
   const handleSearch = (e) => {
     e.preventDefault();

@@ -175,7 +175,7 @@ const TourDetailPage = () => {
                 setSelectedDeparture={setSelectedDeparture}
                 adults={adults}
                 setAdults={setAdults}
-                children={childrenCount}
+                childrenCount={childrenCount}
                 setChildren={setChildrenCount}
                 babies={babies}
                 setBabies={setBabies}

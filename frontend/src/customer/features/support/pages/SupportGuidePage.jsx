@@ -28,8 +28,8 @@ const SupportGuidePage = () => {
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
-    if (tabParam && TAB_TO_SLUG[tabParam] && tabParam !== activeTab) {
-      setActiveTab(tabParam);
+    if (tabParam && TAB_TO_SLUG[tabParam]) {
+      setActiveTab((prev) => (tabParam !== prev ? tabParam : prev));
     }
   }, [searchParams]);
 

@@ -45,7 +45,7 @@ const TourBookingCard = ({
   setSelectedDeparture,
   adults,
   setAdults,
-  children,
+  childrenCount,
   setChildren,
   babies,
   setBabies,
@@ -268,10 +268,10 @@ const TourBookingCard = ({
           {
             key: 'child',
             label: 'Trẻ em',
-            qty: children,
+            qty: childrenCount,
             price: childPrice,
-            onDec: () => setChildren(Math.max(0, children - 1)),
-            onInc: () => { if (canAddPassenger) setChildren(children + 1); },
+            onDec: () => setChildren(Math.max(0, childrenCount - 1)),
+            onInc: () => { if (canAddPassenger) setChildren(childrenCount + 1); },
             min: 0,
           },
           {
