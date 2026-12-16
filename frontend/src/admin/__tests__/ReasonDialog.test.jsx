@@ -122,4 +122,28 @@ describe('ConfirmDialog, PromptDialog & ReasonDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Đóng thông báo' }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
+
+  it('renders ConfirmDialog with wider confirm layout and highlights percentages and VND amounts', () => {
+    render(
+      <ConfirmDialog
+        show={true}
+        title="Phê duyệt hủy tour"
+        message="Phê duyệt hủy đơn hàng này với phí 3% (hoàn 2.885.750 đ)? Chỗ ngồi sẽ được giải phóng ngay."
+        confirmText="Phê duyệt hủy"
+        variant="primary"
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+      />
+    );
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveClass('admin-root', 'admin-modal', 'admin-confirm-modal');
+    expect(dialog.querySelector('.admin-confirm-modal-dialog')).not.toBeNull();
+    expect(dialog.querySelector('.modal-sm')).toBeNull();
+
+    const highlights = Array.from(dialog.querySelectorAll('.admin-dialog-highlight')).map(
+      (el) => el.textContent
+    );
+    expect(highlights).toEqual(['3%', '2.885.750 đ']);
+  });
 });

@@ -11,6 +11,8 @@ import EmptyState from '../../../shared/components/EmptyState';
 import ErrorState from '../../../shared/components/ErrorState';
 import '../../../styles/tour.css';
 
+const PROMOTION_TOURS_PAGE_SIZE = 8;
+
 /**
  * PromotionPage Component - Trang danh sách các Tour Ưu Đãi & Khuyến Mãi
  * Tải dữ liệu từ Backend API (/api/tours/public) và lọc các tour giảm giá, flash sale
@@ -21,6 +23,7 @@ const PromotionPage = () => {
   const [error, setError] = useState(null);
   const [activeCategory, setActiveCategory] = useState('ALL');
   const [activeSort, setActiveSort] = useState('discount_desc');
+  const [visibleCount, setVisibleCount] = useState(PROMOTION_TOURS_PAGE_SIZE);
 
   // Lấy dữ liệu tour từ API backend giữ nguyên
   const fetchPromotionTours = useCallback(async () => {
@@ -31,13 +34,14 @@ const PromotionPage = () => {
       // Gọi API danh sách public của Backend
       const res = await axiosClient.get('/tours/public', {
         params: {
-          limit: 36,
+          limit: 100,
           sort: 'newest',
         },
       });
 
       const allTours = res?.data?.tours || [];
       setTours(allTours);
+      setVisibleCount(PROMOTION_TOURS_PAGE_SIZE);
     } catch (err) {
       console.error('Lỗi khi tải danh sách tour ưu đãi:', err);
       setError('Không thể tải danh sách ưu đãi. Vui lòng thử lại sau.');
@@ -86,6 +90,23 @@ const PromotionPage = () => {
       return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
     });
 
+  const visibleTours = filteredTours.slice(0, visibleCount);
+  const remainingToursCount = filteredTours.length - visibleTours.length;
+
+  const handleCategoryChange = (category) => {
+    setActiveCategory(category);
+    setVisibleCount(PROMOTION_TOURS_PAGE_SIZE);
+  };
+
+  const handleSortChange = (sortKey) => {
+    setActiveSort(sortKey);
+    setVisibleCount(PROMOTION_TOURS_PAGE_SIZE);
+  };
+
+  const handleLoadMore = () => {
+    setVisibleCount((prev) => prev + PROMOTION_TOURS_PAGE_SIZE);
+  };
+
   return (
     <div style={{ backgroundColor: 'var(--cust-bg-page)', minHeight: '100vh', paddingTop: '16px', paddingBottom: '70px' }}>
       <CustomerBreadcrumb boxed items={[{ label: 'Ưu đãi' }]} />
@@ -132,7 +153,7 @@ const PromotionPage = () => {
                 variant={activeCategory === 'ALL' ? 'primary' : 'outline-secondary'}
                 size="sm"
                 className="fw-semibold"
-                onClick={() => setActiveCategory('ALL')}
+                onClick={() => handleCategoryChange('ALL')}
               >
                 Tất cả ưu đãi ({tours.length})
               </Button>
@@ -140,7 +161,7 @@ const PromotionPage = () => {
                 variant={activeCategory === 'DOMESTIC' ? 'primary' : 'outline-secondary'}
                 size="sm"
                 className="fw-semibold"
-                onClick={() => setActiveCategory('DOMESTIC')}
+                onClick={() => handleCategoryChange('DOMESTIC')}
               >
                 Tour trong nước
               </Button>
@@ -148,7 +169,7 @@ const PromotionPage = () => {
                 variant={activeCategory === 'INTERNATIONAL' ? 'primary' : 'outline-secondary'}
                 size="sm"
                 className="fw-semibold"
-                onClick={() => setActiveCategory('INTERNATIONAL')}
+                onClick={() => handleCategoryChange('INTERNATIONAL')}
               >
                 Tour nước ngoài
               </Button>
@@ -163,7 +184,7 @@ const PromotionPage = () => {
                 <button
                   type="button"
                   className={`tour-sort-btn d-inline-flex align-items-center gap-1 ${activeSort === 'discount_desc' ? 'active' : ''}`}
-                  onClick={() => setActiveSort('discount_desc')}
+                  onClick={() => handleSortChange('discount_desc')}
                 >
                   <Percent size={13} aria-hidden="true" />
                   <span>Giảm nhiều nhất</span>
@@ -171,7 +192,7 @@ const PromotionPage = () => {
                 <button
                   type="button"
                   className={`tour-sort-btn d-inline-flex align-items-center gap-1 ${activeSort === 'price_asc' ? 'active' : ''}`}
-                  onClick={() => setActiveSort('price_asc')}
+                  onClick={() => handleSortChange('price_asc')}
                 >
                   <ArrowUpRight size={13} aria-hidden="true" />
                   <span>Giá tăng dần</span>
@@ -179,7 +200,7 @@ const PromotionPage = () => {
                 <button
                   type="button"
                   className={`tour-sort-btn d-inline-flex align-items-center gap-1 ${activeSort === 'price_desc' ? 'active' : ''}`}
-                  onClick={() => setActiveSort('price_desc')}
+                  onClick={() => handleSortChange('price_desc')}
                 >
                   <ArrowDownRight size={13} aria-hidden="true" />
                   <span>Giá giảm dần</span>
@@ -194,20 +215,30 @@ const PromotionPage = () => {
           ) : error ? (
             <ErrorState title="Không thể tải danh sách ưu đãi" message={error} onRetry={fetchPromotionTours} />
           ) : filteredTours.length > 0 ? (
-            <Row className="gy-4">
-              {filteredTours.map((tour) => (
-                <Col key={tour._id || tour.id} lg={3} md={6} xs={12}>
-                  <TourCard
-                    tour={{
-                      ...tour,
-                      price: tour.sale_price || tour.price,
-                      original_price: tour.original_price,
-                      discount: tour.discount_percent ? `-${tour.discount_percent}%` : '',
-                    }}
-                  />
-                </Col>
-              ))}
-            </Row>
+            <>
+              <Row className="gy-4">
+                {visibleTours.map((tour) => (
+                  <Col key={tour._id || tour.id} lg={3} md={6} xs={12}>
+                    <TourCard tour={tour} />
+                  </Col>
+                ))}
+              </Row>
+
+              {remainingToursCount > 0 && (
+                <div className="tour-load-more-wrap">
+                  <button
+                    type="button"
+                    className="tour-load-more-btn"
+                    onClick={handleLoadMore}
+                  >
+                    <span>Xem thêm tour</span>
+                    <span className="tour-load-more-count">
+                      (còn {remainingToursCount} tour)
+                    </span>
+                  </button>
+                </div>
+              )}
+            </>
           ) : (
             <EmptyState
               icon={<Gift size={40} />}
