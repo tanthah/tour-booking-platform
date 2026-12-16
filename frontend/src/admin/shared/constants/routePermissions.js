@@ -240,7 +240,7 @@ export const SIDEBAR_MENU_ITEMS = [
   },
   {
     key: 'banners',
-    label: 'Banner Trang Chủ',
+    label: 'Quản lý Banner',
     to: '/admin/homepage/banners',
     icon: 'Image',
     required: ROUTE_PERMISSIONS.settings,

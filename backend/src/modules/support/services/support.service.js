@@ -106,7 +106,9 @@ const updateAdminPage = async (slug, payload, userId) => {
       updated_by: userId || null,
     },
     { new: true, runValidators: true }
-  );
+  )
+    .populate('updated_by', 'full_name email')
+    .lean();
   return page;
 };
 
@@ -158,7 +160,9 @@ const updateAdminContact = async (id, payload, userId) => {
   const update = { updated_by: userId || null };
   if (payload.status !== undefined) update.status = payload.status;
   if (payload.admin_note !== undefined) update.admin_note = payload.admin_note;
-  return ContactMessage.findByIdAndUpdate(id, update, { new: true, runValidators: true });
+  return ContactMessage.findByIdAndUpdate(id, update, { new: true, runValidators: true })
+    .populate('updated_by', 'full_name email')
+    .lean();
 };
 
 module.exports = {

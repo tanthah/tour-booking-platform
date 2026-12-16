@@ -35,8 +35,8 @@ export default function CustomerRouter({ user, setUser, settings }) {
       <Route path="/gioi-thieu" element={<AboutPage />} />
       <Route path="/dieu-khoan" element={<LegalPage defaultTab="terms" />} />
       <Route path="/chinh-sach-bao-mat" element={<LegalPage defaultTab="privacy" />} />
-      <Route path="/cau-hoi-thuong-gap" element={<FaqPage />} />
-      <Route path="/ho-tro" element={<SupportGuidePage />} />
+      <Route path="/cau-hoi-thuong-gap" element={<FaqPage settings={settings} />} />
+      <Route path="/ho-tro" element={<SupportGuidePage settings={settings} />} />
       <Route path="/lien-he" element={<ContactPage settings={settings} />} />
       <Route path="/tour/:id" element={<TourDetailPage settings={settings} />} />
       <Route path="/tours/:id" element={<TourDetailPage settings={settings} />} />

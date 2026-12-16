@@ -17,11 +17,11 @@ const useAuthModal = () => {
   const [sharedEmail, setSharedEmail] = useState('');
 
   // Hàm mở Modal với Giao diện (View) được chỉ định
+  // Lưu ý: việc khóa/khôi phục scroll của `document.body` được quản lý tập trung tại `AuthModal.jsx`
+  // để tránh xung đột lưu nhầm `prevOverflow = 'hidden'` làm kẹt thanh cuộn sau khi đóng modal.
   const openModal = useCallback((view = 'login') => {
     setCurrentView(view);
     setIsOpen(true);
-    // Vô hiệu hóa thanh cuộn (Scrollbar) của trang khi Modal đang hiển thị
-    document.body.style.overflow = 'hidden';
   }, []);
 
   // Hàm đóng Modal và reset các State liên quan về mặc định
@@ -29,8 +29,6 @@ const useAuthModal = () => {
     setIsOpen(false);
     setCurrentView('login');
     setSharedEmail('');
-    // Khôi phục trạng thái thanh cuộn (Scrollbar) của trang
-    document.body.style.overflow = '';
   }, []);
 
   // Hàm chuyển đổi linh hoạt giữa các View màn hình trong Modal

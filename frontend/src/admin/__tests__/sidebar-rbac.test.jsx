@@ -91,6 +91,10 @@ describe('Sidebar 8 nhóm × Ma trận RBAC (seedAuthorization.js)', () => {
     ]);
     expect(screen.getAllByRole('link')).toHaveLength(26);
     expect(screen.getByRole('link', { name: 'Quản lý Email' })).toHaveAttribute('href', '/admin/emails');
+    expect(screen.getByRole('link', { name: 'Quản lý Banner' })).toHaveAttribute(
+      'href',
+      '/admin/homepage/banners'
+    );
   });
 
   it('Staff with email.view sees system group and Quản lý Email link', () => {

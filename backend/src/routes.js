@@ -23,6 +23,7 @@ const souvenirRoutes = require('./modules/albums/routes');
 const notificationRoutes = require('./modules/notifications/routes/notifications.routes');
 const wishlistRoutes = require('./modules/wishlist/routes/customer-wishlist.routes');
 const homeBannerRoutes = require('./modules/home/routes/home-banner.routes');
+const pageBannerRoutes = require('./modules/home/routes/page-banner.routes');
 const featuredDestinationRoutes = require('./modules/home/routes/featured-destination.routes');
 const supportRoutes = require('./modules/support/routes');
 const customerNewsletterRoutes = require('./modules/emails/routes/customer-newsletter.routes');
@@ -87,8 +88,9 @@ router.use('/notifications', notificationRoutes);
 // Đăng ký API danh sách tour yêu thích của khách hàng
 router.use('/wishlist', wishlistRoutes);
 
-// Đăng ký API quản lý Banner trượt & Danh mục điểm đến Trang chủ
+// Đăng ký API quản lý Banner trượt, Banner từng trang & Danh mục điểm đến Trang chủ
 router.use('/home-banners', homeBannerRoutes);
+router.use('/page-banners', pageBannerRoutes);
 router.use('/featured-destinations', featuredDestinationRoutes);
 
 // Đăng ký API các trang thông tin, FAQ và Liên hệ hỗ trợ

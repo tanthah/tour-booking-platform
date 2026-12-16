@@ -15,6 +15,9 @@ const newsApi = {
 
   getActiveCategories: () =>
     axiosClient.get('/articles/categories'),
+
+  getPublicNewsBanner: () =>
+    axiosClient.get('/page-banners/public/news').catch(() => null),
 };
 
 export default newsApi;

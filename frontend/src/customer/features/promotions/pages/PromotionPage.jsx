@@ -3,6 +3,7 @@ import { Container, Row, Col, Button } from 'react-bootstrap';
 import { Flame, Percent, ArrowUpRight, ArrowDownRight, Gift, Tag } from 'lucide-react';
 import TourCard from '../../tours/components/TourCard';
 import CouponSection from '../components/CouponSection';
+import promotionsApi from '../api/promotions.api';
 import axiosClient from '../../../shared/lib/api-client';
 import CustomerBreadcrumb from '../../../shared/components/CustomerBreadcrumb';
 import StatusBadge from '../../../shared/components/StatusBadge';
@@ -12,6 +13,8 @@ import ErrorState from '../../../shared/components/ErrorState';
 import '../../../styles/tour.css';
 
 const PROMOTION_TOURS_PAGE_SIZE = 8;
+const DEFAULT_PROMOTION_BANNER_URL =
+  'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=1600&auto=format&fit=crop';
 
 /**
  * PromotionPage Component - Trang danh sách các Tour Ưu Đãi & Khuyến Mãi
@@ -24,6 +27,7 @@ const PromotionPage = () => {
   const [activeCategory, setActiveCategory] = useState('ALL');
   const [activeSort, setActiveSort] = useState('discount_desc');
   const [visibleCount, setVisibleCount] = useState(PROMOTION_TOURS_PAGE_SIZE);
+  const [bannerImageUrl, setBannerImageUrl] = useState('');
 
   // Lấy dữ liệu tour từ API backend giữ nguyên
   const fetchPromotionTours = useCallback(async () => {
@@ -53,6 +57,17 @@ const PromotionPage = () => {
   useEffect(() => {
     fetchPromotionTours();
   }, [fetchPromotionTours]);
+
+  useEffect(() => {
+    let active = true;
+    promotionsApi.getPublicPromotionBanner().then((banner) => {
+      if (!active) return;
+      setBannerImageUrl(banner?.image_url?.trim() || DEFAULT_PROMOTION_BANNER_URL);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Lọc và sắp xếp các tour ưu đãi
   const filteredTours = tours
@@ -113,15 +128,13 @@ const PromotionPage = () => {
 
       {/* 1. Header Banner */}
       <section
-        className="tour-page-banner py-5 text-center"
+        className="customer-boxed-banner customer-page-hero-banner text-center"
         style={{
-          backgroundImage: `url('https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=1600&auto=format&fit=crop')`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
+          backgroundImage: bannerImageUrl ? `url('${bannerImageUrl}')` : undefined,
         }}
       >
-        <div className="tour-page-banner-overlay" />
-        <Container style={{ position: 'relative', zIndex: 2 }}>
+        <div className="customer-page-hero-banner__overlay" aria-hidden="true" />
+        <Container className="position-relative" style={{ zIndex: 2 }}>
           <div className="d-flex justify-content-center mb-2">
             <StatusBadge tone="primary" icon={<Flame size={14} aria-hidden="true" />}>
               Khuyến mãi nổi bật

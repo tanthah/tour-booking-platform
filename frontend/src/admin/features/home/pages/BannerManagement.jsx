@@ -1,362 +1,243 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Form, Row, Col } from 'react-bootstrap';
-import { Plus, Edit2, Trash2, RefreshCw, Eye, EyeOff } from 'lucide-react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { Plus, RefreshCw, Home, Tag, Newspaper } from 'lucide-react';
 import homeApi from '../api/home.api';
-import { parseAdminError, getErrorMessage } from '../../../shared/lib/error-handler';
+import { parseAdminError } from '../../../shared/lib/error-handler';
 import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
-import {
-  AdminPageHeader,
-  AdminDataTable,
-  ActionButtons,
-  AdminModal,
-  ConfirmDialog,
-  GlobalAlert,
-  ImageUploader,
-  StatusBadge,
-} from '../../../shared/components';
+import { AdminPageHeader, AdminSummaryCards } from '../../../shared/components';
+import HomeBannersTab from '../components/HomeBannersTab';
+import SinglePageBannerTab from '../components/SinglePageBannerTab';
 
-const MAX_BANNERS = 8;
+const MAX_HOME_BANNERS = 8;
 
-const INITIAL_FORM = {
-  image_url: '',
-  image_public_id: '',
-  sort_order: 0,
-  is_active: true,
+const BANNER_TABS = [
+  { key: 'home', label: 'Trang chủ (Nhiều ảnh)' },
+  { key: 'promotions', label: 'Ưu đãi / Khuyến mãi (1 ảnh)' },
+  { key: 'news', label: 'Tin tức (1 ảnh)' },
+];
+
+const SINGLE_PAGE_CONFIGS = {
+  promotions: {
+    key: 'promotions',
+    label: 'Trang Ưu đãi / Khuyến mãi',
+    title: 'Banner Trang Ưu đãi / Khuyến mãi',
+    route: '/uu-dai, /khuyen-mai',
+    previewTitle: 'Chương trình ưu đãi đặc biệt',
+    previewSubtitle: 'Hiển thị ở đầu trang Ưu đãi / Khuyến mãi',
+  },
+  news: {
+    key: 'news',
+    label: 'Trang Tin tức',
+    title: 'Banner Trang Tin tức',
+    route: '/tin-tuc',
+    previewTitle: 'Khám phá & trải nghiệm cùng TourGo',
+    previewSubtitle: 'Hiển thị ở đầu trang Tin tức du lịch',
+  },
 };
 
 /**
- * BannerManagement — Quản lý danh sách ảnh Banner trình chiếu trên Trang Chủ.
+ * BannerManagement — Quản lý Banner đầu trang website khách hàng theo từng trang.
+ * - Trang chủ: Carousel nhiều ảnh (tối đa 8 ảnh)
+ * - Trang Ưu đãi / Khuyến mãi: 1 ảnh banner
+ * - Trang Tin tức: 1 ảnh banner
  */
 function BannerManagement() {
-  const { showSuccess, showWarning, showError } = useAdminFeedback();
+  const { showWarning } = useAdminFeedback();
 
-  const [banners, setBanners] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [activeTab, setActiveTab] = useState('home');
 
-  const [showModal, setShowModal] = useState(false);
-  const [editingBanner, setEditingBanner] = useState(null);
-  const [formData, setFormData] = useState(INITIAL_FORM);
-  const [modalError, setModalError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [homeBanners, setHomeBanners] = useState([]);
+  const [homeLoading, setHomeLoading] = useState(true);
+  const [homeError, setHomeError] = useState(null);
+  const [homeModalState, setHomeModalState] = useState({ open: false, banner: null, nonce: 0 });
 
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [deleting, setDeleting] = useState(false);
+  const [pageBanners, setPageBanners] = useState([]);
+  const [pageLoading, setPageLoading] = useState(true);
+  const [pageError, setPageError] = useState(null);
 
-  const fetchBanners = useCallback(async () => {
+  const fetchHomeBanners = useCallback(async () => {
     try {
-      setLoading(true);
-      setError(null);
+      setHomeLoading(true);
+      setHomeError(null);
       const res = await homeApi.getBanners();
-      setBanners(Array.isArray(res?.data) ? res.data : []);
+      setHomeBanners(Array.isArray(res?.data) ? res.data : []);
     } catch (err) {
-      setError(parseAdminError(err, 'Không thể tải danh sách ảnh banner'));
+      setHomeError(parseAdminError(err, 'Không thể tải danh sách ảnh banner trang chủ'));
     } finally {
-      setLoading(false);
+      setHomeLoading(false);
     }
   }, []);
 
+  const fetchPageBanners = useCallback(async () => {
+    try {
+      setPageLoading(true);
+      setPageError(null);
+      const res = await homeApi.getPageBanners();
+      setPageBanners(Array.isArray(res?.data) ? res.data : []);
+    } catch (err) {
+      setPageError(parseAdminError(err, 'Không thể tải cấu hình banner các trang'));
+    } finally {
+      setPageLoading(false);
+    }
+  }, []);
+
+  const fetchAll = useCallback(() => {
+    fetchHomeBanners();
+    fetchPageBanners();
+  }, [fetchHomeBanners, fetchPageBanners]);
+
   useEffect(() => {
-    fetchBanners();
-  }, [fetchBanners]);
+    fetchAll();
+  }, [fetchAll]);
 
-  const openCreateModal = () => {
-    if (banners.length >= MAX_BANNERS) {
-      showWarning(`Hệ thống chỉ cho phép tối đa ${MAX_BANNERS} ảnh banner trang chủ.`);
+  const pageBannersByKey = useMemo(() => {
+    const map = {};
+    for (const item of pageBanners) {
+      if (item?.page_key) map[item.page_key] = item;
+    }
+    return map;
+  }, [pageBanners]);
+
+  const handleOpenCreateHomeModal = () => {
+    if (homeBanners.length >= MAX_HOME_BANNERS) {
+      showWarning(`Hệ thống chỉ cho phép tối đa ${MAX_HOME_BANNERS} ảnh banner trang chủ.`);
       return;
     }
-    setEditingBanner(null);
-    setModalError('');
-    setFormData({ ...INITIAL_FORM, sort_order: banners.length + 1 });
-    setShowModal(true);
+    setHomeModalState((prev) => ({ open: true, banner: null, nonce: prev.nonce + 1 }));
   };
 
-  const openEditModal = (banner) => {
-    setEditingBanner(banner);
-    setModalError('');
-    setFormData({
-      image_url: banner.image_url || '',
-      image_public_id: banner.image_public_id || '',
-      sort_order: banner.sort_order ?? 0,
-      is_active: banner.is_active !== false,
-    });
-    setShowModal(true);
+  const handleOpenEditHomeModal = (banner) => {
+    setHomeModalState((prev) => ({ open: true, banner, nonce: prev.nonce + 1 }));
   };
 
-  const handleCloseModal = () => {
-    if (submitting) return;
-    setShowModal(false);
-    setEditingBanner(null);
-    setModalError('');
+  const handleCloseHomeModal = () => {
+    setHomeModalState((prev) => ({ ...prev, open: false, banner: null }));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setModalError('');
-    if (!formData.image_url) {
-      setModalError('Vui lòng tải lên ảnh banner.');
-      return;
-    }
+  const activeHomeCount = homeBanners.filter((b) => b.is_active !== false).length;
+  const promoBanner = pageBannersByKey.promotions || null;
+  const newsBanner = pageBannersByKey.news || null;
+  const isRefreshing = activeTab === 'home' ? homeLoading : pageLoading;
 
-    try {
-      setSubmitting(true);
-      if (editingBanner) {
-        await homeApi.updateBanner(editingBanner._id, formData);
-        showSuccess('Cập nhật ảnh banner thành công.');
-      } else {
-        await homeApi.createBanner(formData);
-        showSuccess('Thêm ảnh banner mới thành công.');
-      }
-      setShowModal(false);
-      setEditingBanner(null);
-      fetchBanners();
-    } catch (err) {
-      const msg = getErrorMessage(err, 'Có lỗi xảy ra khi lưu ảnh banner');
-      setModalError(msg);
-      showError(msg);
-    } finally {
-      setSubmitting(false);
-    }
+  const describeSingleStatus = (banner) => {
+    if (!banner) return 'Mặc định';
+    return banner.is_active ? 'Đang bật' : 'Đang ẩn';
   };
-
-  const handleToggleActive = async (banner) => {
-    try {
-      await homeApi.updateBanner(banner._id, {
-        is_active: !banner.is_active,
-      });
-      showSuccess(banner.is_active ? 'Đã ẩn ảnh banner.' : 'Đã hiển thị ảnh banner.');
-      fetchBanners();
-    } catch (err) {
-      showError(getErrorMessage(err, 'Không thể cập nhật trạng thái ảnh banner'));
-    }
-  };
-
-  const handleConfirmDelete = async () => {
-    if (!deleteTarget) return;
-    try {
-      setDeleting(true);
-      await homeApi.deleteBanner(deleteTarget._id);
-      showSuccess('Đã xóa ảnh banner.');
-      setDeleteTarget(null);
-      fetchBanners();
-    } catch (err) {
-      showError(getErrorMessage(err, 'Lỗi khi xóa ảnh banner'));
-    } finally {
-      setDeleting(false);
-    }
-  };
-
-  const columns = [
-    {
-      key: 'image',
-      title: 'Ảnh Banner',
-      width: '240px',
-      align: 'center',
-      render: (item) => (
-        <img src={item.image_url} alt="Banner trang chủ" className="admin-thumb-banner" />
-      ),
-    },
-    {
-      key: 'sort_order',
-      title: 'Thứ tự hiển thị',
-      width: '140px',
-      align: 'center',
-      render: (item) => <span className="admin-cell-strong">{item.sort_order ?? 0}</span>,
-    },
-    {
-      key: 'is_active',
-      title: 'Trạng thái',
-      width: '140px',
-      align: 'center',
-      render: (item) => (
-        <StatusBadge
-          label={item.is_active ? 'Đang hiển thị' : 'Đang ẩn'}
-          tone={item.is_active ? 'success' : 'danger'}
-        />
-      ),
-    },
-    {
-      key: 'created_at',
-      title: 'Ngày cập nhật',
-      render: (item) =>
-        item.updated_at || item.created_at
-          ? new Date(item.updated_at || item.created_at).toLocaleDateString('vi-VN')
-          : '-',
-    },
-    {
-      key: 'actions',
-      title: 'Hành động',
-      width: '140px',
-      align: 'center',
-      render: (item) => (
-        <ActionButtons
-          actions={[
-            {
-              key: 'toggle',
-              icon: item.is_active ? EyeOff : Eye,
-              title: item.is_active ? 'Ẩn ảnh banner' : 'Hiển thị ảnh banner',
-              onClick: () => handleToggleActive(item),
-              variant: 'view',
-            },
-            {
-              key: 'edit',
-              icon: Edit2,
-              title: 'Chỉnh sửa ảnh banner',
-              onClick: () => openEditModal(item),
-              variant: 'edit',
-            },
-            {
-              key: 'delete',
-              icon: Trash2,
-              title: 'Xóa ảnh banner',
-              onClick: () => setDeleteTarget(item),
-              variant: 'delete',
-            },
-          ]}
-        />
-      ),
-    },
-  ];
 
   return (
     <div>
       <AdminPageHeader
-        title="Quản lý Ảnh Banner Trang Chủ"
-        subtitle={`Tải lên và sắp xếp danh sách ảnh trình chiếu tự động trên trang chủ (${banners.length}/${MAX_BANNERS} ảnh)`}
+        title="Quản lý Banner"
+        subtitle="Phân chia quản lý banner đầu trang cho Trang chủ (nhiều ảnh) và từng trang nội dung (1 ảnh/trang)"
         actions={
           <>
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={fetchBanners}
-              disabled={loading}
+              onClick={fetchAll}
+              disabled={isRefreshing}
               title="Làm mới danh sách"
             >
-              <RefreshCw size={16} className={loading ? 'spinning' : ''} aria-hidden="true" />
+              <RefreshCw size={16} className={isRefreshing ? 'spinning' : ''} aria-hidden="true" />
               <span>Làm mới</span>
             </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={openCreateModal}
-              disabled={banners.length >= MAX_BANNERS}
-              title={
-                banners.length >= MAX_BANNERS
-                  ? `Đã đạt giới hạn tối đa ${MAX_BANNERS} ảnh`
-                  : 'Thêm ảnh banner mới'
-              }
-            >
-              <Plus size={18} aria-hidden="true" />
-              <span>Thêm Ảnh ({banners.length}/{MAX_BANNERS})</span>
-            </button>
-          </>
-        }
-      />
-
-      <AdminDataTable
-        columns={columns}
-        data={banners}
-        loading={loading}
-        error={error}
-        onRetry={fetchBanners}
-        emptyText="Chưa có ảnh banner nào. Hãy bấm Thêm Ảnh để tải ảnh trình chiếu lên trang chủ."
-      />
-
-      <AdminModal
-        show={showModal}
-        onClose={handleCloseModal}
-        title={editingBanner ? 'Cập nhật Ảnh Banner' : 'Thêm Ảnh Banner mới'}
-        loading={submitting}
-        footer={
-          <>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={handleCloseModal}
-              disabled={submitting}
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              form="banner-modal-form"
-              className="btn btn-primary"
-              disabled={submitting}
-            >
-              {submitting ? 'Đang lưu...' : editingBanner ? 'Lưu thay đổi' : 'Thêm Ảnh'}
-            </button>
-          </>
-        }
-      >
-        <Form id="banner-modal-form" onSubmit={handleSubmit}>
-          {modalError && (
-            <GlobalAlert
-              variant="danger"
-              message={modalError}
-              onClose={() => setModalError('')}
-            />
-          )}
-
-          <Form.Group className="mb-3">
-            <Form.Label className="fw-semibold">
-              Ảnh Banner <span className="admin-required-mark">*</span>
-            </Form.Label>
-            <ImageUploader
-              folder="banners"
-              value={formData.image_url}
-              onChange={(url, publicId) => {
-                setModalError('');
-                setFormData((prev) => ({
-                  ...prev,
-                  image_url: url,
-                  image_public_id: publicId || '',
-                }));
-              }}
-            />
-            <Form.Text className="text-muted">
-              Khuyến nghị ảnh ngang chất lượng cao (tỷ lệ 16:9 hoặc 1920x600px).
-            </Form.Text>
-          </Form.Group>
-
-          <Row className="align-items-center">
-            <Col xs={6}>
-              <Form.Group className="mb-2">
-                <Form.Label className="fw-semibold">Thứ tự hiển thị</Form.Label>
-                <Form.Control
-                  type="number"
-                  min={0}
-                  value={formData.sort_order}
-                  onChange={(e) =>
-                    setFormData((prev) => ({ ...prev, sort_order: Number(e.target.value) || 0 }))
-                  }
-                />
-              </Form.Group>
-            </Col>
-            <Col xs={6} className="pt-3">
-              <Form.Check
-                type="switch"
-                id="banner-active-switch"
-                label="Hiển thị trên trang chủ"
-                checked={formData.is_active}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, is_active: e.target.checked }))
+            {activeTab === 'home' && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={handleOpenCreateHomeModal}
+                disabled={homeBanners.length >= MAX_HOME_BANNERS}
+                title={
+                  homeBanners.length >= MAX_HOME_BANNERS
+                    ? `Đã đạt giới hạn tối đa ${MAX_HOME_BANNERS} ảnh`
+                    : 'Thêm ảnh banner trang chủ mới'
                 }
-              />
-            </Col>
-          </Row>
-        </Form>
-      </AdminModal>
-
-      <ConfirmDialog
-        show={Boolean(deleteTarget)}
-        title="Xóa ảnh banner"
-        description="Bạn có chắc chắn muốn xóa ảnh banner này khỏi trang chủ?"
-        confirmText="Xóa ảnh"
-        variant="danger"
-        loading={deleting}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={handleConfirmDelete}
+              >
+                <Plus size={18} aria-hidden="true" />
+                <span>
+                  Thêm Ảnh ({homeBanners.length}/{MAX_HOME_BANNERS})
+                </span>
+              </button>
+            )}
+          </>
+        }
       />
+
+      <AdminSummaryCards
+        columns={3}
+        loading={homeLoading && pageLoading}
+        items={[
+          {
+            key: 'home',
+            label: 'Banner Trang chủ',
+            value: `${homeBanners.length}/${MAX_HOME_BANNERS}`,
+            subtext: `${activeHomeCount} ảnh đang hiển thị (Carousel nhiều ảnh)`,
+            icon: Home,
+            tone: 'primary',
+            active: activeTab === 'home',
+            onClick: () => setActiveTab('home'),
+          },
+          {
+            key: 'promotions',
+            label: 'Banner Ưu đãi / Khuyến mãi',
+            value: describeSingleStatus(promoBanner),
+            subtext: promoBanner ? 'Đã tải lên 1 ảnh tùy chỉnh' : 'Chưa tải ảnh (dùng ảnh mặc định)',
+            icon: Tag,
+            tone: promoBanner?.is_active ? 'success' : 'info',
+            active: activeTab === 'promotions',
+            onClick: () => setActiveTab('promotions'),
+          },
+          {
+            key: 'news',
+            label: 'Banner Trang Tin tức',
+            value: describeSingleStatus(newsBanner),
+            subtext: newsBanner ? 'Đã tải lên 1 ảnh tùy chỉnh' : 'Chưa tải ảnh (dùng ảnh mặc định)',
+            icon: Newspaper,
+            tone: newsBanner?.is_active ? 'success' : 'accent',
+            active: activeTab === 'news',
+            onClick: () => setActiveTab('news'),
+          },
+        ]}
+      />
+
+      <div className="admin-tabs" role="tablist" aria-label="Phân trang quản lý banner">
+        {BANNER_TABS.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.key}
+            className={`admin-tab-btn ${activeTab === tab.key ? 'is-active' : ''}`}
+            onClick={() => setActiveTab(tab.key)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'home' && (
+        <HomeBannersTab
+          banners={homeBanners}
+          loading={homeLoading}
+          error={homeError}
+          onRetry={fetchHomeBanners}
+          onChanged={fetchHomeBanners}
+          modalState={homeModalState}
+          onOpenEdit={handleOpenEditHomeModal}
+          onCloseModal={handleCloseHomeModal}
+        />
+      )}
+
+      {activeTab !== 'home' && SINGLE_PAGE_CONFIGS[activeTab] && (
+        <SinglePageBannerTab
+          key={`${activeTab}-${pageBannersByKey[activeTab]?._id || 'empty'}-${pageBannersByKey[activeTab]?.updated_at || ''}`}
+          pageConfig={SINGLE_PAGE_CONFIGS[activeTab]}
+          banner={pageBannersByKey[activeTab] || null}
+          loading={pageLoading}
+          error={pageError}
+          onRetry={fetchPageBanners}
+          onChanged={fetchPageBanners}
+        />
+      )}
     </div>
   );
 }

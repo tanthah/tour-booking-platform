@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Header from './Header';
@@ -20,6 +20,29 @@ function AdminLayout() {
   const { hasPerm } = usePermission();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => readStoredCollapsed());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Tự động cuộn lên đầu trang khi chuyển route trong Admin và giải phóng khóa cuộn body nếu bị kẹt
+  useEffect(() => {
+    if (typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }
+    if (document.documentElement) {
+      document.documentElement.scrollTop = 0;
+    }
+    if (document.body) {
+      document.body.scrollTop = 0;
+      const hasOpenModal = Boolean(document.querySelector('.modal.show, .auth-modal-backdrop'));
+      if (!hasOpenModal) {
+        if (document.body.style.overflow === 'hidden') {
+          document.body.style.overflow = '';
+        }
+        if (document.body.classList.contains('modal-open')) {
+          document.body.classList.remove('modal-open');
+          document.body.style.paddingRight = '';
+        }
+      }
+    }
+  }, [location.pathname]);
 
   const handleToggleCollapse = () => {
     setSidebarCollapsed((prev) => {

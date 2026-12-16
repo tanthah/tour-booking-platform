@@ -1,56 +1,46 @@
 import { useState, useEffect } from 'react';
-import { Container, Tabs, Tab } from 'react-bootstrap';
-import { useNavigate } from 'react-router-dom';
 import supportService from '../api/support.api';
+import CompanyInfoLayout from '../components/CompanyInfoLayout';
 import PageSectionsView from '../components/PageSectionsView';
-import CustomerBreadcrumb from '../../../shared/components/CustomerBreadcrumb';
 
 const LegalPage = ({ defaultTab = 'terms' }) => {
-  const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState(defaultTab);
+  const activeTab = defaultTab === 'privacy' ? 'privacy' : 'terms';
   const [page, setPage] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    setActiveTab(defaultTab);
-  }, [defaultTab]);
-
-  useEffect(() => {
-    const fetchPage = async () => {
+    let active = true;
+    async function loadPage() {
       setLoading(true);
       setError('');
       try {
         const res = await supportService.getPageBySlug(activeTab);
+        if (!active) return;
         setPage(res.data);
       } catch (err) {
+        if (!active) return;
         setError(err.message || 'Không thể tải nội dung.');
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
+    }
+    loadPage();
+    return () => {
+      active = false;
     };
-    fetchPage();
-  }, [activeTab]);
-
-  const handleSelect = (key) => {
-    if (!key) return;
-    setActiveTab(key);
-    navigate(key === 'privacy' ? '/chinh-sach-bao-mat' : '/dieu-khoan', { replace: true });
-  };
+  }, [activeTab, reloadKey]);
 
   return (
-    <div style={{ backgroundColor: 'var(--cust-bg-page)', minHeight: '75vh', paddingTop: '16px' }}>
-      <CustomerBreadcrumb
-        items={[{ label: activeTab === 'privacy' ? 'Chính sách bảo mật' : 'Điều khoản sử dụng' }]}
+    <CompanyInfoLayout activeTab={activeTab}>
+      <PageSectionsView
+        page={page}
+        loading={loading}
+        error={error}
+        onRetry={() => setReloadKey((k) => k + 1)}
       />
-      <Container className="pt-2 pb-5" style={{ maxWidth: '960px' }}>
-        <Tabs activeKey={activeTab} onSelect={handleSelect} className="mb-4">
-          <Tab eventKey="terms" title="Điều khoản sử dụng" />
-          <Tab eventKey="privacy" title="Chính sách bảo mật" />
-        </Tabs>
-        <PageSectionsView page={page} loading={loading} error={error} />
-      </Container>
-    </div>
+    </CompanyInfoLayout>
   );
 };
 

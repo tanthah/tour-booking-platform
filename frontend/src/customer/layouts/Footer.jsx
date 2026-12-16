@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Container, Row, Col, Form, Button } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
-import { ArrowUp, Mail, MapPin, Phone } from 'lucide-react';
+import { Mail, MapPin, Phone } from 'lucide-react';
 import Logo from '../shared/components/Logo';
 import { getCustomerContactLinks } from '../shared/lib/contactLinks';
 import { useCustomerFeedback } from '../shared/hooks/useCustomerFeedback';
@@ -68,10 +68,6 @@ const Footer = ({ settings }) => {
     }
   };
 
-  const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   return (
     <footer className="footer-wrapper">
       <Container>
@@ -79,9 +75,11 @@ const Footer = ({ settings }) => {
           {/* Cột 1: Thương hiệu & Mạng xã hội */}
           <Col lg={2} md={6} xs={12}>
             <div className="footer-brand-block">
-              <Link to="/" className="text-decoration-none d-inline-block mb-2">
-                <Logo height={44} logoUrl={settings?.logo_url} lightText />
-              </Link>
+              {typeof settings?.logo_url === 'string' && settings.logo_url.trim() && (
+                <Link to="/" className="text-decoration-none d-inline-block mb-2">
+                  <Logo height={44} logoUrl={settings.logo_url.trim()} lightText />
+                </Link>
+              )}
               <p className="footer-tagline">
                 Khám phá thế giới – Kết nối hành trình
               </p>
@@ -247,15 +245,6 @@ const Footer = ({ settings }) => {
           <p className="footer-bottom-text">
             © 2026 TourGo. All rights reserved.
           </p>
-          <button
-            type="button"
-            onClick={scrollToTop}
-            className="footer-scroll-top-btn"
-            aria-label="Lên đầu trang"
-            title="Lên đầu trang"
-          >
-            <ArrowUp size={16} />
-          </button>
         </div>
       </Container>
     </footer>

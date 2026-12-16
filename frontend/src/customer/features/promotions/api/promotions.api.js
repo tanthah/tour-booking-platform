@@ -62,6 +62,16 @@ const promotionsApi = {
   getPublicCoupons,
   validateCouponCode,
   recommendBestCoupon,
+  getPublicPromotionBanner: async () => {
+    try {
+      const res = await axiosClient.get('/page-banners/public/promotions');
+      return typeof res?.data?.image_url === 'string' && res.data.image_url.trim()
+        ? res.data
+        : null;
+    } catch {
+      return null;
+    }
+  },
 };
 
 export default promotionsApi;

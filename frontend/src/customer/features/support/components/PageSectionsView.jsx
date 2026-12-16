@@ -1,94 +1,154 @@
+import { Fragment, useMemo } from 'react';
+import { Calendar } from 'lucide-react';
 import LoadingState from '../../../shared/components/LoadingState';
 import ErrorState from '../../../shared/components/ErrorState';
 import EmptyState from '../../../shared/components/EmptyState';
 import { formatDate } from '../../../shared/utils/formatters';
+import {
+  extractSupportDocumentSource,
+  parseInlineTokens,
+  parseSupportMarkdown,
+} from '../../../../shared/utils/supportMarkdown';
 
-const MAJOR_HEADING_RE = /^([IVXLCDM]+\)|[IVXLCDM]+\.\s|\d+\)\s|\d+\.\s)/;
-const BULLET_RE = /^(•|-|\+)\s+/;
-
-const renderDocumentText = (text) => {
-  const lines = text.split(/\r?\n/);
-  return lines.map((rawLine, idx) => {
-    const line = rawLine.trim();
-    if (!line) {
-      return <div key={idx} style={{ height: '10px' }} />;
+const renderInline = (text, keyPrefix) => {
+  const tokens = parseInlineTokens(text);
+  return tokens.map((token, idx) => {
+    const key = `${keyPrefix}-${idx}`;
+    if (token.type === 'strong') {
+      return <strong key={key}>{token.value}</strong>;
     }
-    if (MAJOR_HEADING_RE.test(line)) {
-      const isRoman = /^[IVXLCDM]+(\)|\.)/.test(line);
-      return (
-        <h2
-          key={idx}
-          className={isRoman ? 'fw-bold mt-4 mb-2' : 'fw-semibold mt-3 mb-2'}
-          style={{ fontSize: isRoman ? '1.125rem' : '1rem', color: 'var(--cust-text)' }}
-        >
-          {line}
-        </h2>
-      );
+    if (token.type === 'code') {
+      return <code key={key}>{token.value}</code>;
     }
-    if (BULLET_RE.test(line)) {
-      return (
-        <div
-          key={idx}
-          className="d-flex align-items-start gap-2 mb-2 ps-2"
-          style={{ lineHeight: 1.75, color: 'var(--cust-text-secondary)' }}
-        >
-          <span className="fw-bold" style={{ color: 'var(--cust-primary)' }}>•</span>
-          <span>{line.replace(BULLET_RE, '')}</span>
-        </div>
-      );
-    }
-    return (
-      <p key={idx} className="mb-2" style={{ lineHeight: 1.75, color: 'var(--cust-text-secondary)' }}>
-        {line}
-      </p>
-    );
+    return <Fragment key={key}>{token.value}</Fragment>;
   });
 };
 
-const PageSectionsView = ({ page, loading, error }) => {
+const renderBlocks = (blocks) =>
+  blocks.map((block, idx) => {
+    if (block.type === 'h2') {
+      return <h2 key={idx}>{renderInline(block.text, `h2-${idx}`)}</h2>;
+    }
+    if (block.type === 'h3') {
+      return <h3 key={idx}>{renderInline(block.text, `h3-${idx}`)}</h3>;
+    }
+    if (block.type === 'blockquote') {
+      return <blockquote key={idx}>{renderInline(block.text, `bq-${idx}`)}</blockquote>;
+    }
+    if (block.type === 'ul') {
+      return (
+        <ul key={idx}>
+          {block.items.map((item, itemIdx) => (
+            <li key={itemIdx}>
+              {renderInline(item.text, `ul-${idx}-${itemIdx}`)}
+              {item.subItems.length > 0 && (
+                <ul>
+                  {item.subItems.map((sub, subIdx) => (
+                    <li key={subIdx}>{renderInline(sub, `ul-sub-${idx}-${itemIdx}-${subIdx}`)}</li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      );
+    }
+    if (block.type === 'ol') {
+      return (
+        <ol key={idx}>
+          {block.items.map((item, itemIdx) => (
+            <li key={itemIdx}>
+              {renderInline(item.text, `ol-${idx}-${itemIdx}`)}
+              {item.subItems.length > 0 && (
+                <ul>
+                  {item.subItems.map((sub, subIdx) => (
+                    <li key={subIdx}>{renderInline(sub, `ol-sub-${idx}-${itemIdx}-${subIdx}`)}</li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ol>
+      );
+    }
+    if (block.type === 'table') {
+      return (
+        <div key={idx} className="cms-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                {block.headers.map((header, hIdx) => (
+                  <th key={hIdx}>{renderInline(header, `th-${idx}-${hIdx}`)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {block.rows.map((row, rIdx) => (
+                <tr key={rIdx}>
+                  {block.headers.map((_, cIdx) => (
+                    <td key={cIdx}>{renderInline(row[cIdx] || '', `td-${idx}-${rIdx}-${cIdx}`)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+    return <p key={idx}>{renderInline(block.text, `p-${idx}`)}</p>;
+  });
+
+const PageSectionsView = ({ page, loading, error, onRetry, footerActions }) => {
+  const blocks = useMemo(() => {
+    const source = extractSupportDocumentSource(page);
+    return source ? parseSupportMarkdown(source) : [];
+  }, [page]);
+
   if (loading) {
-    return <LoadingState message="Đang tải nội dung..." />;
+    return (
+      <div className="cust-cms-card">
+        <LoadingState message="Đang tải nội dung..." />
+      </div>
+    );
   }
 
   if (error) {
-    return <ErrorState title="Không thể tải nội dung" message={error} />;
+    return (
+      <div className="cust-cms-card">
+        <ErrorState title="Không thể tải nội dung" message={error} onRetry={onRetry} />
+      </div>
+    );
   }
 
   if (!page) {
     return (
-      <EmptyState
-        title="Nội dung hiện chưa khả dụng"
-        description="Thông tin cho mục này đang được cập nhật. Vui lòng quay lại sau."
-      />
+      <div className="cust-cms-card">
+        <EmptyState
+          title="Nội dung hiện chưa khả dụng"
+          description="Thông tin cho mục này đang được cập nhật. Bạn vui lòng quay lại sau."
+        />
+      </div>
     );
   }
 
-  const documentText =
-    page.content && page.content.trim()
-      ? page.content
-      : (page.sections || []).map((s) => `${s.heading}\n${s.body}`).join('\n\n');
-
   return (
-    <article className="cust-card p-4 p-md-5">
-      <header className="border-bottom pb-3 mb-4">
-        <h1 className="fw-bold mb-2" style={{ fontSize: '1.85rem', color: 'var(--cust-text)' }}>
-          {page.title}
-        </h1>
-        {page.subtitle && (
-          <p className="text-muted mb-2" style={{ fontSize: '1rem', lineHeight: 1.6 }}>
-            {page.subtitle}
-          </p>
-        )}
+    <article className="cust-cms-card">
+      <header className="cust-cms-header">
+        <h2 className="cust-cms-title">{page.title}</h2>
+        {page.subtitle && <p className="cust-cms-subtitle">{page.subtitle}</p>}
         {page.updated_at && (
-          <small className="text-muted tabular-nums">
-            Cập nhật lần cuối: {formatDate(page.updated_at)}
-          </small>
+          <div className="cust-cms-updated-pill tabular-nums">
+            <Calendar size={14} aria-hidden="true" />
+            <span>
+              Cập nhật lần cuối: <strong>{formatDate(page.updated_at)}</strong>
+            </span>
+          </div>
         )}
       </header>
 
-      <div className="cust-prose" style={{ fontSize: '0.975rem' }}>
-        {renderDocumentText(documentText)}
-      </div>
+      <div className="cms-prose">{renderBlocks(blocks)}</div>
+
+      {footerActions && <div className="cust-cms-footer">{footerActions}</div>}
     </article>
   );
 };

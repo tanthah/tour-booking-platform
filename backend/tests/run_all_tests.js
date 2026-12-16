@@ -12,6 +12,7 @@ const UNIT_SUITES = [
   'tests/test_api_v1_and_architecture.js',
   'tests/test_notifications_and_mailer_unit.js',
   'tests/test_email_composer_unit.js',
+  'tests/test_page_banner.js',
 ];
 
 const DB_INTEGRATION_SUITES = [

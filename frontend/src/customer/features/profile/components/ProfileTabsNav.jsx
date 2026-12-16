@@ -23,20 +23,28 @@ const TAB_ITEMS = [
 /**
  * Thanh điều hướng các tab tài khoản khách hàng (tách từ UserProfilePage - MED-03)
  */
-export default function ProfileTabsNav({ activeTab, unreadCount = 0, onSelectTab, onLogout }) {
+export default function ProfileTabsNav({
+  activeTab,
+  unreadCount = 0,
+  onSelectTab,
+  onLogout,
+  highlightActive = true,
+}) {
   return (
     <Nav
+      navbar={false}
       variant="pills"
-      className="user-sidebar-nav flex-column"
-      activeKey={activeTab}
+      className={`user-sidebar-nav flex-column ${highlightActive ? '' : 'user-sidebar-nav--no-active'}`.trim()}
+      activeKey={highlightActive ? activeTab : '__none__'}
       onSelect={onSelectTab}
     >
       {TAB_ITEMS.map(({ key, label, icon: Icon, showUnread }) => {
-        const isActive = activeTab === key;
+        const isActive = highlightActive && activeTab === key;
         return (
           <Nav.Item key={key}>
             <Nav.Link
               eventKey={key}
+              active={isActive}
               className={`d-flex align-items-center justify-content-between ${isActive ? 'active' : ''}`}
             >
               <span className="d-flex align-items-center gap-2">

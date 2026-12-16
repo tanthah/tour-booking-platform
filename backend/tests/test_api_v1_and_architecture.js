@@ -368,6 +368,15 @@ async function runTests() {
       assertions += 1;
     }
 
+    for (const invalidBannerPath of [
+      '/api/page-banners/public/invalid-page',
+      '/api/v1/page-banners/public/invalid-page',
+    ]) {
+      const res = await requestJson(port, 'GET', invalidBannerPath);
+      assert.strictEqual(res.status, 400, `${invalidBannerPath} must validate pageKey with HTTP 400`);
+      assertions += 1;
+    }
+
     // Protected route pairs (/api/* and /api/v1/*) must both return 401 when unauthenticated (never 404)
     const oid = '507f1f77bcf86cd799439011';
     const protectedEndpoints = [
@@ -432,6 +441,12 @@ async function runTests() {
       ['GET', `/api/v1/admin/tours/${oid}/departures`],
       ['GET', '/api/v1/admin/reviews'],
       ['GET', '/api/v1/admin/support/contacts'],
+      ['GET', '/api/home-banners'],
+      ['GET', '/api/v1/home-banners'],
+      ['GET', '/api/page-banners'],
+      ['GET', '/api/v1/page-banners'],
+      ['PUT', '/api/page-banners/promotions'],
+      ['PUT', '/api/v1/page-banners/promotions'],
       ['POST', '/api/upload/image'],
       ['POST', '/api/v1/upload/image'],
       ['POST', '/api/upload/audio'],
