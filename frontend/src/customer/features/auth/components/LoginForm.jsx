@@ -1,11 +1,27 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import authApi from '../api/auth.api';
-import { setCustomerSession } from '../../../shared/constants/storageKeys';
+import {
+  setCustomerSession,
+  setAdminPortalSession,
+} from '../../../shared/constants/storageKeys';
+
+function isAdminPortalAccount(account) {
+  if (!account) return false;
+  const roleCode = account.role?.code?.toLowerCase() || '';
+  return (
+    account.can_access_admin === true ||
+    roleCode === 'admin' ||
+    (roleCode === 'staff' && Boolean(account.department || account.department_id))
+  );
+}
 
 /**
  * LoginForm Component - Form Đăng nhập dành riêng cho Website Khách hàng.
- * Lưu phiên độc lập vào `tourgo_customer_*`, không ghi đè hoặc chuyển hướng lẫn phiên Admin (CRIT-02).
+ * - Tài khoản Khách hàng: lưu phiên vào `tourgo_customer_*` và giữ nguyên tại trang Khách hàng.
+ * - Tài khoản Quản trị/Nhân sự có quyền Admin Portal: lưu phiên riêng vào `tourgo_admin_*`
+ *   (không ghi đè `tourgo_customer_*`) và chuyển thẳng sang khu vực Quản trị.
  */
 const LoginForm = ({
   onSwitchToRegister,
@@ -14,6 +30,7 @@ const LoginForm = ({
   onLoginSuccess,
   onClose,
 }) => {
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -65,12 +82,25 @@ const LoginForm = ({
       });
 
       const { token, user: loggedInUser } = response.data || {};
+      if (!token || !loggedInUser) {
+        setError('Phản hồi đăng nhập không hợp lệ.');
+        return;
+      }
+
+      if (isAdminPortalAccount(loggedInUser)) {
+        setAdminPortalSession(token, loggedInUser);
+        const isAdminRole = loggedInUser.role?.code?.toLowerCase() === 'admin';
+        onClose?.();
+        navigate(isAdminRole ? '/admin/dashboard' : '/admin', { replace: true });
+        return;
+      }
+
       setCustomerSession(token, loggedInUser);
 
       if (onLoginSuccess) {
         onLoginSuccess(response.data);
       }
-      onClose();
+      onClose?.();
     } catch (err) {
       const msg = err.message || 'Đăng nhập thất bại. Vui lòng thử lại.';
       setError(msg);

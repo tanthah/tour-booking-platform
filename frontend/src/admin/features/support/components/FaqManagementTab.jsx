@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { Plus, Pencil, Trash2, ExternalLink, Eye, EyeOff } from 'lucide-react';
 import supportAdminService from '../api/support.api';
 import {
+  AdminFilterBar,
   AdminDataTable,
   StatusBadge,
   ActionButtons,
@@ -11,24 +12,21 @@ import {
 } from '../../../shared/components';
 import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
 import { parseAdminError, isCanceledError } from '../../../shared/lib/error-handler';
+import { FAQ_CATEGORY_LABELS, FAQ_CATEGORY_OPTIONS } from '../constants/supportConfig';
 
-const CATEGORY_LABELS = {
-  booking: 'Đặt tour',
-  payment: 'Thanh toán',
-  refund: 'Hoàn / Hủy',
-  account: 'Tài khoản',
-  other: 'Khác',
-};
-
-const EMPTY_FORM = { question: '', answer: '', category: 'booking', order: 0, is_active: true };
+const EMPTY_FORM = { question: '', answer: '', category: 'booking', order: 1, is_active: true };
 
 const FaqManagementTab = ({ onChanged }) => {
   const { showSuccess, showError } = useAdminFeedback();
 
   const [faqs, setFaqs] = useState([]);
+  const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  const [togglingId, setTogglingId] = useState(null);
 
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -47,7 +45,7 @@ const FaqManagementTab = ({ onChanged }) => {
       try {
         const res = await supportAdminService.getFaqs();
         if (!active) return;
-        setFaqs(res.data || []);
+        setFaqs(Array.isArray(res.data) ? res.data : []);
       } catch (err) {
         if (!active || isCanceledError(err)) return;
         setError(parseAdminError(err, 'Không thể tải danh sách FAQ.').message);
@@ -61,9 +59,24 @@ const FaqManagementTab = ({ onChanged }) => {
     };
   }, [reloadKey]);
 
+  const filteredFaqs = useMemo(() => {
+    const keyword = search.trim().toLowerCase();
+    return faqs.filter((item) => {
+      if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
+      if (statusFilter === 'active' && item.is_active === false) return false;
+      if (statusFilter === 'inactive' && item.is_active !== false) return false;
+      if (!keyword) return true;
+      return (
+        String(item.question || '').toLowerCase().includes(keyword) ||
+        String(item.answer || '').toLowerCase().includes(keyword)
+      );
+    });
+  }, [faqs, search, categoryFilter, statusFilter]);
+
   const openCreate = () => {
+    const maxOrder = faqs.reduce((max, item) => Math.max(max, Number(item.order) || 0), 0);
     setEditingId(null);
-    setForm(EMPTY_FORM);
+    setForm({ ...EMPTY_FORM, order: maxOrder + 1 });
     setFormError('');
     setShowModal(true);
   };
@@ -79,6 +92,29 @@ const FaqManagementTab = ({ onChanged }) => {
     });
     setFormError('');
     setShowModal(true);
+  };
+
+  const handleToggleActive = async (faq) => {
+    if (togglingId) return;
+    const nextActive = faq.is_active === false;
+    try {
+      setTogglingId(faq._id);
+      const res = await supportAdminService.updateFaq(faq._id, {
+        question: faq.question,
+        answer: faq.answer,
+        category: faq.category || 'other',
+        order: faq.order ?? 0,
+        is_active: nextActive,
+      });
+      const updated = res.data || { ...faq, is_active: nextActive };
+      setFaqs((prev) => prev.map((item) => (item._id === faq._id ? updated : item)));
+      showSuccess(nextActive ? 'Đã bật hiển thị câu hỏi.' : 'Đã ẩn câu hỏi khỏi trang khách hàng.');
+      onChanged?.();
+    } catch (err) {
+      showError(parseAdminError(err, 'Không thể đổi trạng thái câu hỏi.').message);
+    } finally {
+      setTogglingId(null);
+    }
   };
 
   const handleSave = async (e) => {
@@ -146,25 +182,36 @@ const FaqManagementTab = ({ onChanged }) => {
       title: 'Nhóm',
       width: '130px',
       render: (faq) => (
-        <StatusBadge tone="info" label={CATEGORY_LABELS[faq.category] || faq.category} />
+        <StatusBadge tone="info" label={FAQ_CATEGORY_LABELS[faq.category] || faq.category} />
       ),
     },
     {
       key: 'status',
-      title: 'Trạng thái',
-      width: '120px',
+      title: 'Hiển thị',
+      width: '135px',
       align: 'center',
-      render: (faq) => (
-        <StatusBadge
-          tone={faq.is_active ? 'success' : 'neutral'}
-          label={faq.is_active ? 'Đang hiện' : 'Đang ẩn'}
-        />
-      ),
+      render: (faq) => {
+        const active = faq.is_active !== false;
+        return (
+          <button
+            type="button"
+            className={`admin-status-toggle ${
+              active ? 'admin-status-toggle--active' : 'admin-status-toggle--inactive'
+            }`}
+            disabled={togglingId === faq._id}
+            onClick={() => handleToggleActive(faq)}
+            title={active ? 'Bấm để ẩn khỏi trang Khách hàng' : 'Bấm để bật hiển thị'}
+          >
+            {active ? <Eye size={13} aria-hidden="true" /> : <EyeOff size={13} aria-hidden="true" />}
+            <span>{active ? 'Đang hiện' : 'Đang ẩn'}</span>
+          </button>
+        );
+      },
     },
     {
       key: 'actions',
       title: 'Thao tác',
-      width: '120px',
+      width: '110px',
       align: 'center',
       render: (faq) => (
         <ActionButtons
@@ -191,19 +238,67 @@ const FaqManagementTab = ({ onChanged }) => {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '14px' }}>
-        <button type="button" className="btn btn-primary" onClick={openCreate}>
-          <Plus size={16} /> <span>Thêm câu hỏi</span>
-        </button>
-      </div>
+      <AdminFilterBar
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Tìm theo câu hỏi hoặc câu trả lời..."
+        filters={[
+          {
+            key: 'category',
+            label: 'Nhóm câu hỏi',
+            value: categoryFilter,
+            onChange: setCategoryFilter,
+            options: FAQ_CATEGORY_OPTIONS,
+            width: '180px',
+          },
+          {
+            key: 'status',
+            label: 'Trạng thái',
+            value: statusFilter,
+            onChange: setStatusFilter,
+            options: [
+              { value: 'all', label: 'Tất cả trạng thái' },
+              { value: 'active', label: 'Đang hiện' },
+              { value: 'inactive', label: 'Đang ẩn' },
+            ],
+            width: '175px',
+          },
+        ]}
+        onClearFilters={() => {
+          setSearch('');
+          setCategoryFilter('all');
+          setStatusFilter('all');
+        }}
+        extraActions={
+          <div className="admin-row-gap-sm">
+            <a
+              href="/cau-hoi-thuong-gap"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-outline-primary btn-sm"
+            >
+              <ExternalLink size={14} aria-hidden="true" />
+              <span>Xem trang FAQ</span>
+            </a>
+            <button type="button" className="btn btn-primary btn-sm" onClick={openCreate}>
+              <Plus size={15} aria-hidden="true" />
+              <span>Thêm câu hỏi</span>
+            </button>
+          </div>
+        }
+      />
 
       <AdminDataTable
         columns={columns}
-        data={faqs}
+        data={filteredFaqs}
         loading={loading}
         error={error}
         onRetry={() => setReloadKey((k) => k + 1)}
-        emptyText="Chưa có câu hỏi thường gặp nào."
+        emptyText={
+          faqs.length === 0
+            ? 'Chưa có câu hỏi thường gặp nào.'
+            : 'Không tìm thấy câu hỏi phù hợp với bộ lọc.'
+        }
         hideStt
       />
 
@@ -220,10 +315,11 @@ const FaqManagementTab = ({ onChanged }) => {
           )}
 
           <div>
-            <label className="form-label">
+            <label htmlFor="faq-question-input" className="form-label">
               Câu hỏi <span className="admin-text-danger">*</span>
             </label>
             <input
+              id="faq-question-input"
               type="text"
               className="form-control"
               value={form.question}
@@ -233,11 +329,12 @@ const FaqManagementTab = ({ onChanged }) => {
           </div>
 
           <div>
-            <label className="form-label">
+            <label htmlFor="faq-answer-input" className="form-label">
               Câu trả lời <span className="admin-text-danger">*</span>
             </label>
             <textarea
-              rows={4}
+              id="faq-answer-input"
+              rows={5}
               className="form-control"
               value={form.answer}
               onChange={(e) => setForm({ ...form, answer: e.target.value })}
@@ -247,13 +344,16 @@ const FaqManagementTab = ({ onChanged }) => {
 
           <div className="admin-grid-2">
             <div>
-              <label className="form-label">Nhóm</label>
+              <label htmlFor="faq-category-select" className="form-label">
+                Nhóm
+              </label>
               <select
+                id="faq-category-select"
                 className="form-control"
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
               >
-                {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
+                {Object.entries(FAQ_CATEGORY_LABELS).map(([k, label]) => (
                   <option key={k} value={k}>
                     {label}
                   </option>
@@ -262,8 +362,11 @@ const FaqManagementTab = ({ onChanged }) => {
             </div>
 
             <div>
-              <label className="form-label">Thứ tự</label>
+              <label htmlFor="faq-order-input" className="form-label">
+                Thứ tự hiển thị
+              </label>
               <input
+                id="faq-order-input"
                 type="number"
                 min={0}
                 className="form-control"

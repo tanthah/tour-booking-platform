@@ -10,10 +10,14 @@ import LoadingState from '../../../shared/components/LoadingState';
 import EmptyState from '../../../shared/components/EmptyState';
 import { formatDate } from '../../../shared/utils/formatters';
 
+const DEFAULT_NEWS_BANNER_URL =
+  'https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=1600&auto=format&fit=crop';
+
 function ArticleListPage() {
   const [categories, setCategories] = useState([]);
   const [articles, setArticles] = useState([]);
   const [featuredArticles, setFeaturedArticles] = useState([]);
+  const [bannerImageUrl, setBannerImageUrl] = useState('');
   const [pagination, setPagination] = useState({ page: 1, limit: 9, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(false);
 
@@ -62,6 +66,24 @@ function ArticleListPage() {
   useEffect(() => {
     fetchCategories();
     fetchFeatured();
+
+    let active = true;
+    articleService
+      .getPublicNewsBanner()
+      .then((res) => {
+        if (!active) return;
+        const url = res?.data?.image_url;
+        setBannerImageUrl(
+          typeof url === 'string' && url.trim() ? url.trim() : DEFAULT_NEWS_BANNER_URL
+        );
+      })
+      .catch(() => {
+        if (active) setBannerImageUrl(DEFAULT_NEWS_BANNER_URL);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -82,20 +104,24 @@ function ArticleListPage() {
 
       {/* 1. Hero Banner */}
       <div
-        className="article-hero-banner customer-boxed-banner text-white py-5 mb-4 position-relative"
+        className="article-hero-banner customer-boxed-banner customer-page-hero-banner text-white"
         style={{
-          background: 'linear-gradient(135deg, var(--cust-navy) 0%, #1e293b 65%, var(--cust-primary) 100%)',
-          minHeight: '260px',
+          backgroundImage: bannerImageUrl
+            ? `url('${bannerImageUrl}')`
+            : 'linear-gradient(135deg, var(--cust-navy) 0%, #1e293b 65%, var(--cust-primary) 100%)',
         }}
       >
-        <Container className="py-3 text-center position-relative" style={{ zIndex: 2 }}>
+        {bannerImageUrl && (
+          <div className="customer-page-hero-banner__overlay" aria-hidden="true" />
+        )}
+        <Container className="text-center position-relative" style={{ zIndex: 2 }}>
           <div className="mb-3">
             <StatusBadge tone="primary" icon={<Compass size={14} aria-hidden="true" />}>
               Cổng thông tin du lịch
             </StatusBadge>
           </div>
           <h1 className="fw-bold mb-3 display-6">Khám phá & trải nghiệm cùng TourGo</h1>
-          <p className="mx-auto mb-4" style={{ maxWidth: '640px', fontSize: '1.05rem', color: '#cbd5e1' }}>
+          <p className="mx-auto mb-4" style={{ maxWidth: '640px', fontSize: '1.05rem', color: 'var(--cust-text-inverse-muted)' }}>
             Tổng hợp tin tức, cẩm nang du lịch hữu ích, đánh giá khách sạn và gợi ý điểm đến hấp dẫn nhất cho chuyến đi của bạn.
           </p>
 

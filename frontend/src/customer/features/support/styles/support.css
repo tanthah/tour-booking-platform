@@ -1,0 +1,639 @@
+/* ==========================================================================
+   TourGo Customer Support & Company Info Pages Styles
+   - Cô lập hoàn toàn trong .customer-root, chỉ dùng token --cust-*
+   - Không dùng !important, không rò rỉ selector toàn cục
+   ========================================================================== */
+
+.customer-root .cust-support-page {
+  background-color: var(--cust-bg-page);
+  min-height: 75vh;
+  padding-top: 12px;
+  padding-bottom: 56px;
+}
+
+/* --------------------------------------------------------------------------
+   Mẫu 1: Nhóm Giới thiệu & Pháp lý (Về TourGo)
+   -------------------------------------------------------------------------- */
+.customer-root .cust-company-container {
+  max-width: 900px;
+}
+
+.customer-root .cust-company-header {
+  margin-bottom: 24px;
+}
+
+.customer-root .cust-company-title {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--cust-text);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  margin: 0 0 16px;
+}
+
+.customer-root .cust-company-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--cust-border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.customer-root .cust-company-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.customer-root .cust-company-tab {
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 16px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--cust-muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color var(--cust-transition-fast), border-color var(--cust-transition-fast);
+}
+
+.customer-root .cust-company-tab:hover {
+  color: var(--cust-text);
+}
+
+.customer-root .cust-company-tab.is-active {
+  color: var(--cust-primary-text);
+  border-bottom-color: var(--cust-primary);
+}
+
+/* --------------------------------------------------------------------------
+   Card Nội dung động CMS (.cust-cms-card & .cms-prose) dùng chung Mẫu 1 & Mẫu 2
+   -------------------------------------------------------------------------- */
+.customer-root .cust-cms-card {
+  background-color: var(--cust-surface);
+  border: 1px solid var(--cust-border);
+  border-radius: var(--cust-radius-lg);
+  box-shadow: var(--cust-shadow-sm);
+  padding: 24px;
+}
+
+.customer-root .cust-cms-header {
+  padding-bottom: 20px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--cust-border-subtle);
+}
+
+.customer-root .cust-cms-title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--cust-text);
+  line-height: 1.3;
+  margin: 0;
+}
+
+.customer-root .cust-cms-subtitle {
+  color: var(--cust-muted);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  margin: 8px 0 0;
+}
+
+.customer-root .cust-cms-updated-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 4px 12px;
+  border-radius: var(--cust-radius-full);
+  background-color: var(--cust-surface-subtle);
+  color: var(--cust-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.customer-root .cust-cms-updated-pill strong {
+  color: var(--cust-text);
+  font-weight: 600;
+}
+
+.customer-root .cms-prose {
+  color: var(--cust-text-secondary);
+  font-size: 0.96rem;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.customer-root .cms-prose h2 {
+  color: var(--cust-text);
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+  padding-left: 0.85rem;
+  border-left: 3.5px solid var(--cust-primary);
+  line-height: 1.4;
+}
+
+.customer-root .cms-prose h2:first-child {
+  margin-top: 0;
+}
+
+.customer-root .cms-prose h3 {
+  color: var(--cust-text);
+  font-size: 1rem;
+  font-weight: 600;
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.customer-root .cms-prose p {
+  margin-top: 0;
+  margin-bottom: 0.9rem;
+}
+
+.customer-root .cms-prose p:last-child {
+  margin-bottom: 0;
+}
+
+.customer-root .cms-prose strong {
+  color: var(--cust-text);
+  font-weight: 600;
+}
+
+.customer-root .cms-prose ul {
+  list-style-type: disc;
+  padding-left: 1.4rem;
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+.customer-root .cms-prose ol {
+  list-style-type: decimal;
+  padding-left: 1.4rem;
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+.customer-root .cms-prose li {
+  margin-bottom: 0.45rem;
+}
+
+.customer-root .cms-prose li::marker {
+  color: var(--cust-primary);
+}
+
+.customer-root .cms-prose li > ul {
+  margin-top: 0.45rem;
+  margin-bottom: 0.25rem;
+}
+
+.customer-root .cms-prose blockquote {
+  background-color: var(--cust-primary-soft);
+  border-left: 3.5px solid var(--cust-primary);
+  padding: 14px 18px;
+  border-radius: 0 var(--cust-radius-md) var(--cust-radius-md) 0;
+  margin: 20px 0;
+  color: var(--cust-primary-active);
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+
+.customer-root .cms-prose blockquote strong {
+  color: var(--cust-primary-active);
+}
+
+.customer-root .cms-prose .cms-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 20px 0;
+  border: 1px solid var(--cust-border);
+  border-radius: var(--cust-radius-md);
+}
+
+.customer-root .cms-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  text-align: left;
+  background-color: var(--cust-surface);
+}
+
+.customer-root .cms-prose th {
+  background-color: var(--cust-bg-page);
+  color: var(--cust-text);
+  font-weight: 600;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--cust-border);
+  white-space: nowrap;
+}
+
+.customer-root .cms-prose td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--cust-border-subtle);
+  color: var(--cust-text-secondary);
+}
+
+.customer-root .cms-prose tr:last-child td {
+  border-bottom: none;
+}
+
+.customer-root .cms-prose code {
+  background-color: var(--cust-surface-subtle);
+  color: var(--cust-text);
+  font-family: var(--cust-font-mono);
+  padding: 2px 6px;
+  border-radius: var(--cust-radius-sm);
+  font-size: 0.85em;
+}
+
+.customer-root .cust-cms-footer {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--cust-border-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+/* --------------------------------------------------------------------------
+   Mẫu 2: Trung tâm Hỗ trợ khách hàng (2 cột: Sidebar 260px + Panel phải)
+   -------------------------------------------------------------------------- */
+.customer-root .cust-support-hero {
+  margin-bottom: 24px;
+}
+
+.customer-root .cust-support-hero-title {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--cust-text);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  margin: 0 0 6px;
+}
+
+.customer-root .cust-support-hero-subtitle {
+  font-size: 0.9rem;
+  color: var(--cust-muted);
+  margin: 0;
+}
+
+.customer-root .cust-support-mobile-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 20px;
+  scrollbar-width: none;
+}
+
+.customer-root .cust-support-mobile-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.customer-root .cust-support-mobile-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--cust-radius-md);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border: 1px solid var(--cust-border);
+  background-color: var(--cust-surface);
+  color: var(--cust-text-secondary);
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color var(--cust-transition-fast), color var(--cust-transition-fast),
+    border-color var(--cust-transition-fast);
+}
+
+.customer-root .cust-support-mobile-pill.is-active {
+  background-color: var(--cust-primary);
+  color: var(--cust-on-primary);
+  border-color: var(--cust-primary);
+}
+
+.customer-root .cust-support-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.customer-root .cust-support-sidebar {
+  display: none;
+  width: 260px;
+  flex-shrink: 0;
+  position: sticky;
+  top: var(--cust-sticky-offset);
+  z-index: var(--cust-z-sticky);
+  flex-direction: column;
+  gap: 16px;
+}
+
+.customer-root .cust-support-nav-card {
+  background-color: var(--cust-surface);
+  border: 1px solid var(--cust-border);
+  border-radius: var(--cust-radius-lg);
+  box-shadow: var(--cust-shadow-sm);
+  padding: 16px;
+}
+
+.customer-root .cust-support-nav-heading {
+  padding: 2px 6px 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--cust-muted-light);
+}
+
+.customer-root .cust-support-nav-card .user-sidebar-nav .nav-item:last-child .nav-link {
+  margin-bottom: 0;
+}
+
+.customer-root .cust-support-hotline-card {
+  background-color: var(--cust-primary-soft);
+  border: 1px solid var(--cust-primary-border);
+  border-radius: var(--cust-radius-lg);
+  padding: 16px;
+}
+
+.customer-root .cust-support-hotline-title {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--cust-primary-text);
+  margin-bottom: 4px;
+}
+
+.customer-root .cust-support-hotline-desc {
+  font-size: 0.78rem;
+  color: var(--cust-text-secondary);
+  line-height: 1.55;
+  margin-bottom: 12px;
+}
+
+.customer-root .cust-support-main {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+/* --------------------------------------------------------------------------
+   Panel FAQ (Tìm kiếm + Pill danh mục + Accordion highlight cam)
+   -------------------------------------------------------------------------- */
+.customer-root .cust-faq-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.customer-root .cust-faq-search-wrap {
+  position: relative;
+  flex: 1;
+}
+
+.customer-root .cust-faq-search-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--cust-muted-light);
+  pointer-events: none;
+}
+
+.customer-root .cust-faq-search-input {
+  padding-left: 40px;
+  background-color: var(--cust-bg-page);
+}
+
+.customer-root .cust-faq-search-input:focus {
+  background-color: var(--cust-surface);
+}
+
+.customer-root .cust-faq-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.customer-root .cust-faq-pill {
+  padding: 6px 14px;
+  border-radius: var(--cust-radius-md);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border: 1px solid var(--cust-border);
+  background-color: var(--cust-surface);
+  color: var(--cust-text-secondary);
+  cursor: pointer;
+  transition: background-color var(--cust-transition-fast), color var(--cust-transition-fast),
+    border-color var(--cust-transition-fast);
+}
+
+.customer-root .cust-faq-pill:hover {
+  border-color: var(--cust-primary-border-strong);
+  color: var(--cust-primary-text);
+}
+
+.customer-root .cust-faq-pill.is-active {
+  background-color: var(--cust-primary);
+  color: var(--cust-on-primary);
+  border-color: var(--cust-primary);
+}
+
+.customer-root .cust-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.customer-root .cust-faq-item {
+  border-radius: var(--cust-radius-md);
+  border: 1px solid var(--cust-border);
+  background-color: var(--cust-surface);
+  overflow: hidden;
+  transition: border-color var(--cust-transition-fast), background-color var(--cust-transition-fast);
+}
+
+.customer-root .cust-faq-item:hover {
+  border-color: var(--cust-border-strong);
+}
+
+.customer-root .cust-faq-item.is-open {
+  border-color: var(--cust-primary);
+}
+
+.customer-root .cust-faq-trigger {
+  width: 100%;
+  background-color: transparent;
+  border: none;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--cust-transition-fast);
+}
+
+.customer-root .cust-faq-item.is-open .cust-faq-trigger {
+  background-color: var(--cust-primary-soft);
+}
+
+.customer-root .cust-faq-trigger-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.customer-root .cust-faq-cat-tag {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: var(--cust-radius-sm);
+  font-size: 0.72rem;
+  font-weight: 600;
+  background-color: var(--cust-surface-subtle);
+  color: var(--cust-text-secondary);
+  white-space: nowrap;
+}
+
+.customer-root .cust-faq-item.is-open .cust-faq-cat-tag {
+  background-color: var(--cust-primary);
+  color: var(--cust-on-primary);
+}
+
+.customer-root .cust-faq-question {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--cust-text);
+  line-height: 1.45;
+}
+
+.customer-root .cust-faq-item.is-open .cust-faq-question {
+  color: var(--cust-primary-text);
+}
+
+.customer-root .cust-faq-chevron {
+  flex-shrink: 0;
+  color: var(--cust-muted-light);
+  transition: transform var(--cust-transition-fast), color var(--cust-transition-fast);
+}
+
+.customer-root .cust-faq-item.is-open .cust-faq-chevron {
+  color: var(--cust-primary);
+  transform: rotate(180deg);
+}
+
+.customer-root .cust-faq-answer {
+  padding: 14px 20px 18px;
+  font-size: 0.9rem;
+  color: var(--cust-text-secondary);
+  line-height: 1.7;
+  white-space: pre-line;
+  background-color: var(--cust-surface);
+  border-top: 1px solid var(--cust-primary-border);
+}
+
+/* --------------------------------------------------------------------------
+   Panel Liên hệ (Dải 3 ô thông tin + Form 2 cột)
+   -------------------------------------------------------------------------- */
+.customer-root .cust-contact-info-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.customer-root .cust-contact-info-box {
+  padding: 16px;
+  border-radius: var(--cust-radius-md);
+  background-color: var(--cust-bg-page);
+  border: 1px solid var(--cust-border);
+}
+
+.customer-root .cust-contact-info-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--cust-muted);
+  margin-bottom: 6px;
+}
+
+.customer-root .cust-contact-info-value {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--cust-text);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.customer-root .cust-contact-info-value a {
+  color: var(--cust-text);
+  text-decoration: none;
+}
+
+.customer-root .cust-contact-info-value a:hover {
+  color: var(--cust-primary-text);
+}
+
+.customer-root .cust-honeypot-field {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* --------------------------------------------------------------------------
+   Responsive Breakpoints
+   -------------------------------------------------------------------------- */
+@media (min-width: 576px) {
+  .customer-root .cust-faq-trigger-content {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .customer-root .cust-contact-info-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 768px) {
+  .customer-root .cust-cms-card {
+    padding: 36px 40px;
+  }
+
+  .customer-root .cust-company-title,
+  .customer-root .cust-support-hero-title {
+    font-size: 1.9rem;
+  }
+
+  .customer-root .cust-cms-title {
+    font-size: 1.65rem;
+  }
+}
+
+@media (min-width: 992px) {
+  .customer-root .cust-support-mobile-tabs {
+    display: none;
+  }
+
+  .customer-root .cust-support-shell {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .customer-root .cust-support-sidebar {
+    display: flex;
+  }
+}

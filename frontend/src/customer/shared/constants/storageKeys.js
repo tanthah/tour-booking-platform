@@ -8,6 +8,20 @@ export const CUSTOMER_STORAGE_KEYS = Object.freeze({
   PROFILE_TAB: 'tourgo_customer_profile_tab',
 });
 
+const ADMIN_PORTAL_STORAGE_KEYS = Object.freeze({
+  TOKEN: 'tourgo_admin_token',
+  USER: 'tourgo_admin_user',
+});
+
+export function setAdminPortalSession(token, user) {
+  if (token) {
+    localStorage.setItem(ADMIN_PORTAL_STORAGE_KEYS.TOKEN, token);
+  }
+  if (user) {
+    localStorage.setItem(ADMIN_PORTAL_STORAGE_KEYS.USER, JSON.stringify(user));
+  }
+}
+
 export function getCustomerToken() {
   try {
     return localStorage.getItem(CUSTOMER_STORAGE_KEYS.TOKEN);

@@ -28,6 +28,16 @@ const ScrollToTop = () => {
     }
     if (document.body) {
       document.body.scrollTop = 0;
+      const hasOpenModal = Boolean(document.querySelector('.modal.show, .auth-modal-backdrop'));
+      if (!hasOpenModal) {
+        if (document.body.style.overflow === 'hidden') {
+          document.body.style.overflow = '';
+        }
+        if (document.body.classList.contains('modal-open')) {
+          document.body.classList.remove('modal-open');
+          document.body.style.paddingRight = '';
+        }
+      }
     }
   }, [pathname, search]);
 

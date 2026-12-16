@@ -42,6 +42,7 @@ const adminReviewsRoutes = require('./modules/reviews/routes/admin-reviews.route
 const customerWishlistRoutes = require('./modules/wishlist/routes/customer-wishlist.routes');
 const settingsRoutes = require('./modules/settings/routes/settings.routes');
 const homeBannerRoutes = require('./modules/home/routes/home-banner.routes');
+const pageBannerRoutes = require('./modules/home/routes/page-banner.routes');
 const featuredDestinationRoutes = require('./modules/home/routes/featured-destination.routes');
 const adminAuditRoutes = require('./modules/audit/routes/admin-audit.routes');
 const adminEmailsRoutes = require('./modules/emails/routes/admin-emails.routes');
@@ -102,6 +103,7 @@ app.use('/api/v1/admin/reviews', adminReviewsRoutes);
 app.use('/api/v1/customer/wishlist', customerWishlistRoutes);
 app.use('/api/v1/settings', settingsRoutes);
 app.use('/api/v1/home-banners', homeBannerRoutes);
+app.use('/api/v1/page-banners', pageBannerRoutes);
 app.use('/api/v1/featured-destinations', featuredDestinationRoutes);
 app.use('/api/v1/admin/audit-logs', adminAuditRoutes);
 app.use('/api/v1/admin/emails', adminEmailsRoutes);

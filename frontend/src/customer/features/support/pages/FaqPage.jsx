@@ -1,8 +1,8 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { Container, Accordion, Form, InputGroup, Button } from 'react-bootstrap';
-import { Search, HelpCircle } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Form, Button } from 'react-bootstrap';
+import { Search, HelpCircle, ChevronDown } from 'lucide-react';
 import supportService from '../api/support.api';
-import CustomerBreadcrumb from '../../../shared/components/CustomerBreadcrumb';
+import SupportCenterLayout from '../components/SupportCenterLayout';
 import LoadingState from '../../../shared/components/LoadingState';
 import ErrorState from '../../../shared/components/ErrorState';
 import EmptyState from '../../../shared/components/EmptyState';
@@ -16,76 +16,99 @@ const CATEGORIES = [
   { key: 'other', label: 'Khác' },
 ];
 
-const FaqPage = () => {
+const CATEGORY_LABEL_MAP = CATEGORIES.reduce((acc, item) => {
+  acc[item.key] = item.label;
+  return acc;
+}, {});
+
+const FaqPage = ({ settings }) => {
   const [faqs, setFaqs] = useState([]);
   const [category, setCategory] = useState('all');
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [submittedSearch, setSubmittedSearch] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+  const [openFaqId, setOpenFaqId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const searchRef = useRef(search);
-
   useEffect(() => {
-    searchRef.current = search;
-  }, [search]);
-
-  const fetchFaqs = useCallback(async (cat, q) => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await supportService.getFaqs({ category: cat, search: q });
-      setFaqs(res.data || []);
-    } catch (err) {
-      setError(err.message || 'Không thể tải câu hỏi thường gặp.');
-    } finally {
-      setLoading(false);
+    let active = true;
+    async function loadFaqs() {
+      setLoading(true);
+      setError('');
+      try {
+        const res = await supportService.getFaqs({
+          category,
+          search: submittedSearch,
+        });
+        if (!active) return;
+        const list = Array.isArray(res.data) ? res.data : [];
+        setFaqs(list);
+        setOpenFaqId((prev) => {
+          if (prev && list.some((item) => item._id === prev)) return prev;
+          return list[0]?._id || null;
+        });
+      } catch (err) {
+        if (!active) return;
+        setError(err.message || 'Không thể tải câu hỏi thường gặp.');
+      } finally {
+        if (active) setLoading(false);
+      }
     }
-  }, []);
-
-  useEffect(() => {
-    fetchFaqs(category, searchRef.current);
-  }, [category, fetchFaqs]);
+    loadFaqs();
+    return () => {
+      active = false;
+    };
+  }, [category, submittedSearch, reloadKey]);
 
   const handleSearch = (e) => {
     e.preventDefault();
-    fetchFaqs(category, search);
+    setSubmittedSearch(searchInput.trim());
+    setReloadKey((k) => k + 1);
+  };
+
+  const handleToggleFaq = (id) => {
+    setOpenFaqId((prev) => (prev === id ? null : id));
   };
 
   return (
-    <div style={{ backgroundColor: 'var(--cust-bg-page)', minHeight: '75vh', paddingTop: '16px' }}>
-      <CustomerBreadcrumb items={[{ label: 'Câu hỏi thường gặp' }]} />
-      <Container className="pt-2 pb-5" style={{ maxWidth: '920px' }}>
-        <div className="mb-4">
-          <h1 className="fw-bold mb-2" style={{ fontSize: '1.85rem', color: 'var(--cust-text)' }}>
-            Câu hỏi thường gặp (FAQ)
-          </h1>
-          <p className="text-muted mb-0">Giải đáp nhanh các thắc mắc phổ biến khi đặt tour tại TourGo.</p>
-        </div>
+    <SupportCenterLayout activeKey="faq" settings={settings}>
+      <section className="cust-cms-card">
+        <header className="cust-cms-header">
+          <h2 className="cust-cms-title">Câu hỏi thường gặp (FAQ)</h2>
+          <p className="cust-cms-subtitle">
+            Giải đáp nhanh các thắc mắc phổ biến khi đặt tour tại TourGo.
+          </p>
+        </header>
 
-        <Form onSubmit={handleSearch} className="mb-3">
-          <InputGroup>
+        <Form onSubmit={handleSearch} className="cust-faq-search-row">
+          <div className="cust-faq-search-wrap">
+            <Search size={16} className="cust-faq-search-icon" aria-hidden="true" />
             <Form.Control
-              placeholder="Tìm kiếm câu hỏi..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              type="text"
+              className="cust-faq-search-input"
+              placeholder="Tìm kiếm câu hỏi (ví dụ: ZaloPay, đặt cọc, hủy tour, OTP...)"
+              aria-label="Tìm kiếm câu hỏi thường gặp"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
             />
-            <Button type="submit" variant="primary" className="d-inline-flex align-items-center gap-1">
-              <Search size={16} aria-hidden="true" />
-              <span>Tìm</span>
-            </Button>
-          </InputGroup>
+          </div>
+          <Button type="submit" variant="primary" className="px-4 flex-shrink-0">
+            Tìm
+          </Button>
         </Form>
 
-        <div className="d-flex flex-wrap gap-2 mb-4">
+        <div className="cust-faq-pills" role="group" aria-label="Lọc câu hỏi theo danh mục">
           {CATEGORIES.map((cat) => (
-            <Button
+            <button
               key={cat.key}
-              size="sm"
-              variant={category === cat.key ? 'primary' : 'outline-secondary'}
+              type="button"
+              className={`cust-faq-pill ${category === cat.key ? 'is-active' : ''}`}
               onClick={() => setCategory(cat.key)}
+              aria-pressed={category === cat.key}
             >
               {cat.label}
-            </Button>
+            </button>
           ))}
         </div>
 
@@ -95,7 +118,7 @@ const FaqPage = () => {
           <ErrorState
             title="Không thể tải câu hỏi thường gặp"
             message={error}
-            onRetry={() => fetchFaqs(category, search)}
+            onRetry={() => setReloadKey((k) => k + 1)}
           />
         ) : faqs.length === 0 ? (
           <EmptyState
@@ -104,26 +127,47 @@ const FaqPage = () => {
             description="Thử nhập từ khóa khác hoặc xem tất cả danh mục câu hỏi."
             actionLabel="Xem tất cả câu hỏi"
             onAction={() => {
-              setSearch('');
+              setSearchInput('');
+              setSubmittedSearch('');
               setCategory('all');
-              fetchFaqs('all', '');
+              setReloadKey((k) => k + 1);
             }}
             actionVariant="secondary"
           />
         ) : (
-          <Accordion defaultActiveKey="0" className="cust-card overflow-hidden">
-            {faqs.map((faq, idx) => (
-              <Accordion.Item eventKey={String(idx)} key={faq._id}>
-                <Accordion.Header>{faq.question}</Accordion.Header>
-                <Accordion.Body style={{ whiteSpace: 'pre-line', lineHeight: 1.7, color: 'var(--cust-text-secondary)' }}>
-                  {faq.answer}
-                </Accordion.Body>
-              </Accordion.Item>
-            ))}
-          </Accordion>
+          <div className="cust-faq-list">
+            {faqs.map((faq) => {
+              const isOpen = openFaqId === faq._id;
+              const panelId = `faq-answer-${faq._id}`;
+              return (
+                <div key={faq._id} className={`cust-faq-item ${isOpen ? 'is-open' : ''}`}>
+                  <button
+                    type="button"
+                    className="cust-faq-trigger"
+                    onClick={() => handleToggleFaq(faq._id)}
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                  >
+                    <div className="cust-faq-trigger-content">
+                      <span className="cust-faq-cat-tag">
+                        {CATEGORY_LABEL_MAP[faq.category] || 'Khác'}
+                      </span>
+                      <span className="cust-faq-question">{faq.question}</span>
+                    </div>
+                    <ChevronDown size={18} className="cust-faq-chevron" aria-hidden="true" />
+                  </button>
+                  {isOpen && (
+                    <div id={panelId} className="cust-faq-answer">
+                      {faq.answer}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         )}
-      </Container>
-    </div>
+      </section>
+    </SupportCenterLayout>
   );
 };
 

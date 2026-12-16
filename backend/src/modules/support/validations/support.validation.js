@@ -27,7 +27,12 @@ const faqBodyValidation = [
 const createContactValidation = [
   body('full_name').trim().notEmpty().withMessage('Vui lòng nhập họ tên').isLength({ max: 120 }),
   body('email').trim().isEmail().withMessage('Email không hợp lệ').normalizeEmail(),
-  body('phone').optional().trim().isLength({ max: 25 }),
+  body('phone')
+    .trim()
+    .notEmpty()
+    .withMessage('Vui lòng nhập số điện thoại')
+    .isLength({ max: 25 })
+    .withMessage('Số điện thoại không hợp lệ'),
   body('subject').trim().notEmpty().withMessage('Vui lòng nhập chủ đề').isLength({ max: 200 }),
   body('message').trim().notEmpty().withMessage('Vui lòng nhập nội dung').isLength({ max: 2000 }),
   validate,

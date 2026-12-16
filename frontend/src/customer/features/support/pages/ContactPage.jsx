@@ -1,17 +1,31 @@
 import { useState } from 'react';
-import { Container, Row, Col, Card, Form, Button, Alert } from 'react-bootstrap';
+import { Row, Col, Form, Button, Alert } from 'react-bootstrap';
 import { Phone, Mail, MapPin, Send } from 'lucide-react';
 import supportService from '../api/support.api';
-import CustomerBreadcrumb from '../../../shared/components/CustomerBreadcrumb';
+import SupportCenterLayout from '../components/SupportCenterLayout';
 import { getCustomerContactLinks } from '../../../shared/lib/contactLinks';
+import { useCustomerFeedback } from '../../../shared/hooks/useCustomerFeedback';
 
-const INITIAL_FORM = { full_name: '', email: '', phone: '', subject: '', message: '', website: '' };
+const INITIAL_FORM = {
+  full_name: '',
+  email: '',
+  phone: '',
+  subject: '',
+  message: '',
+  website: '',
+};
 
 const ContactPage = ({ settings }) => {
   const [form, setForm] = useState(INITIAL_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', text: '' });
-  const { phoneDisplay, email: contactEmail, address: contactAddress } = getCustomerContactLinks(settings);
+  const { showSuccess, showError } = useCustomerFeedback();
+  const {
+    phoneDisplay,
+    telHref,
+    email: contactEmail,
+    address: contactAddress,
+  } = getCustomerContactLinks(settings);
 
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -23,137 +37,194 @@ const ContactPage = ({ settings }) => {
     setFeedback({ type: '', text: '' });
     try {
       const res = await supportService.submitContact(form);
-      setFeedback({ type: 'success', text: res.message || 'Gửi liên hệ thành công!' });
+      const msg = res.message || 'Gửi liên hệ thành công! TourGo sẽ sớm phản hồi bạn.';
+      setFeedback({ type: 'success', text: msg });
+      showSuccess(msg);
       setForm(INITIAL_FORM);
     } catch (err) {
-      setFeedback({ type: 'danger', text: err.message || 'Không thể gửi liên hệ. Vui lòng thử lại.' });
+      const msg = err.message || 'Không thể gửi liên hệ. Bạn vui lòng thử lại.';
+      setFeedback({ type: 'danger', text: msg });
+      showError(msg);
     } finally {
       setSubmitting(false);
     }
   };
 
+  const hasContactInfo = Boolean(phoneDisplay || contactEmail || contactAddress);
+
   return (
-    <div style={{ backgroundColor: 'var(--cust-bg-page)', minHeight: '75vh', paddingTop: '16px' }}>
-      <CustomerBreadcrumb items={[{ label: 'Liên hệ' }]} />
-      <Container className="pt-2 pb-5" style={{ maxWidth: '1040px' }}>
-        <div className="mb-4">
-          <h1 className="fw-bold mb-2" style={{ fontSize: '1.85rem', color: 'var(--cust-text)' }}>
-            Liên hệ với TourGo
-          </h1>
-          <p className="text-muted mb-0">Đội ngũ hỗ trợ luôn sẵn sàng giải đáp mọi thắc mắc về tour và đơn đặt chỗ.</p>
-        </div>
+    <SupportCenterLayout activeKey="contact" settings={settings}>
+      <section className="cust-cms-card">
+        <header className="cust-cms-header">
+          <h2 className="cust-cms-title">Liên hệ với TourGo</h2>
+          <p className="cust-cms-subtitle">
+            Đội ngũ hỗ trợ luôn sẵn sàng giải đáp mọi thắc mắc về tour và đơn đặt chỗ của bạn.
+          </p>
+        </header>
 
-        <Row className="g-4">
-          <Col md={5}>
-            <Card className="cust-card h-100">
-              <Card.Body className="p-4">
-                <h2 className="fw-bold mb-3" style={{ fontSize: '1.15rem', color: 'var(--cust-text)' }}>
-                  Thông tin liên hệ
-                </h2>
-                <div className="d-flex align-items-start gap-3 mb-3">
-                  <Phone size={18} color="var(--cust-primary)" className="mt-1 flex-shrink-0" aria-hidden="true" />
-                  <div>
-                    <div className="small text-muted">Hotline</div>
-                    <div className="fw-semibold tabular-nums">{phoneDisplay}</div>
-                  </div>
+        {hasContactInfo && (
+          <div className="cust-contact-info-grid">
+            {phoneDisplay && (
+              <div className="cust-contact-info-box">
+                <div className="cust-contact-info-label">
+                  <Phone size={14} color="var(--cust-primary)" aria-hidden="true" />
+                  <span>Hotline</span>
                 </div>
-                <div className="d-flex align-items-start gap-3 mb-3">
-                  <Mail size={18} color="var(--cust-primary)" className="mt-1 flex-shrink-0" aria-hidden="true" />
-                  <div>
-                    <div className="small text-muted">Email</div>
-                    <div className="fw-semibold">{contactEmail}</div>
-                  </div>
+                <div className="cust-contact-info-value tabular-nums">
+                  {telHref ? <a href={telHref}>{phoneDisplay}</a> : phoneDisplay}
                 </div>
-                <div className="d-flex align-items-start gap-3">
-                  <MapPin size={18} color="var(--cust-primary)" className="mt-1 flex-shrink-0" aria-hidden="true" />
-                  <div>
-                    <div className="small text-muted">Văn phòng</div>
-                    <div className="fw-semibold">{contactAddress}</div>
-                  </div>
-                </div>
-              </Card.Body>
-            </Card>
-          </Col>
+              </div>
+            )}
 
-          <Col md={7}>
-            <Card className="cust-card">
-              <Card.Body className="p-4">
-                <h2 className="fw-bold mb-3" style={{ fontSize: '1.15rem', color: 'var(--cust-text)' }}>
-                  Gửi yêu cầu hỗ trợ
-                </h2>
-                {feedback.text && (
-                  <Alert variant={feedback.type} dismissible onClose={() => setFeedback({ type: '', text: '' })}>
-                    {feedback.text}
-                  </Alert>
-                )}
-                <Form onSubmit={handleSubmit}>
-                  {/* Honeypot ẩn chống bot spam tự động */}
-                  <div
-                    aria-hidden="true"
-                    style={{
-                      position: 'absolute',
-                      left: '-9999px',
-                      width: '1px',
-                      height: '1px',
-                      overflow: 'hidden',
-                    }}
-                  >
-                    <label htmlFor="contact-website-hp">Website</label>
-                    <input
-                      id="contact-website-hp"
-                      type="text"
-                      name="website"
-                      value={form.website}
-                      onChange={handleChange}
-                      tabIndex={-1}
-                      autoComplete="off"
-                    />
-                  </div>
-                  <Row className="g-3">
-                    <Col sm={6}>
-                      <Form.Group>
-                        <Form.Label>Họ và tên *</Form.Label>
-                        <Form.Control name="full_name" value={form.full_name} onChange={handleChange} required />
-                      </Form.Group>
-                    </Col>
-                    <Col sm={6}>
-                      <Form.Group>
-                        <Form.Label>Email *</Form.Label>
-                        <Form.Control type="email" name="email" value={form.email} onChange={handleChange} required />
-                      </Form.Group>
-                    </Col>
-                    <Col sm={6}>
-                      <Form.Group>
-                        <Form.Label>Số điện thoại</Form.Label>
-                        <Form.Control name="phone" value={form.phone} onChange={handleChange} />
-                      </Form.Group>
-                    </Col>
-                    <Col sm={6}>
-                      <Form.Group>
-                        <Form.Label>Chủ đề *</Form.Label>
-                        <Form.Control name="subject" value={form.subject} onChange={handleChange} required />
-                      </Form.Group>
-                    </Col>
-                    <Col xs={12}>
-                      <Form.Group>
-                        <Form.Label>Nội dung *</Form.Label>
-                        <Form.Control as="textarea" rows={4} name="message" value={form.message} onChange={handleChange} required />
-                      </Form.Group>
-                    </Col>
-                  </Row>
-                  <div className="mt-3 text-end">
-                    <Button type="submit" variant="primary" disabled={submitting} className="d-inline-flex align-items-center gap-2">
-                      <Send size={16} aria-hidden="true" />
-                      <span>{submitting ? 'Đang gửi...' : 'Gửi liên hệ'}</span>
-                    </Button>
-                  </div>
-                </Form>
-              </Card.Body>
-            </Card>
-          </Col>
-        </Row>
-      </Container>
-    </div>
+            {contactEmail && (
+              <div className="cust-contact-info-box">
+                <div className="cust-contact-info-label">
+                  <Mail size={14} color="var(--cust-primary)" aria-hidden="true" />
+                  <span>Email</span>
+                </div>
+                <div className="cust-contact-info-value">
+                  <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
+                </div>
+              </div>
+            )}
+
+            {contactAddress && (
+              <div className="cust-contact-info-box">
+                <div className="cust-contact-info-label">
+                  <MapPin size={14} color="var(--cust-primary)" aria-hidden="true" />
+                  <span>Văn phòng</span>
+                </div>
+                <div className="cust-contact-info-value">{contactAddress}</div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {feedback.text && (
+          <Alert
+            variant={feedback.type}
+            dismissible
+            onClose={() => setFeedback({ type: '', text: '' })}
+            className="mb-4"
+            role="alert"
+          >
+            {feedback.text}
+          </Alert>
+        )}
+
+        <Form onSubmit={handleSubmit}>
+          {/* Honeypot ẩn chống bot spam tự động */}
+          <div aria-hidden="true" className="cust-honeypot-field">
+            <label htmlFor="contact-website-hp">Website</label>
+            <input
+              id="contact-website-hp"
+              type="text"
+              name="website"
+              value={form.website}
+              onChange={handleChange}
+              tabIndex={-1}
+              autoComplete="off"
+            />
+          </div>
+
+          <Row className="g-3">
+            <Col sm={6}>
+              <Form.Group controlId="contact-full-name">
+                <Form.Label className="fw-semibold small">
+                  Họ và tên <span className="text-danger">*</span>
+                </Form.Label>
+                <Form.Control
+                  name="full_name"
+                  placeholder="Nhập họ và tên của bạn"
+                  value={form.full_name}
+                  onChange={handleChange}
+                  autoComplete="name"
+                  required
+                />
+              </Form.Group>
+            </Col>
+
+            <Col sm={6}>
+              <Form.Group controlId="contact-email">
+                <Form.Label className="fw-semibold small">
+                  Email <span className="text-danger">*</span>
+                </Form.Label>
+                <Form.Control
+                  type="email"
+                  name="email"
+                  placeholder="email@domain.com"
+                  value={form.email}
+                  onChange={handleChange}
+                  autoComplete="email"
+                  required
+                />
+              </Form.Group>
+            </Col>
+
+            <Col sm={6}>
+              <Form.Group controlId="contact-phone">
+                <Form.Label className="fw-semibold small">
+                  Số điện thoại <span className="text-danger">*</span>
+                </Form.Label>
+                <Form.Control
+                  type="tel"
+                  name="phone"
+                  placeholder="09xx xxx xxx"
+                  value={form.phone}
+                  onChange={handleChange}
+                  autoComplete="tel"
+                  required
+                />
+              </Form.Group>
+            </Col>
+
+            <Col sm={6}>
+              <Form.Group controlId="contact-subject">
+                <Form.Label className="fw-semibold small">
+                  Chủ đề <span className="text-danger">*</span>
+                </Form.Label>
+                <Form.Control
+                  name="subject"
+                  placeholder="Ví dụ: Tư vấn đặt tour / Hỗ trợ thanh toán"
+                  value={form.subject}
+                  onChange={handleChange}
+                  required
+                />
+              </Form.Group>
+            </Col>
+
+            <Col xs={12}>
+              <Form.Group controlId="contact-message">
+                <Form.Label className="fw-semibold small">
+                  Nội dung <span className="text-danger">*</span>
+                </Form.Label>
+                <Form.Control
+                  as="textarea"
+                  rows={4}
+                  name="message"
+                  placeholder="Nhập nội dung cần hỗ trợ (kèm mã đơn hàng nếu có)..."
+                  value={form.message}
+                  onChange={handleChange}
+                  required
+                />
+              </Form.Group>
+            </Col>
+          </Row>
+
+          <div className="mt-4">
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={submitting}
+              className="d-inline-flex align-items-center gap-2 px-4"
+            >
+              <Send size={16} aria-hidden="true" />
+              <span>{submitting ? 'Đang gửi...' : 'Gửi yêu cầu hỗ trợ'}</span>
+            </Button>
+          </div>
+        </Form>
+      </section>
+    </SupportCenterLayout>
   );
 };
 

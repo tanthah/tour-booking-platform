@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
-import { Eye } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import { Eye, Settings, Mail, Phone, ExternalLink, Clock, User as UserIcon } from 'lucide-react';
 import supportAdminService from '../api/support.api';
 import {
   AdminFilterBar,
@@ -22,6 +23,7 @@ const ContactManagementTab = ({ onChanged }) => {
 
   const [contacts, setContacts] = useState([]);
   const [statusFilter, setStatusFilter] = useState('all');
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -40,7 +42,7 @@ const ContactManagementTab = ({ onChanged }) => {
       try {
         const res = await supportAdminService.getContacts(statusFilter);
         if (!active) return;
-        setContacts(res.data || []);
+        setContacts(Array.isArray(res.data) ? res.data : []);
       } catch (err) {
         if (!active || isCanceledError(err)) return;
         setError(parseAdminError(err, 'Không thể tải danh sách liên hệ.').message);
@@ -53,6 +55,19 @@ const ContactManagementTab = ({ onChanged }) => {
       active = false;
     };
   }, [statusFilter, reloadKey]);
+
+  const filteredContacts = useMemo(() => {
+    const keyword = search.trim().toLowerCase();
+    if (!keyword) return contacts;
+    return contacts.filter((item) => {
+      return (
+        String(item.full_name || '').toLowerCase().includes(keyword) ||
+        String(item.email || '').toLowerCase().includes(keyword) ||
+        String(item.phone || '').toLowerCase().includes(keyword) ||
+        String(item.subject || '').toLowerCase().includes(keyword)
+      );
+    });
+  }, [contacts, search]);
 
   const openDetail = (item) => {
     setSelected(item);
@@ -100,11 +115,18 @@ const ContactManagementTab = ({ onChanged }) => {
     {
       key: 'subject',
       title: 'Chủ đề',
-      render: (item) => item.subject,
+      render: (item) => (
+        <div>
+          <div className="admin-cell-strong">{item.subject}</div>
+          {item.updated_by?.full_name && (
+            <div className="admin-cell-sub">Xử lý gần nhất: {item.updated_by.full_name}</div>
+          )}
+        </div>
+      ),
     },
     {
       key: 'created_at',
-      title: 'Thời gian',
+      title: 'Thời gian gửi',
       width: '160px',
       render: (item) => (
         <span className="admin-cell-sub">
@@ -130,15 +152,44 @@ const ContactManagementTab = ({ onChanged }) => {
           className="btn btn-outline-primary btn-sm"
           onClick={() => openDetail(item)}
         >
-          <Eye size={14} /> Xem
+          <Eye size={14} aria-hidden="true" /> Xem
         </button>
       ),
     },
   ];
 
+  const cleanPhoneHref = selected?.phone
+    ? `tel:${String(selected.phone).replace(/[^\d+]/g, '')}`
+    : '';
+
   return (
-    <div>
+    <div className="admin-stack-md">
+      <div className="admin-info-box admin-cms-settings-hint">
+        <span>
+          Thông tin <strong>Hotline, Email và Địa chỉ văn phòng</strong> hiển thị trên trang Liên hệ
+          và Sidebar Hỗ trợ khách hàng được cấu hình tập trung tại Cài đặt chung.
+        </span>
+        <div className="admin-row-gap-sm">
+          <a
+            href="/lien-he"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-secondary btn-sm"
+          >
+            <ExternalLink size={13} aria-hidden="true" />
+            <span>Xem trang Liên hệ</span>
+          </a>
+          <Link to="/admin/settings" className="btn btn-primary btn-sm">
+            <Settings size={13} aria-hidden="true" />
+            <span>Sửa thông tin liên hệ</span>
+          </Link>
+        </div>
+      </div>
+
       <AdminFilterBar
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Tìm theo họ tên, email, SĐT hoặc chủ đề..."
         filters={[
           {
             key: 'status',
@@ -151,19 +202,26 @@ const ContactManagementTab = ({ onChanged }) => {
               { value: 'processing', label: 'Đang xử lý' },
               { value: 'resolved', label: 'Đã xử lý' },
             ],
-            width: '220px',
+            width: '210px',
           },
         ]}
-        onClearFilters={() => setStatusFilter('all')}
+        onClearFilters={() => {
+          setSearch('');
+          setStatusFilter('all');
+        }}
       />
 
       <AdminDataTable
         columns={columns}
-        data={contacts}
+        data={filteredContacts}
         loading={loading}
         error={error}
         onRetry={() => setReloadKey((k) => k + 1)}
-        emptyText="Chưa có yêu cầu liên hệ nào."
+        emptyText={
+          contacts.length === 0
+            ? 'Chưa có yêu cầu liên hệ nào.'
+            : 'Không tìm thấy yêu cầu phù hợp với bộ lọc.'
+        }
         hideStt
       />
 
@@ -171,7 +229,7 @@ const ContactManagementTab = ({ onChanged }) => {
         show={Boolean(selected)}
         onClose={() => !saving && setSelected(null)}
         loading={saving}
-        title="Chi tiết liên hệ"
+        title="Chi tiết yêu cầu liên hệ"
       >
         {selected && (
           <form onSubmit={handleUpdate} className="admin-stack-sm">
@@ -198,18 +256,49 @@ const ContactManagementTab = ({ onChanged }) => {
               <div>
                 <strong>Chủ đề:</strong> {selected.subject}
               </div>
+              <div className="admin-cms-meta-row" style={{ marginTop: '8px' }}>
+                <span>
+                  <Clock size={12} aria-hidden="true" /> Gửi lúc:{' '}
+                  {new Date(selected.created_at).toLocaleString('vi-VN')}
+                </span>
+                {selected.updated_by && (
+                  <span>
+                    <UserIcon size={12} aria-hidden="true" /> Cập nhật bởi:{' '}
+                    {selected.updated_by.full_name || selected.updated_by.email}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="admin-row-gap-sm" style={{ flexWrap: 'wrap' }}>
+              <a
+                href={`mailto:${selected.email}?subject=${encodeURIComponent(`Re: ${selected.subject || 'Hỗ trợ từ TourGo'}`)}`}
+                className="btn btn-outline-primary btn-sm"
+              >
+                <Mail size={14} aria-hidden="true" />
+                <span>Gửi email phản hồi</span>
+              </a>
+              {cleanPhoneHref && (
+                <a href={cleanPhoneHref} className="btn btn-secondary btn-sm">
+                  <Phone size={14} aria-hidden="true" />
+                  <span>Gọi {selected.phone}</span>
+                </a>
+              )}
             </div>
 
             <div
               className="admin-subcard"
-              style={{ whiteSpace: 'pre-wrap', fontSize: '0.85rem' }}
+              style={{ whiteSpace: 'pre-wrap', fontSize: '0.85rem', lineHeight: 1.6 }}
             >
               {selected.message}
             </div>
 
             <div>
-              <label className="form-label">Trạng thái xử lý</label>
+              <label htmlFor="contact-status-select" className="form-label">
+                Trạng thái xử lý
+              </label>
               <select
+                id="contact-status-select"
                 className="form-control"
                 value={editStatus}
                 onChange={(e) => setEditStatus(e.target.value)}
@@ -221,12 +310,16 @@ const ContactManagementTab = ({ onChanged }) => {
             </div>
 
             <div>
-              <label className="form-label">Ghi chú nội bộ</label>
+              <label htmlFor="contact-admin-note" className="form-label">
+                Ghi chú nội bộ
+              </label>
               <textarea
+                id="contact-admin-note"
                 rows={3}
                 className="form-control"
                 value={adminNote}
                 onChange={(e) => setAdminNote(e.target.value)}
+                placeholder="Ghi chú tiến độ xử lý hoặc nội dung đã trao đổi với khách..."
               />
             </div>
 

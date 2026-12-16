@@ -306,25 +306,55 @@
   color: var(--cust-primary-text-strong);
 }
 
-.customer-root .header-avatar-link {
+.customer-root .header-account-menu {
+  position: relative;
+}
+
+.customer-root .header-avatar-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px 3px 4px;
+  border-radius: var(--cust-radius-full);
+  border: 1px solid var(--cust-border);
+  background-color: var(--cust-surface);
+  color: var(--cust-muted);
+  cursor: pointer;
+  transition: border-color var(--cust-transition-fast), background-color var(--cust-transition-fast),
+    box-shadow var(--cust-transition-fast);
+}
+
+.customer-root .header-avatar-pill:hover,
+.customer-root .header-avatar-pill.is-open {
+  border-color: var(--cust-primary-border-strong);
+  background-color: var(--cust-surface-hover);
+  box-shadow: var(--cust-shadow-sm);
+}
+
+.customer-root .header-avatar-ring {
+  width: 38px;
+  height: 38px;
+  padding: 2px;
+  border-radius: var(--cust-radius-full);
+  background: linear-gradient(135deg, var(--cust-warning) 0%, var(--cust-primary) 100%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  text-decoration: none;
-  border-radius: var(--cust-radius-full);
+  flex-shrink: 0;
 }
 
 .customer-root .header-avatar-img {
-  width: 36px;
-  height: 36px;
+  width: 100%;
+  height: 100%;
   border-radius: var(--cust-radius-full);
   object-fit: cover;
-  border: 2px solid var(--cust-primary);
+  display: block;
+  background-color: var(--cust-surface);
 }
 
 .customer-root .header-avatar-fallback {
-  width: 36px;
-  height: 36px;
+  width: 100%;
+  height: 100%;
   border-radius: var(--cust-radius-full);
   background-color: var(--cust-primary);
   color: var(--cust-on-primary);
@@ -333,6 +363,84 @@
   justify-content: center;
   font-weight: 700;
   font-size: 0.9375rem;
+}
+
+.customer-root .header-avatar-chevron {
+  color: var(--cust-muted);
+  transition: transform var(--cust-transition-fast), color var(--cust-transition-fast);
+  flex-shrink: 0;
+}
+
+.customer-root .header-avatar-pill.is-open .header-avatar-chevron {
+  transform: rotate(180deg);
+  color: var(--cust-primary-text);
+}
+
+.customer-root .header-account-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: var(--cust-z-dropdown);
+  width: 276px;
+  max-width: calc(100vw - 24px);
+  padding: 14px;
+  border: 1px solid var(--cust-border);
+  border-radius: var(--cust-radius-lg);
+  background-color: var(--cust-surface);
+  box-shadow: var(--cust-shadow-lg);
+}
+
+.customer-root .header-account-summary {
+  padding: 2px 6px 12px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--cust-border-subtle);
+}
+
+.customer-root .header-account-name {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--cust-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.customer-root .header-account-email {
+  font-size: 0.78rem;
+  color: var(--cust-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.customer-root .header-account-dropdown .user-sidebar-nav .nav-item:last-child .nav-link {
+  margin-bottom: 0;
+}
+
+.customer-root .header-account-dropdown .user-sidebar-nav .nav-link {
+  background-color: transparent;
+  color: var(--cust-text-secondary);
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+
+.customer-root .header-account-dropdown .user-sidebar-nav .nav-link:hover,
+.customer-root .header-account-dropdown .user-sidebar-nav .nav-link:focus-visible {
+  background-color: var(--cust-primary-soft);
+  color: var(--cust-primary-text);
+  border-color: var(--cust-primary-border);
+}
+
+.customer-root .header-account-dropdown .user-sidebar-nav .nav-link.nav-link-logout {
+  color: var(--cust-danger);
+}
+
+.customer-root .header-account-dropdown .user-sidebar-nav .nav-link.nav-link-logout:hover,
+.customer-root .header-account-dropdown .user-sidebar-nav .nav-link.nav-link-logout:focus-visible {
+  background-color: var(--cust-danger-soft);
+  color: var(--cust-danger-hover);
+  border-color: var(--cust-danger-border);
 }
 
 /* ---------- 3. BOXED BANNER & UNIFIED BREADCRUMB ---------- */
@@ -431,19 +539,99 @@
   }
 }
 
-/* ---------- 4. FLOATING SOCIAL BAR ---------- */
-.customer-root .floating-social-bar {
+.customer-root .customer-page-hero-banner {
+  position: relative;
+  min-height: 454px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 0;
+  margin-bottom: 24px;
+  background-color: var(--cust-navy);
+  background-size: cover;
+  background-position: center;
+  color: var(--cust-text-inverse);
+}
+
+.customer-root .customer-page-hero-banner__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(15, 23, 42, 0.36) 0%,
+    rgba(15, 23, 42, 0.58) 100%
+  );
+  pointer-events: none;
+}
+
+.customer-root .customer-page-hero-banner h1,
+.customer-root .customer-page-hero-banner p {
+  text-shadow: 0 2px 10px rgba(15, 23, 42, 0.45);
+}
+
+@media (max-width: 1199px) {
+  .customer-root .customer-page-hero-banner {
+    min-height: 410px;
+  }
+}
+
+@media (max-width: 991px) {
+  .customer-root .customer-page-hero-banner {
+    min-height: 380px;
+  }
+}
+
+@media (max-width: 768px) {
+  .customer-root .customer-page-hero-banner {
+    min-height: 370px;
+    padding: 24px 0;
+  }
+}
+
+/* ---------- 4. FLOATING ACTION STACK (Scroll To Top + Social Bar) ---------- */
+.customer-root .floating-action-stack {
   position: fixed;
   right: 12px;
-  top: 80%;
+  top: 76%;
   transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  z-index: var(--cust-z-floating);
+}
+
+.customer-root .floating-scroll-top-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--cust-radius-full);
+  border: none;
+  background-color: var(--cust-primary);
+  color: var(--cust-on-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 6px 18px var(--cust-primary-shadow-hover);
+  transition: background-color var(--cust-transition-fast), transform var(--cust-transition-fast),
+    box-shadow var(--cust-transition-fast);
+}
+
+.customer-root .floating-scroll-top-btn:hover {
+  background-color: var(--cust-primary-hover);
+  color: var(--cust-on-primary);
+  transform: translateY(-2px);
+}
+
+.customer-root .floating-social-bar {
   display: flex;
   flex-direction: column;
   gap: 8px;
   background-color: var(--cust-primary);
   padding: 8px 6px;
   border-radius: 12px;
-  z-index: var(--cust-z-floating);
   box-shadow: 0 6px 18px var(--cust-primary-shadow-hover);
 }
 
@@ -606,30 +794,6 @@
   text-align: center;
 }
 
-.customer-root .footer-scroll-top-btn {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 34px;
-  height: 34px;
-  border-radius: var(--cust-radius-full);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--cust-text-inverse);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background-color var(--cust-transition-fast), border-color var(--cust-transition-fast), transform var(--cust-transition-fast);
-}
-
-.customer-root .footer-scroll-top-btn:hover {
-  background-color: var(--cust-primary);
-  border-color: var(--cust-primary);
-  transform: translateY(-54%);
-}
-
 /* ---------- 6. HEADER & FOOTER RESPONSIVE ---------- */
 @media (max-width: 768px) {
   .customer-root .header-topbar {
@@ -655,12 +819,9 @@
     padding: 36px 0 22px;
   }
 
-  .customer-root .footer-bottom-bar {
-    justify-content: space-between;
-  }
-
-  .customer-root .footer-scroll-top-btn {
-    position: static;
+  .customer-root .floating-action-stack {
+    top: auto;
+    bottom: 20px;
     transform: none;
   }
 }
@@ -673,7 +834,8 @@
     white-space: nowrap;
   }
 
-  .customer-root .header-noti-dropdown {
+  .customer-root .header-noti-dropdown,
+  .customer-root .header-account-dropdown {
     position: fixed;
     top: 108px;
     right: 12px;

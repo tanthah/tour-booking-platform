@@ -1,22 +1,28 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Navbar, Container, Nav, NavDropdown, Button } from 'react-bootstrap';
-import { Link, useLocation } from 'react-router-dom';
-import { Phone, Mail, MapPin, ShoppingCart } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Phone, Mail, MapPin, ShoppingCart, ChevronDown } from 'lucide-react';
 import Logo from '../shared/components/Logo';
 import { getCustomerContactLinks } from '../shared/lib/contactLinks';
 import useCart from '../features/cart/hooks/useCart';
 import NotificationBell from '../features/notifications/components/NotificationBell';
+import { useNotification } from '../features/notifications/hooks/useNotification';
+import ProfileTabsNav from '../features/profile/components/ProfileTabsNav';
 
 /**
  * Header Component - Thanh điều hướng thương hiệu TourGo
  * Gồm 2 phần:
  * 1. Topbar màu cam: Hotline, Email, Địa chỉ
- * 2. Main Navbar: Logo TourGo, Menu (Trang Chủ, Tour Trong Nước, Tour Nước Ngoài, Tin Tức, Liên Hệ), Giỏ hàng và Đăng nhập/Đăng ký
+ * 2. Main Navbar: Logo TourGo, Menu (Trang Chủ, Tour, Ưu Đãi, Tin Tức, Giới Thiệu, Hỗ Trợ), Giỏ hàng và Tài khoản
  */
-const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout: _onLogout, settings }) => {
+const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout, settings }) => {
   const [scrolled, setScrolled] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef(null);
   const location = useLocation();
+  const navigate = useNavigate();
   const { cart, fetchCart } = useCart();
+  const { unreadCount } = useNotification();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -24,7 +30,6 @@ const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout: 
     };
     window.addEventListener('scroll', handleScroll);
 
-    // Lắng nghe sự kiện cập nhật giỏ hàng từ các component khác
     const handleCartUpdate = () => {
       fetchCart();
     };
@@ -35,6 +40,29 @@ const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout: 
       window.removeEventListener('cartUpdated', handleCartUpdate);
     };
   }, [fetchCart]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return undefined;
+
+    const handleClickOutside = (event) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(event.target)) {
+        setAccountMenuOpen(false);
+      }
+    };
+
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setAccountMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [accountMenuOpen]);
 
   const cartCount = cart?.items?.length || 0;
   const {
@@ -47,6 +75,32 @@ const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout: 
   const isActive = (path) => location.pathname === path;
   const isTourActive = location.pathname.startsWith('/tour') || location.pathname.startsWith('/tours');
   const isPromotionActive = location.pathname === '/uu-dai' || location.pathname === '/khuyen-mai';
+  const isNewsActive = location.pathname === '/tin-tuc' || location.pathname.startsWith('/tin-tuc/');
+  const isCompanyActive = ['/gioi-thieu', '/dieu-khoan', '/chinh-sach-bao-mat'].includes(
+    location.pathname
+  );
+  const isSupportActive = ['/ho-tro', '/cau-hoi-thuong-gap', '/lien-he'].includes(
+    location.pathname
+  );
+  const logoUrl = typeof settings?.logo_url === 'string' ? settings.logo_url.trim() : '';
+
+  const handleSelectProfileTab = (tabKey) => {
+    if (!tabKey) return;
+    setAccountMenuOpen(false);
+    navigate(`/ho-so-ca-nhan?tab=${tabKey}`);
+  };
+
+  const handleAccountLogout = () => {
+    setAccountMenuOpen(false);
+    onLogout?.();
+    if (
+      location.pathname.startsWith('/ho-so-ca-nhan') ||
+      location.pathname.startsWith('/journey') ||
+      location.pathname.startsWith('/account/souvenirs')
+    ) {
+      navigate('/');
+    }
+  };
 
   return (
     <header className="customer-header">
@@ -94,10 +148,14 @@ const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout: 
         className={`header-main-nav ${scrolled ? 'scrolled' : ''}`}
       >
         <Container>
-          {/* Logo TourGo */}
-          <Navbar.Brand as={Link} to="/" className="p-0">
-            <Logo height={47} logoUrl={settings?.logo_url} />
-          </Navbar.Brand>
+          {/* Logo TourGo (để trống nếu chưa tải logo trong cài đặt) */}
+          {logoUrl ? (
+            <Navbar.Brand as={Link} to="/" className="p-0">
+              <Logo height={47} logoUrl={logoUrl} />
+            </Navbar.Brand>
+          ) : (
+            <div className="navbar-brand p-0" aria-hidden="true" />
+          )}
 
           <Navbar.Toggle aria-controls="main-navbar-nav" />
 
@@ -182,17 +240,25 @@ const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout: 
               <Nav.Link
                 as={Link}
                 to="/tin-tuc"
-                className={`header-nav-link ${isActive('/tin-tuc') ? 'active' : ''}`}
+                className={`header-nav-link ${isNewsActive ? 'active' : ''}`}
               >
                 Tin Tức
               </Nav.Link>
 
               <Nav.Link
                 as={Link}
-                to="/lien-he"
-                className={`header-nav-link ${isActive('/lien-he') ? 'active' : ''}`}
+                to="/gioi-thieu"
+                className={`header-nav-link ${isCompanyActive ? 'active' : ''}`}
               >
-                Liên Hệ
+                Giới Thiệu
+              </Nav.Link>
+
+              <Nav.Link
+                as={Link}
+                to="/ho-tro?tab=booking"
+                className={`header-nav-link ${isSupportActive ? 'active' : ''}`}
+              >
+                Hỗ Trợ
               </Nav.Link>
             </Nav>
 
@@ -215,24 +281,60 @@ const Header = ({ user, onOpenLogin, onOpenRegister: _onOpenRegister, onLogout: 
               {user ? (
                 <div className="d-flex align-items-center gap-2">
                   <NotificationBell />
-                  <Link
-                    to="/ho-so-ca-nhan"
-                    className="header-avatar-link"
-                    title="Hồ sơ cá nhân"
-                    aria-label="Hồ sơ cá nhân"
-                  >
-                    {user.avatar_url ? (
-                      <img
-                        src={user.avatar_url}
-                        alt={`Ảnh đại diện ${user.full_name || 'tài khoản'}`}
-                        className="header-avatar-img"
-                      />
-                    ) : (
-                      <span className="header-avatar-fallback" aria-hidden="true">
-                        {user.full_name?.charAt(0)?.toUpperCase() || 'U'}
+                  <div className="header-account-menu" ref={accountMenuRef}>
+                    <button
+                      type="button"
+                      className={`header-avatar-pill ${accountMenuOpen ? 'is-open' : ''}`}
+                      onClick={() => setAccountMenuOpen((prev) => !prev)}
+                      aria-expanded={accountMenuOpen}
+                      aria-haspopup="menu"
+                      aria-label="Mở menu quản lý hồ sơ"
+                      title={user.full_name || 'Hồ sơ cá nhân'}
+                    >
+                      <span className="header-avatar-ring">
+                        {user.avatar_url ? (
+                          <img
+                            src={user.avatar_url}
+                            alt={`Ảnh đại diện ${user.full_name || 'tài khoản'}`}
+                            className="header-avatar-img"
+                          />
+                        ) : (
+                          <span className="header-avatar-fallback" aria-hidden="true">
+                            {user.full_name?.charAt(0)?.toUpperCase() || 'U'}
+                          </span>
+                        )}
                       </span>
+                      <ChevronDown
+                        size={16}
+                        className="header-avatar-chevron"
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    {accountMenuOpen && (
+                      <div
+                        className="header-account-dropdown"
+                        role="menu"
+                        aria-label="Menu hồ sơ cá nhân"
+                      >
+                        <div className="header-account-summary">
+                          <div className="header-account-name">
+                            {user.full_name || 'Tài khoản TourGo'}
+                          </div>
+                          {user.email && (
+                            <div className="header-account-email">{user.email}</div>
+                          )}
+                        </div>
+                        <ProfileTabsNav
+                          unreadCount={unreadCount}
+                          highlightActive={false}
+                          onSelectTab={handleSelectProfileTab}
+                          onLogout={handleAccountLogout}
+                        />
+                      </div>
                     )}
-                  </Link>
+                  </div>
+
                   {(user.can_access_admin === true ||
                     user.role?.code === 'admin' ||
                     (user.role?.code === 'staff' && Boolean(user.department || user.department_id))) && (
