@@ -36,7 +36,7 @@ const ORDER_STATUS_LABELS = [
 ];
 
 function formatVnd(amount) {
-  return `${new Intl.NumberFormat('vi-VN').format(Math.round(Number(amount) || 0))} ₫`;
+  return `${new Intl.NumberFormat('vi-VN').format(Math.round(Number(amount) || 0))} đ`;
 }
 
 export default function DashboardPage() {

@@ -324,7 +324,7 @@ function TourForm() {
             <div className="form-row">
               <div className="form-group form-col">
                 <label className="form-label" htmlFor="tour-original-price">
-                  Giá gốc (VNĐ)
+                  Giá gốc (đ)
                 </label>
                 <input
                   id="tour-original-price"
@@ -357,7 +357,7 @@ function TourForm() {
             <div className="form-row">
               <div className="form-group form-col">
                 <label className="form-label" htmlFor="tour-price-child">
-                  Giá trẻ em (VNĐ)
+                  Giá trẻ em (đ)
                 </label>
                 <input
                   id="tour-price-child"
@@ -378,7 +378,7 @@ function TourForm() {
               </div>
               <div className="form-group form-col">
                 <label className="form-label" htmlFor="tour-price-baby">
-                  Giá em bé (VNĐ)
+                  Giá em bé (đ)
                 </label>
                 <input
                   id="tour-price-baby"
@@ -406,13 +406,13 @@ function TourForm() {
                   <div>
                     <span className="admin-text-muted">Người lớn: </span>
                     <strong className="text-success">
-                      {estimatedAdultPrice.toLocaleString('vi-VN')} VNĐ
+                      {estimatedAdultPrice.toLocaleString('vi-VN')} đ
                     </strong>
                   </div>
                   <div>
                     <span className="admin-text-muted">Trẻ em: </span>
                     <strong className="admin-cell-strong">
-                      {estimatedChildPrice.toLocaleString('vi-VN')} VNĐ
+                      {estimatedChildPrice.toLocaleString('vi-VN')} đ
                     </strong>{' '}
                     <span className="admin-cell-sub">
                       ({hasCustomChildPrice ? 'tự nhập' : '60% giá bán'})
@@ -421,7 +421,7 @@ function TourForm() {
                   <div>
                     <span className="admin-text-muted">Em bé: </span>
                     <strong className="admin-cell-strong">
-                      {estimatedBabyPrice.toLocaleString('vi-VN')} VNĐ
+                      {estimatedBabyPrice.toLocaleString('vi-VN')} đ
                     </strong>{' '}
                     <span className="admin-cell-sub">
                       ({hasCustomBabyPrice ? 'tự nhập' : '20% giá bán'})

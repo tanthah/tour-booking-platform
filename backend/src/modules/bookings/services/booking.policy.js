@@ -2,23 +2,62 @@
  * Booking Policy — Quản lý chính sách đặt tour, đặt cọc, hạn thanh toán và phí hủy
  */
 
-const getDaysBeforeDeparture = (departureDate) => {
-  if (!departureDate) return 0;
-  const dep = new Date(departureDate);
-  if (Number.isNaN(dep.getTime())) return 0;
-  const now = new Date();
+const { APP_TIMEZONE } = require('../../../config/app.config');
+const { BOOKING, PAYMENT, CANCELLATION } = require('../../../config/business.config');
 
-  const depMidnight = new Date(dep.getFullYear(), dep.getMonth(), dep.getDate()).getTime();
-  const nowMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  return Math.round((depMidnight - nowMidnight) / (24 * 60 * 60 * 1000));
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+const vnDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: APP_TIMEZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+const getCalendarDateParts = (dateInput) => {
+  if (!dateInput) return null;
+  const date = new Date(dateInput);
+  if (Number.isNaN(date.getTime())) return null;
+
+  const parts = vnDateFormatter.formatToParts(date);
+  const year = Number(parts.find((p) => p.type === 'year')?.value);
+  const month = Number(parts.find((p) => p.type === 'month')?.value);
+  const day = Number(parts.find((p) => p.type === 'day')?.value);
+  if (!year || !month || !day) return null;
+  return { year, month, day };
+};
+
+const getTimezoneOffsetMs = (date, timeZone) => {
+  const utcDate = new Date(date.toLocaleString('en-US', { timeZone: 'UTC' }));
+  const tzDate = new Date(date.toLocaleString('en-US', { timeZone }));
+  return tzDate.getTime() - utcDate.getTime();
+};
+
+const getDaysBeforeDeparture = (departureDate) => {
+  const depParts = getCalendarDateParts(departureDate);
+  const nowParts = getCalendarDateParts(new Date());
+  if (!depParts || !nowParts) return 0;
+
+  const depUtcMidnight = Date.UTC(depParts.year, depParts.month - 1, depParts.day);
+  const nowUtcMidnight = Date.UTC(nowParts.year, nowParts.month - 1, nowParts.day);
+  return Math.round((depUtcMidnight - nowUtcMidnight) / MS_PER_DAY);
 };
 
 const getDateDMinus = (departureDate, days) => {
-  if (!departureDate) return null;
-  const dep = new Date(departureDate);
-  if (Number.isNaN(dep.getTime())) return null;
+  const depParts = getCalendarDateParts(departureDate);
+  if (!depParts) return null;
 
-  return new Date(dep.getFullYear(), dep.getMonth(), dep.getDate() - days, 23, 59, 59, 999);
+  const targetUtcEnd = Date.UTC(
+    depParts.year,
+    depParts.month - 1,
+    depParts.day - Number(days || 0),
+    23,
+    59,
+    59,
+    999
+  );
+  const offsetMs = getTimezoneOffsetMs(new Date(targetUtcEnd), APP_TIMEZONE);
+  return new Date(targetUtcEnd - offsetMs);
 };
 
 /**
@@ -30,34 +69,34 @@ const getDateDMinus = (departureDate, days) => {
 const getBookingPolicy = (departureDate) => {
   const daysLeft = getDaysBeforeDeparture(departureDate);
 
-  if (daysLeft <= 5) {
+  if (daysLeft <= BOOKING.CUTOFF_DAYS_BEFORE_DEPARTURE) {
     return {
       canBook: false,
       allowDeposit: false,
       daysLeft,
       requiredPaymentPercent: null,
       paymentDeadline: null,
-      reason: 'Tour khởi hành trong vòng 5 ngày tới, hệ thống đã đóng nhận khách mới để chốt danh sách điều hành.',
+      reason: `Tour khởi hành trong vòng ${BOOKING.CUTOFF_DAYS_BEFORE_DEPARTURE} ngày tới, hệ thống đã đóng nhận khách mới để chốt danh sách điều hành.`,
     };
   }
 
-  if (daysLeft <= 15) {
+  if (daysLeft <= BOOKING.FULL_PAYMENT_ONLY_MAX_DAYS) {
     return {
       canBook: true,
       allowDeposit: false,
       daysLeft,
-      requiredPaymentPercent: 100,
+      requiredPaymentPercent: PAYMENT.FULL_PAYMENT_PERCENT,
       paymentDeadline: null,
-      reason: 'Tour khởi hành trong vòng 6–15 ngày tới, quý khách vui lòng thanh toán toàn bộ 100% để đảm bảo dịch vụ.',
+      reason: `Tour khởi hành trong vòng ${BOOKING.CUTOFF_DAYS_BEFORE_DEPARTURE + 1}–${BOOKING.FULL_PAYMENT_ONLY_MAX_DAYS} ngày tới, quý khách vui lòng thanh toán toàn bộ ${PAYMENT.FULL_PAYMENT_PERCENT}% để đảm bảo dịch vụ.`,
     };
   }
 
-  const deadline = getDateDMinus(departureDate, 16);
+  const deadline = getDateDMinus(departureDate, BOOKING.BALANCE_PAYMENT_DEADLINE_DAYS);
   return {
     canBook: true,
     allowDeposit: true,
     daysLeft,
-    requiredPaymentPercent: 30,
+    requiredPaymentPercent: PAYMENT.DEPOSIT_PERCENT,
     paymentDeadline: deadline,
     reason: '',
   };
@@ -66,10 +105,16 @@ const getBookingPolicy = (departureDate) => {
 const getCancelFeePercent = (departureDate) => {
   const daysLeft = getDaysBeforeDeparture(departureDate);
 
-  if (daysLeft > 20) return 3;
-  if (daysLeft >= 16) return 25;
-  if (daysLeft >= 11) return 50;
-  if (daysLeft >= 6) return 75;
+  for (const tier of CANCELLATION.FEE_TIERS) {
+    if (tier.minDaysExclusive !== undefined && daysLeft > tier.minDaysExclusive) {
+      return tier.feePercent;
+    }
+    const matchMin = tier.minDays === undefined || daysLeft >= tier.minDays;
+    const matchMax = tier.maxDays === undefined || daysLeft <= tier.maxDays;
+    if (tier.minDaysExclusive === undefined && matchMin && matchMax) {
+      return tier.feePercent;
+    }
+  }
   return 100;
 };
 
@@ -86,7 +131,8 @@ const calculateRefundAmount = (paidAmount, totalAmount, cancelFeePercent) => {
   };
 };
 
-const calculatePaymentDeadline = (departureDate) => getDateDMinus(departureDate, 16);
+const calculatePaymentDeadline = (departureDate) =>
+  getDateDMinus(departureDate, BOOKING.BALANCE_PAYMENT_DEADLINE_DAYS);
 
 module.exports = {
   getDaysBeforeDeparture,

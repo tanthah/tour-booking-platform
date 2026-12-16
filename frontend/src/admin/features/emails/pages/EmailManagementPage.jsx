@@ -13,6 +13,7 @@ import EmailPreviewPane from '../components/EmailPreviewPane';
 import CampaignConfirmModal from '../components/CampaignConfirmModal';
 import CampaignHistoryTab from '../components/CampaignHistoryTab';
 import DeliveryLogsTab from '../components/DeliveryLogsTab';
+import NewsletterSubscribersTab from '../components/NewsletterSubscribersTab';
 
 function createInitialForm() {
   return {
@@ -56,6 +57,7 @@ export default function EmailManagementPage() {
     tourId: '',
     departureId: '',
     orderStatuses: DEFAULT_ORDER_STATUSES,
+    search: '',
   });
   const [excludedRefs, setExcludedRefs] = useState([]);
   const [recipientSummary, setRecipientSummary] = useState(null);
@@ -229,6 +231,15 @@ export default function EmailManagementPage() {
         >
           Nhật ký gửi (Logs)
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'subscribers'}
+          className={`admin-tab-btn ${activeTab === 'subscribers' ? 'is-active' : ''}`}
+          onClick={() => setActiveTab('subscribers')}
+        >
+          Đăng ký nhận tin
+        </button>
       </div>
 
       {activeTab === 'compose' && canSendManual && (
@@ -277,6 +288,10 @@ export default function EmailManagementPage() {
       )}
 
       {activeTab === 'logs' && <DeliveryLogsTab refreshSignal={refreshSignal} />}
+
+      {activeTab === 'subscribers' && (
+        <NewsletterSubscribersTab refreshSignal={refreshSignal} />
+      )}
 
       <CampaignConfirmModal
         show={showConfirm}

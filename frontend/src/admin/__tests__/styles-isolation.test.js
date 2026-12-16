@@ -66,4 +66,11 @@ describe('Admin Đợt 1 — CSS isolation & Design Tokens', () => {
       }
     }
   });
+
+  it('keeps portal .admin-root.admin-modal overlay transparent so backdrop stays see-through', () => {
+    const componentsCss = fs.readFileSync(path.join(stylesDir, 'components.css'), 'utf8');
+    expect(componentsCss).toMatch(
+      /\.admin-root\.admin-modal\s*\{[^}]*background-color:\s*transparent;/s
+    );
+  });
 });

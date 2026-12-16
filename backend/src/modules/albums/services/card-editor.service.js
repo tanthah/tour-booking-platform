@@ -8,6 +8,7 @@ const TourJourney = require('../../journeys/models/tourJourney.model');
 const Order = require('../../bookings/models/order.model');
 const auditLogService = require('../../audit/services/auditLog.service');
 const { resolvePublicId, safeDeleteFromCloudinary } = require('../../../infrastructure/storage/cloudinary.service');
+const { buildMongoRegexFilter } = require('../../../common/utils/regex.util');
 const {
   createHttpError,
   getValidDepartureCustomers,
@@ -301,7 +302,8 @@ class CardEditorService {
 
     const query = { album_id: albumId, deleted_at: null };
     if (options.status) query.status = options.status;
-    if (options.search) query.recipient_name = { $regex: options.search, $options: 'i' };
+    const safeSearch = buildMongoRegexFilter(options.search, 'i');
+    if (safeSearch) query.recipient_name = safeSearch;
 
     const [total, cards] = await Promise.all([
       SouvenirCard.countDocuments(query),

@@ -28,6 +28,9 @@ const adminEmailsApi = {
   listLogs(params = {}) {
     return axiosAdmin.get('/admin/emails/logs', { params });
   },
+  listSubscribers(params = {}) {
+    return axiosAdmin.get('/admin/emails/subscribers', { params });
+  },
 };
 
 export default adminEmailsApi;

@@ -351,7 +351,7 @@ async function runTests() {
     assert.strictEqual(health.json?.status, 'OK');
     assertions += 2;
 
-    // Webhooks: both /api and /api/v1 must be public and strictly verify HMAC
+    // Webhooks & public Newsletter routes: both /api and /api/v1 must respond as mounted
     for (const whPath of ['/api/payments/zalopay/callback', '/api/v1/webhooks/zalopay']) {
       const res = await requestJson(port, 'POST', whPath, {
         data: JSON.stringify({ app_trans_id: '261206_000001' }),
@@ -360,6 +360,12 @@ async function runTests() {
       assert.strictEqual(res.status, 200, `${whPath} must return HTTP 200`);
       assert.strictEqual(res.json?.return_code, -1, `${whPath} must reject invalid HMAC`);
       assertions += 2;
+    }
+
+    for (const nlPath of ['/api/newsletter/subscribe', '/api/v1/customer/newsletter/subscribe']) {
+      const res = await requestJson(port, 'POST', nlPath, { email: 'invalid@x.c' });
+      assert.strictEqual(res.status, 400, `${nlPath} must validate invalid email with HTTP 400`);
+      assertions += 1;
     }
 
     // Protected route pairs (/api/* and /api/v1/*) must both return 401 when unauthenticated (never 404)
@@ -423,10 +429,13 @@ async function runTests() {
       ['GET', '/api/coupons/admin'],
       ['GET', '/api/v1/admin/promotions'],
       ['GET', '/api/v1/admin/tours'],
+      ['GET', `/api/v1/admin/tours/${oid}/departures`],
       ['GET', '/api/v1/admin/reviews'],
       ['GET', '/api/v1/admin/support/contacts'],
       ['POST', '/api/upload/image'],
       ['POST', '/api/v1/upload/image'],
+      ['POST', '/api/upload/audio'],
+      ['POST', '/api/v1/upload/audio'],
       // Emails Composer & Delivery Logs (Phase 3)
       ['GET', '/api/admin/emails/quota'],
       ['GET', '/api/v1/admin/emails/quota'],
@@ -434,6 +443,8 @@ async function runTests() {
       ['GET', '/api/v1/admin/emails/campaigns'],
       ['GET', '/api/admin/emails/logs'],
       ['GET', '/api/v1/admin/emails/logs'],
+      ['GET', '/api/admin/emails/subscribers'],
+      ['GET', '/api/v1/admin/emails/subscribers'],
       ['POST', '/api/admin/emails/preview-recipients'],
       ['POST', '/api/v1/admin/emails/preview-recipients'],
     ];

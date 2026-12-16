@@ -4,7 +4,7 @@ const { EMAIL_SOURCE_TYPES } = require('../models/emailCampaign.model');
 const previewRecipientsValidation = [
   body('sourceType')
     .isIn(EMAIL_SOURCE_TYPES)
-    .withMessage('Nguồn người nhận không hợp lệ (manual hoặc departure_filter).'),
+    .withMessage('Nguồn người nhận không hợp lệ (manual, departure_filter hoặc newsletter_subscribers).'),
   body('page').optional().isInt({ min: 1 }).withMessage('Trang không hợp lệ.'),
   body('limit').optional().isInt({ min: 1, max: 100 }).withMessage('Giới hạn trang từ 1 đến 100.'),
 ];
@@ -59,7 +59,7 @@ const createCampaignValidation = [
     .withMessage('Tên chiến dịch tối đa 160 ký tự.'),
   body('sourceType')
     .isIn(EMAIL_SOURCE_TYPES)
-    .withMessage('Nguồn người nhận không hợp lệ (manual hoặc departure_filter).'),
+    .withMessage('Nguồn người nhận không hợp lệ (manual, departure_filter hoặc newsletter_subscribers).'),
   body('subject')
     .trim()
     .notEmpty()

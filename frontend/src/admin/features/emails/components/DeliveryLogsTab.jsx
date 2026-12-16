@@ -25,13 +25,22 @@ export default function DeliveryLogsTab({ refreshSignal = 0 }) {
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 1 });
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [mode, setMode] = useState('');
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const fetchLogs = useCallback(
-    async (page = 1) => {
+    async (page = 1, searchOverride) => {
+      const effectiveSearch = searchOverride !== undefined ? searchOverride : debouncedSearch;
       setLoading(true);
       setError(null);
       try {
@@ -40,7 +49,7 @@ export default function DeliveryLogsTab({ refreshSignal = 0 }) {
           limit: 20,
           mode: mode || undefined,
           status: status || undefined,
-          search: search.trim() || undefined,
+          search: effectiveSearch.trim() || undefined,
         });
         setItems(res?.data?.items || []);
         setPagination(res?.data?.pagination || { page, limit: 20, total: 0, totalPages: 1 });
@@ -50,7 +59,7 @@ export default function DeliveryLogsTab({ refreshSignal = 0 }) {
         setLoading(false);
       }
     },
-    [mode, status, search]
+    [mode, status, debouncedSearch]
   );
 
   useEffect(() => {
@@ -112,7 +121,10 @@ export default function DeliveryLogsTab({ refreshSignal = 0 }) {
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Tìm theo email người nhận, tiêu đề, mã sự kiện..."
-        onSearchSubmit={() => fetchLogs(1)}
+        onSearchSubmit={() => {
+          setDebouncedSearch(search);
+          fetchLogs(1, search);
+        }}
         showSearchBtn
         filters={[
           {
@@ -140,6 +152,7 @@ export default function DeliveryLogsTab({ refreshSignal = 0 }) {
         ]}
         onClearFilters={() => {
           setSearch('');
+          setDebouncedSearch('');
           setMode('');
           setStatus('');
         }}

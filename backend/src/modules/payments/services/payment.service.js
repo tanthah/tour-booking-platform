@@ -13,6 +13,7 @@ const couponService = require('../../promotions/services/coupon.service');
 const { processZaloPayRefund, expirePendingPayments } = require('./payment-refund.service');
 const notificationService = require('../../notifications/services/notification.service');
 const EVENTS = require('../../notifications/events/notification.events');
+const { PAYMENT } = require('../../../config/business.config');
 
 /**
  * Tính số tiền cần thanh toán theo loại (cọc 30%, phần còn lại, hoặc toàn bộ)
@@ -30,7 +31,7 @@ function resolvePaymentAmount(order, paymentType) {
       err.statusCode = 400;
       throw err;
     }
-    return order.deposit_amount || Math.ceil(order.total_amount * 0.3);
+    return order.deposit_amount || Math.ceil(order.total_amount * PAYMENT.DEPOSIT_RATE);
   }
 
   if (paymentType === 'remaining') {
@@ -100,7 +101,7 @@ async function createPayment(userId, { orderId, paymentType = 'deposit' }) {
     throw err;
   }
 
-  const expires_at = new Date(Date.now() + 15 * 60 * 1000);
+  const expires_at = new Date(Date.now() + PAYMENT.QR_EXPIRY_MS);
 
   const payment = await Payment.create({
     order_id: orderSnapshot._id,

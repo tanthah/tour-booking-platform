@@ -23,6 +23,7 @@ import ReorderStops from '../components/ReorderStops';
 import JourneyLogs from './JourneyLogs';
 import JourneyMap from '../components/AdminJourneyMap';
 import { usePermission } from '../../../shared/hooks/usePermission';
+import { ROUTE_PERMISSIONS } from '../../../shared/constants/routePermissions';
 import {
   StatusBadge,
   LoadingState,
@@ -35,12 +36,15 @@ import { parseAdminError, isCanceledError } from '../../../shared/lib/error-hand
 
 function JourneyManage() {
   const { journeyId } = useParams();
-  const { user, isAdmin: isAdminRole } = usePermission();
+  const { user, isAdmin: isAdminRole, hasPerm } = usePermission();
   const { showSuccess, showError } = useAdminFeedback();
 
   const currentUser = user || {};
   const isAdmin =
     isAdminRole || (Array.isArray(currentUser.roles) && currentUser.roles.includes('ADMIN'));
+  const listRoute = hasPerm(ROUTE_PERMISSIONS.journeysMonitor)
+    ? '/admin/journeys'
+    : '/admin/my-journeys';
 
   const [journey, setJourney] = useState(null);
   const [stops, setStops] = useState([]);
@@ -126,7 +130,7 @@ function JourneyManage() {
     return (
       <div>
         <div style={{ marginBottom: '14px' }}>
-          <Link to="/admin/journeys" className="btn btn-secondary btn-sm">
+          <Link to={listRoute} className="btn btn-secondary btn-sm">
             <ArrowLeft size={16} /> Quay lại danh sách
           </Link>
         </div>
@@ -148,7 +152,7 @@ function JourneyManage() {
     <div>
       {/* Top navigation */}
       <div className="admin-panel-header" style={{ marginBottom: '12px' }}>
-        <Link to="/admin/journeys" className="btn btn-secondary btn-sm">
+        <Link to={listRoute} className="btn btn-secondary btn-sm">
           <ArrowLeft size={16} /> Danh sách hành trình
         </Link>
         <button type="button" className="btn btn-secondary btn-sm" onClick={handleReload}>

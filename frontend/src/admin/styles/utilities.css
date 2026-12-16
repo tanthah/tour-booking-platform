@@ -463,6 +463,18 @@
   gap: 8px;
 }
 
+.admin-danger-box {
+  padding: 10px 12px;
+  background-color: var(--admin-danger-soft);
+  border: 1px solid var(--admin-danger-border);
+  border-radius: var(--admin-radius-md);
+  color: var(--admin-danger-text);
+  font-size: 0.8125rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .admin-success-box {
   padding: 14px 16px;
   background-color: var(--admin-success-soft);

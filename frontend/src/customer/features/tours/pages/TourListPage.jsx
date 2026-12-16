@@ -39,6 +39,7 @@ const TourListPage = ({ categoryType }) => {
   const pageTitle = isAll ? 'Tất cả các tour' : (isDomestic ? 'Tour trong nước' : 'Tour nước ngoài');
 
   const [destination, setDestination] = useState(initialSearch);
+  const [debouncedDestination, setDebouncedDestination] = useState(initialSearch);
   const [departureDate, setDepartureDate] = useState(initialDate);
   const [adults, setAdults] = useState(1);
   const [children, setChildren] = useState(0);
@@ -47,9 +48,19 @@ const TourListPage = ({ categoryType }) => {
   const [activeSort, setActiveSort] = useState('newest');
 
   useEffect(() => {
-    setDestination(searchParams.get('search') || '');
-    setDepartureDate(searchParams.get('departure_date') || '');
-  }, [searchParams]);
+    const nextSearch = searchParams.get('search') || '';
+    const nextDate = searchParams.get('departure_date') || '';
+    setDestination(nextSearch);
+    setDebouncedDestination(nextSearch);
+    setDepartureDate(nextDate);
+  }, [location.pathname, searchParams]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedDestination(destination);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [destination]);
 
   const [tours, setTours] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -73,8 +84,13 @@ const TourListPage = ({ categoryType }) => {
         params.category = categoryEnum;
       }
 
-      if (destination) params.search = destination;
+      if (debouncedDestination.trim()) params.search = debouncedDestination.trim();
       if (departureDate) params.departure_date = departureDate;
+      const totalPassengers =
+        Math.max(0, Number(adults || 0)) +
+        Math.max(0, Number(children || 0)) +
+        Math.max(0, Number(babies || 0));
+      if (totalPassengers > 1) params.min_slots = totalPassengers;
 
       if (priceRange === 'under-5') {
         params.max_price = 5000000;
@@ -86,7 +102,18 @@ const TourListPage = ({ categoryType }) => {
       }
       return params;
     },
-    [categoryIdParam, region, categoryEnum, activeSort, destination, departureDate, priceRange]
+    [
+      categoryIdParam,
+      region,
+      categoryEnum,
+      activeSort,
+      debouncedDestination,
+      departureDate,
+      adults,
+      children,
+      babies,
+      priceRange,
+    ]
   );
 
   const fetchTours = useCallback(
@@ -132,6 +159,10 @@ const TourListPage = ({ categoryType }) => {
 
   const handleApplyFilter = (e) => {
     e.preventDefault();
+    if (debouncedDestination !== destination) {
+      setDebouncedDestination(destination);
+      return;
+    }
     fetchTours(1, false);
   };
 

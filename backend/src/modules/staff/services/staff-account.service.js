@@ -8,6 +8,7 @@ const permissionService = require('../../rbac/services/permission.service');
 const staffInviteService = require('../../auth/services/staff-invite.service');
 const manageTeamService = require('./manage-team.service');
 const { AUTH_ERROR_CODES, createAuthError } = require('../../../common/constants/error-codes');
+const { buildSafeRegex } = require('../../../common/utils/regex.util');
 
 function validateReason(reason) {
   if (!reason || typeof reason !== 'string' || reason.trim().length < 10) {
@@ -92,8 +93,8 @@ class StaffAccountService {
     if (position) filter.position = position;
     if (status) filter.status = status;
 
-    if (search && search.trim()) {
-      const regex = new RegExp(search.trim(), 'i');
+    const regex = buildSafeRegex(search, 'i');
+    if (regex) {
       filter.$or = [{ full_name: regex }, { email: regex }, { phone: regex }];
     }
 

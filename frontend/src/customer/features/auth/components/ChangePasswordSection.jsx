@@ -53,8 +53,8 @@ export default function ChangePasswordSection({ standalone = false } = {}) {
   return (
     <div className={standalone ? '' : 'mt-5 pt-4 border-top'}>
       <div className="d-flex align-items-center gap-2 mb-1">
-        <KeyRound size={20} color="#ea580c" />
-        <h5 className="mb-0" style={{ color: '#1e293b', fontWeight: 700 }}>
+        <KeyRound size={20} style={{ color: 'var(--cust-primary)' }} />
+        <h5 className="mb-0" style={{ color: 'var(--cust-text)', fontWeight: 700 }}>
           Đổi mật khẩu tài khoản
         </h5>
       </div>
@@ -100,7 +100,7 @@ export default function ChangePasswordSection({ standalone = false } = {}) {
                     transform: 'translateY(-50%)',
                     border: 'none',
                     background: 'none',
-                    color: '#64748b',
+                    color: 'var(--cust-muted)',
                     cursor: 'pointer',
                   }}
                   tabIndex={-1}
@@ -135,7 +135,7 @@ export default function ChangePasswordSection({ standalone = false } = {}) {
                     transform: 'translateY(-50%)',
                     border: 'none',
                     background: 'none',
-                    color: '#64748b',
+                    color: 'var(--cust-muted)',
                     cursor: 'pointer',
                   }}
                   tabIndex={-1}
@@ -166,13 +166,12 @@ export default function ChangePasswordSection({ standalone = false } = {}) {
         <div className="text-end mt-2">
           <Button
             type="submit"
+            variant="primary"
             disabled={submitting}
             style={{
-              backgroundColor: '#1e293b',
-              borderColor: '#1e293b',
               fontWeight: 600,
               padding: '9px 22px',
-              borderRadius: '8px',
+              borderRadius: 'var(--cust-radius-md)',
             }}
           >
             {submitting ? <Spinner size="sm" animation="border" /> : 'Cập nhật mật khẩu'}

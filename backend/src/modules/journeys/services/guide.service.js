@@ -3,6 +3,7 @@ const Role = require('../../rbac/models/role.model');
 const TourJourney = require('../models/tourJourney.model');
 const auditLogService = require('../../audit/services/auditLog.service');
 const { AUTH_ERROR_CODES, createAuthError } = require('../../../common/constants/error-codes');
+const { buildSafeRegex } = require('../../../common/utils/regex.util');
 
 class GuideService {
   /**
@@ -20,16 +21,17 @@ class GuideService {
       filter.is_tour_guide = true;
     }
 
-    if (language && language.trim()) {
-      filter['guide_profile.languages'] = new RegExp(language.trim(), 'i');
+    const languageRegex = buildSafeRegex(language, 'i');
+    if (languageRegex) {
+      filter['guide_profile.languages'] = languageRegex;
     }
 
     if (is_available !== undefined && is_available !== '') {
       filter['guide_profile.is_available'] = is_available === true || is_available === 'true';
     }
 
-    if (search && search.trim()) {
-      const regex = new RegExp(search.trim(), 'i');
+    const regex = buildSafeRegex(search, 'i');
+    if (regex) {
       filter.$or = [
         { full_name: regex },
         { email: regex },

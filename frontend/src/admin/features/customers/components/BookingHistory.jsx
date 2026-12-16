@@ -2,22 +2,22 @@ import { useState } from 'react';
 import { Package, CreditCard } from 'lucide-react';
 
 const ORDER_STATUS_META = {
-  pending: { label: 'Chờ xác nhận', bg: '#fef3c7', color: '#92400e' },
-  confirmed: { label: 'Đã xác nhận', bg: '#dbeafe', color: '#1d4ed8' },
-  completed: { label: 'Hoàn thành', bg: '#dcfce7', color: '#166534' },
-  cancelled: { label: 'Đã hủy', bg: '#fee2e2', color: '#991b1b' },
+  pending: { label: 'Chờ xác nhận', bg: 'var(--admin-warning-soft)', color: 'var(--admin-warning-text)' },
+  confirmed: { label: 'Đã xác nhận', bg: 'var(--admin-primary-soft)', color: 'var(--admin-primary-text)' },
+  completed: { label: 'Hoàn thành', bg: 'var(--admin-success-soft)', color: 'var(--admin-success-text)' },
+  cancelled: { label: 'Đã hủy', bg: 'var(--admin-danger-soft)', color: 'var(--admin-danger-text)' },
 };
 
 const PAYMENT_STATUS_META = {
-  unpaid: { label: 'Chưa thanh toán', bg: '#f1f5f9', color: '#475569' },
-  partially_paid: { label: 'Đã cọc', bg: '#fef3c7', color: '#92400e' },
-  paid: { label: 'Đã thanh toán', bg: '#dcfce7', color: '#166534' },
-  refunded: { label: 'Đã hoàn tiền', bg: '#ede9fe', color: '#6d28d9' },
-  pending: { label: 'Đang xử lý', bg: '#fef3c7', color: '#92400e' },
-  success: { label: 'Thành công', bg: '#dcfce7', color: '#166534' },
-  failed: { label: 'Thất bại', bg: '#fee2e2', color: '#991b1b' },
-  expired: { label: 'Hết hạn', bg: '#f1f5f9', color: '#64748b' },
-  cancelled: { label: 'Đã hủy', bg: '#fee2e2', color: '#991b1b' },
+  unpaid: { label: 'Chưa thanh toán', bg: 'var(--admin-surface-subtle)', color: 'var(--admin-text-secondary)' },
+  partially_paid: { label: 'Đã cọc', bg: 'var(--admin-warning-soft)', color: 'var(--admin-warning-text)' },
+  paid: { label: 'Đã thanh toán', bg: 'var(--admin-success-soft)', color: 'var(--admin-success-text)' },
+  refunded: { label: 'Đã hoàn tiền', bg: 'var(--admin-purple-soft)', color: 'var(--admin-purple)' },
+  pending: { label: 'Đang xử lý', bg: 'var(--admin-warning-soft)', color: 'var(--admin-warning-text)' },
+  success: { label: 'Thành công', bg: 'var(--admin-success-soft)', color: 'var(--admin-success-text)' },
+  failed: { label: 'Thất bại', bg: 'var(--admin-danger-soft)', color: 'var(--admin-danger-text)' },
+  expired: { label: 'Hết hạn', bg: 'var(--admin-surface-subtle)', color: 'var(--admin-muted)' },
+  cancelled: { label: 'Đã hủy', bg: 'var(--admin-danger-soft)', color: 'var(--admin-danger-text)' },
 };
 
 const PAYMENT_TYPE_LABEL = {
@@ -27,7 +27,7 @@ const PAYMENT_TYPE_LABEL = {
 };
 
 function StatusBadge({ meta, fallback }) {
-  const style = meta || { label: fallback || '-', bg: '#f1f5f9', color: '#475569' };
+  const style = meta || { label: fallback || '-', bg: 'var(--admin-surface-subtle)', color: 'var(--admin-text-secondary)' };
   return (
     <span
       style={{
@@ -55,9 +55,9 @@ export default function BookingHistory({ orders = [], payments = [] }) {
   return (
     <div
       style={{
-        background: '#fff',
-        border: '1px solid #e2e8f0',
-        borderRadius: '12px',
+        background: 'var(--admin-surface)',
+        border: '1px solid var(--admin-border)',
+        borderRadius: 'var(--admin-radius-lg)',
         overflow: 'hidden',
       }}
     >
@@ -66,8 +66,8 @@ export default function BookingHistory({ orders = [], payments = [] }) {
           display: 'flex',
           gap: '8px',
           padding: '12px 16px',
-          borderBottom: '1px solid #e2e8f0',
-          background: '#f8fafc',
+          borderBottom: '1px solid var(--admin-border)',
+          background: 'var(--admin-bg)',
         }}
       >
         <button
@@ -75,7 +75,7 @@ export default function BookingHistory({ orders = [], payments = [] }) {
           onClick={() => setActiveTab('orders')}
           style={{
             padding: '8px 14px',
-            borderRadius: '8px',
+            borderRadius: 'var(--admin-radius-md)',
             border: 'none',
             fontSize: '13.5px',
             fontWeight: 600,
@@ -83,8 +83,8 @@ export default function BookingHistory({ orders = [], payments = [] }) {
             display: 'inline-flex',
             alignItems: 'center',
             gap: '6px',
-            background: activeTab === 'orders' ? '#eff6ff' : 'transparent',
-            color: activeTab === 'orders' ? '#1d4ed8' : '#475569',
+            background: activeTab === 'orders' ? 'var(--admin-primary-soft)' : 'transparent',
+            color: activeTab === 'orders' ? 'var(--admin-primary-text)' : 'var(--admin-text-secondary)',
           }}
         >
           <Package size={16} /> Lịch sử đặt tour ({orders.length})
@@ -95,7 +95,7 @@ export default function BookingHistory({ orders = [], payments = [] }) {
           onClick={() => setActiveTab('payments')}
           style={{
             padding: '8px 14px',
-            borderRadius: '8px',
+            borderRadius: 'var(--admin-radius-md)',
             border: 'none',
             fontSize: '13.5px',
             fontWeight: 600,
@@ -103,8 +103,8 @@ export default function BookingHistory({ orders = [], payments = [] }) {
             display: 'inline-flex',
             alignItems: 'center',
             gap: '6px',
-            background: activeTab === 'payments' ? '#eff6ff' : 'transparent',
-            color: activeTab === 'payments' ? '#1d4ed8' : '#475569',
+            background: activeTab === 'payments' ? 'var(--admin-primary-soft)' : 'transparent',
+            color: activeTab === 'payments' ? 'var(--admin-primary-text)' : 'var(--admin-text-secondary)',
           }}
         >
           <CreditCard size={16} /> Lịch sử thanh toán ({payments.length})
@@ -114,13 +114,13 @@ export default function BookingHistory({ orders = [], payments = [] }) {
       <div style={{ padding: '16px', overflowX: 'auto' }}>
         {activeTab === 'orders' ? (
           orders.length === 0 ? (
-            <p style={{ color: '#64748b', fontSize: '13.5px', margin: 0 }}>
+            <p style={{ color: 'var(--admin-muted)', fontSize: '13.5px', margin: 0 }}>
               Khách hàng chưa có đơn đặt tour nào.
             </p>
           ) : (
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px' }}>
               <thead>
-                <tr style={{ borderBottom: '1px solid #e2e8f0', color: '#475569', textAlign: 'left' }}>
+                <tr style={{ borderBottom: '1px solid var(--admin-border)', color: 'var(--admin-text-secondary)', textAlign: 'left' }}>
                   <th style={{ padding: '10px 8px' }}>Mã đơn</th>
                   <th style={{ padding: '10px 8px' }}>Ngày đặt</th>
                   <th style={{ padding: '10px 8px' }}>Tour / Số mục</th>
@@ -134,14 +134,14 @@ export default function BookingHistory({ orders = [], payments = [] }) {
                   const firstTitle = order.items?.[0]?.product_name || order.items?.[0]?.title || '';
                   const itemCount = order.items?.length || 0;
                   return (
-                    <tr key={order._id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td style={{ padding: '10px 8px', fontWeight: 700, color: '#0f172a' }}>
+                    <tr key={order._id} style={{ borderBottom: '1px solid var(--admin-border-subtle)' }}>
+                      <td style={{ padding: '10px 8px', fontWeight: 700, color: 'var(--admin-text)' }}>
                         #{order.order_code}
                       </td>
-                      <td style={{ padding: '10px 8px', color: '#475569' }}>
+                      <td style={{ padding: '10px 8px', color: 'var(--admin-text-secondary)' }}>
                         {order.created_at ? new Date(order.created_at).toLocaleString('vi-VN') : '-'}
                       </td>
-                      <td style={{ padding: '10px 8px', color: '#334155' }}>
+                      <td style={{ padding: '10px 8px', color: 'var(--admin-text-secondary)' }}>
                         {firstTitle ? (
                           <span>
                             {firstTitle}
@@ -151,8 +151,11 @@ export default function BookingHistory({ orders = [], payments = [] }) {
                           <span>{itemCount} tour</span>
                         )}
                       </td>
-                      <td style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 700, color: '#ea580c' }}>
-                        {(order.final_amount ?? order.total_amount ?? 0).toLocaleString('vi-VN')}đ
+                      <td
+                        className="admin-tabular-nums"
+                        style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 700, color: 'var(--admin-accent)' }}
+                      >
+                        {(order.final_amount ?? order.total_amount ?? 0).toLocaleString('vi-VN')} đ
                       </td>
                       <td style={{ padding: '10px 8px', textAlign: 'center' }}>
                         <StatusBadge meta={ORDER_STATUS_META[order.order_status]} fallback={order.order_status} />
@@ -170,13 +173,13 @@ export default function BookingHistory({ orders = [], payments = [] }) {
             </table>
           )
         ) : payments.length === 0 ? (
-          <p style={{ color: '#64748b', fontSize: '13.5px', margin: 0 }}>
+          <p style={{ color: 'var(--admin-muted)', fontSize: '13.5px', margin: 0 }}>
             Khách hàng chưa có giao dịch thanh toán nào.
           </p>
         ) : (
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px' }}>
             <thead>
-              <tr style={{ borderBottom: '1px solid #e2e8f0', color: '#475569', textAlign: 'left' }}>
+              <tr style={{ borderBottom: '1px solid var(--admin-border)', color: 'var(--admin-text-secondary)', textAlign: 'left' }}>
                 <th style={{ padding: '10px 8px' }}>Mã giao dịch</th>
                 <th style={{ padding: '10px 8px' }}>Đơn hàng</th>
                 <th style={{ padding: '10px 8px' }}>Loại / Cổng</th>
@@ -187,23 +190,26 @@ export default function BookingHistory({ orders = [], payments = [] }) {
             </thead>
             <tbody>
               {payments.map((payment) => (
-                <tr key={payment._id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '10px 8px', fontWeight: 600, color: '#0f172a' }}>
+                <tr key={payment._id} style={{ borderBottom: '1px solid var(--admin-border-subtle)' }}>
+                  <td style={{ padding: '10px 8px', fontWeight: 600, color: 'var(--admin-text)' }}>
                     {payment.app_trans_id || payment._id}
                   </td>
-                  <td style={{ padding: '10px 8px', color: '#334155' }}>
+                  <td style={{ padding: '10px 8px', color: 'var(--admin-text-secondary)' }}>
                     {payment.order_id?.order_code ? `#${payment.order_id.order_code}` : '-'}
                   </td>
-                  <td style={{ padding: '10px 8px', color: '#475569' }}>
+                  <td style={{ padding: '10px 8px', color: 'var(--admin-text-secondary)' }}>
                     {PAYMENT_TYPE_LABEL[payment.payment_type] || payment.payment_type} ({payment.provider || 'zalopay'})
                   </td>
-                  <td style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 700, color: '#0f172a' }}>
-                    {(payment.amount || 0).toLocaleString('vi-VN')}đ
+                  <td
+                    className="admin-tabular-nums"
+                    style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 700, color: 'var(--admin-text)' }}
+                  >
+                    {(payment.amount || 0).toLocaleString('vi-VN')} đ
                   </td>
                   <td style={{ padding: '10px 8px', textAlign: 'center' }}>
                     <StatusBadge meta={PAYMENT_STATUS_META[payment.status]} fallback={payment.status} />
                   </td>
-                  <td style={{ padding: '10px 8px', color: '#475569' }}>
+                  <td style={{ padding: '10px 8px', color: 'var(--admin-text-secondary)' }}>
                     {payment.paid_at || payment.createdAt
                       ? new Date(payment.paid_at || payment.createdAt).toLocaleString('vi-VN')
                       : '-'}

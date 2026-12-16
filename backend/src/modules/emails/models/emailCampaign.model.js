@@ -10,7 +10,7 @@ const EMAIL_CAMPAIGN_STATUSES = [
   'CANCELLED',
 ];
 
-const EMAIL_SOURCE_TYPES = ['manual', 'departure_filter'];
+const EMAIL_SOURCE_TYPES = ['manual', 'departure_filter', 'newsletter_subscribers'];
 
 const emailCampaignSchema = new mongoose.Schema(
   {

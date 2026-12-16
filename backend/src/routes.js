@@ -25,6 +25,7 @@ const wishlistRoutes = require('./modules/wishlist/routes/customer-wishlist.rout
 const homeBannerRoutes = require('./modules/home/routes/home-banner.routes');
 const featuredDestinationRoutes = require('./modules/home/routes/featured-destination.routes');
 const supportRoutes = require('./modules/support/routes');
+const customerNewsletterRoutes = require('./modules/emails/routes/customer-newsletter.routes');
 
 // Đăng ký các Endpoint phân hệ Authentication & Profile theo prefix /auth
 router.use('/auth', authRoutes);
@@ -92,5 +93,8 @@ router.use('/featured-destinations', featuredDestinationRoutes);
 
 // Đăng ký API các trang thông tin, FAQ và Liên hệ hỗ trợ
 router.use('/support', supportRoutes);
+
+// Đăng ký API đăng ký / hủy nhận bản tin khuyến mãi từ Footer
+router.use('/newsletter', customerNewsletterRoutes);
 
 module.exports = router;

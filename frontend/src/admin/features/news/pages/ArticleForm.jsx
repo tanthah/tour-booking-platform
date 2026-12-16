@@ -59,10 +59,12 @@ function ArticleForm() {
     content_source_type: 'original',
     sources: [{ title: '', url: '', author: '' }],
     tags: '',
+    related_tour_ids: [],
     is_featured: false,
     status: 'DRAFT',
     review_comment: '',
   });
+  const [relatedTourMeta, setRelatedTourMeta] = useState([]);
 
   useEffect(() => {
     let active = true;
@@ -99,6 +101,12 @@ function ArticleForm() {
 
         const activeSource =
           art.status === 'PUBLISHED' && art.draft_version ? art.draft_version : art;
+        const rawRelated = Array.isArray(activeSource.related_tour_ids)
+          ? activeSource.related_tour_ids
+          : Array.isArray(art.related_tour_ids)
+            ? art.related_tour_ids
+            : [];
+        setRelatedTourMeta(rawRelated.filter((item) => item && typeof item === 'object'));
         setFormData({
           title: activeSource.title || art.title || '',
           summary: activeSource.summary ?? art.summary ?? '',
@@ -116,6 +124,9 @@ function ArticleForm() {
             ? activeSource.sources
             : [{ title: '', url: '', author: '' }],
           tags: Array.isArray(activeSource.tags) ? activeSource.tags.join(', ') : '',
+          related_tour_ids: rawRelated
+            .map((item) => (typeof item === 'object' && item !== null ? item._id : item))
+            .filter(Boolean),
           is_featured: Boolean(activeSource.is_featured),
           status: art.status || 'DRAFT',
           review_comment: activeSource.review_comment || art.review_comment || '',
@@ -443,7 +454,12 @@ function ArticleForm() {
         </Col>
 
         <Col lg={4}>
-          <ArticleSidebar formData={formData} setFormData={setFormData} categories={categories} />
+          <ArticleSidebar
+            formData={formData}
+            setFormData={setFormData}
+            categories={categories}
+            relatedTours={relatedTourMeta}
+          />
         </Col>
       </Row>
 

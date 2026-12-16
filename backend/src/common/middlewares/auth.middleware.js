@@ -13,6 +13,7 @@ const FIRST_PASSWORD_ALLOWED_PATHS = [
   '/api/v1/auth/me',
   '/api/v1/auth/change-first-password',
   '/api/v1/auth/logout',
+  '/api/v1/customer/profile',
 ];
 
 /**

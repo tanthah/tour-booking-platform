@@ -15,11 +15,11 @@ function SeatProgress({ totalSlots = 0, bookedSlots = 0, reservedSlots = 0, avai
   const used = Math.min(total, booked + reserved);
   const percent = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
 
-  let barColor = '#16a34a';
+  let barColor = 'var(--admin-success-hover)';
   if (remaining <= 0 || percent >= 100) {
-    barColor = '#dc2626';
+    barColor = 'var(--admin-danger-hover)';
   } else if (remaining <= 5 || percent >= 80) {
-    barColor = '#ea580c';
+    barColor = 'var(--admin-accent)';
   }
 
   return (
@@ -31,13 +31,13 @@ function SeatProgress({ totalSlots = 0, bookedSlots = 0, reservedSlots = 0, avai
           fontSize: '0.78rem',
           fontWeight: 600,
           marginBottom: '4px',
-          color: '#334155',
+          color: 'var(--admin-text-secondary)',
         }}
       >
         <span>
           {used}/{total} chỗ ({percent}%)
         </span>
-        <span style={{ color: remaining > 0 ? barColor : '#dc2626' }}>
+        <span style={{ color: remaining > 0 ? barColor : 'var(--admin-danger-hover)' }}>
           Còn {remaining}
         </span>
       </div>
@@ -45,7 +45,7 @@ function SeatProgress({ totalSlots = 0, bookedSlots = 0, reservedSlots = 0, avai
         style={{
           height: '7px',
           width: '100%',
-          backgroundColor: '#e2e8f0',
+          backgroundColor: 'var(--admin-border)',
           borderRadius: '999px',
           overflow: 'hidden',
         }}
@@ -66,7 +66,7 @@ function SeatProgress({ totalSlots = 0, bookedSlots = 0, reservedSlots = 0, avai
           gap: '8px',
           marginTop: '3px',
           fontSize: '0.72rem',
-          color: '#64748b',
+          color: 'var(--admin-muted)',
         }}
       >
         <span>Đặt: {booked}</span>

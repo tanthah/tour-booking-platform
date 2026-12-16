@@ -1,13 +1,60 @@
-import { useState } from 'react';
-import { Card, Form, Button } from 'react-bootstrap';
-import { Image as ImageIcon } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Card, Form, Button, Badge } from 'react-bootstrap';
+import { Image as ImageIcon, MapPin, X } from 'lucide-react';
 import articleService from '../api/news.api';
 import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
 import { parseAdminError } from '../../../shared/lib/error-handler';
 
-function ArticleSidebar({ formData, setFormData, categories }) {
+function ArticleSidebar({ formData, setFormData, categories, relatedTours = [] }) {
   const { showError } = useAdminFeedback();
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [tourSearch, setTourSearch] = useState('');
+  const [tourOptions, setTourOptions] = useState([]);
+  const [loadingTours, setLoadingTours] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        setLoadingTours(true);
+        const res = await articleService.getToursForSelect(tourSearch.trim());
+        if (!active) return;
+        const list = res?.data?.tours || res?.data || [];
+        setTourOptions(Array.isArray(list) ? list : []);
+      } catch {
+        if (active) setTourOptions([]);
+      } finally {
+        if (active) setLoadingTours(false);
+      }
+    }, 300);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [tourSearch]);
+
+  const tourMetaMap = useMemo(() => {
+    const map = new Map();
+    [...(Array.isArray(relatedTours) ? relatedTours : []), ...tourOptions].forEach((t) => {
+      if (t?._id) map.set(String(t._id), t);
+    });
+    return map;
+  }, [relatedTours, tourOptions]);
+
+  const selectedTourIds = Array.isArray(formData.related_tour_ids)
+    ? formData.related_tour_ids.map(String)
+    : [];
+
+  const toggleRelatedTour = (tourId) => {
+    const targetId = String(tourId);
+    setFormData((prev) => {
+      const current = Array.isArray(prev.related_tour_ids) ? prev.related_tour_ids.map(String) : [];
+      const exists = current.includes(targetId);
+      const next = exists ? current.filter((id) => id !== targetId) : [...current, targetId];
+      return { ...prev, related_tour_ids: next };
+    });
+  };
 
   const handleCoverUpload = async (file) => {
     if (!file) return;
@@ -72,6 +119,89 @@ function ArticleSidebar({ formData, setFormData, categories }) {
             checked={formData.is_featured}
             onChange={(e) => setFormData((prev) => ({ ...prev, is_featured: e.target.checked }))}
           />
+        </Card.Body>
+      </Card>
+
+      {/* Tour gợi ý liên quan */}
+      <Card className="mb-3 shadow-sm border-0">
+        <Card.Header className="bg-white fw-bold d-flex align-items-center justify-content-between">
+          <span className="d-inline-flex align-items-center gap-1">
+            <MapPin size={15} className="admin-text-primary" />
+            Tour gợi ý liên quan
+          </span>
+          <Badge bg="secondary" pill>
+            {selectedTourIds.length}
+          </Badge>
+        </Card.Header>
+        <Card.Body>
+          {selectedTourIds.length > 0 && (
+            <div className="d-flex flex-wrap gap-1 mb-2">
+              {selectedTourIds.map((tid) => {
+                const info = tourMetaMap.get(tid);
+                return (
+                  <span
+                    key={tid}
+                    className="badge bg-light text-dark border d-inline-flex align-items-center gap-1"
+                    style={{ maxWidth: '100%', fontWeight: 500 }}
+                  >
+                    <span className="text-truncate" style={{ maxWidth: '185px' }}>
+                      {info ? `${info.code ? `${info.code} - ` : ''}${info.title}` : tid}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-link p-0 text-danger lh-1"
+                      aria-label="Bỏ chọn tour"
+                      onClick={() => toggleRelatedTour(tid)}
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+          )}
+
+          <Form.Control
+            size="sm"
+            type="text"
+            placeholder="Tìm tên hoặc mã tour để gắn..."
+            value={tourSearch}
+            onChange={(e) => setTourSearch(e.target.value)}
+            className="mb-2"
+          />
+
+          <div
+            className="border rounded p-2"
+            style={{ maxHeight: '175px', overflowY: 'auto' }}
+          >
+            {loadingTours ? (
+              <div className="small text-muted text-center py-2">Đang tìm tour...</div>
+            ) : tourOptions.length === 0 ? (
+              <div className="small text-muted text-center py-2">Không tìm thấy tour phù hợp</div>
+            ) : (
+              tourOptions.map((tour) => {
+                const tid = String(tour._id);
+                const checked = selectedTourIds.includes(tid);
+                return (
+                  <Form.Check
+                    key={tid}
+                    type="checkbox"
+                    id={`related-tour-${tid}`}
+                    className="small mb-1"
+                    checked={checked}
+                    onChange={() => toggleRelatedTour(tid)}
+                    label={
+                      <span className="d-block text-truncate" title={tour.title}>
+                        {tour.code ? <strong>{tour.code}</strong> : null}
+                        {tour.code ? ' · ' : ''}
+                        {tour.title}
+                      </span>
+                    }
+                  />
+                );
+              })
+            )}
+          </div>
         </Card.Body>
       </Card>
 

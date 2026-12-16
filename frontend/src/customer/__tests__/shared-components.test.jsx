@@ -1,6 +1,7 @@
+import { StrictMode, useState, useCallback } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { render, screen, fireEvent, act } from '@testing-library/react';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import StatusBadge from '../shared/components/StatusBadge';
 import LoadingState from '../shared/components/LoadingState';
 import EmptyState from '../shared/components/EmptyState';
@@ -12,12 +13,19 @@ import { CustomerFeedbackProvider } from '../shared/context/CustomerFeedbackCont
 import { useCustomerFeedback } from '../shared/hooks/useCustomerFeedback';
 import CustomerToastHost from '../shared/components/CustomerToastHost';
 
+const mockNotificationOverride = { current: null };
+
 vi.mock('../features/notifications/hooks/useNotification', () => ({
-  useNotification: () => ({
-    incomingToast: null,
-    clearIncomingToast: vi.fn(),
-    markAsRead: vi.fn(),
-  }),
+  useNotification: () => {
+    if (mockNotificationOverride.current) {
+      return mockNotificationOverride.current;
+    }
+    return {
+      incomingToast: null,
+      clearIncomingToast: vi.fn(),
+      markAsRead: vi.fn(),
+    };
+  },
 }));
 
 function ToastTriggerHarness() {
@@ -129,6 +137,84 @@ describe('Customer shared UI components (v2.0)', () => {
     const closeButtons = screen.getAllByRole('button', { name: 'Đóng thông báo' });
     fireEvent.click(closeButtons[0]);
     expect(screen.queryByText('Đã thêm vào giỏ hàng')).not.toBeInTheDocument();
+  });
+
+  it('auto-dismisses realtime PAYMENT_SUCCESS and action toasts after context updates and navigation in StrictMode', () => {
+    vi.useFakeTimers();
+    try {
+      function RealtimePaymentHarness() {
+        const [, setTick] = useState(0);
+        const navigate = useNavigate();
+
+        const clearIncomingToast = useCallback(() => {
+          if (mockNotificationOverride.current) {
+            mockNotificationOverride.current = {
+              ...mockNotificationOverride.current,
+              incomingToast: null,
+            };
+            setTick((prev) => prev + 1);
+          }
+        }, []);
+
+        return (
+          <CustomerFeedbackProvider>
+            <ToastTriggerHarness />
+            <button
+              type="button"
+              onClick={() => {
+                mockNotificationOverride.current = {
+                  incomingToast: {
+                    _id: 'notif-pay-1',
+                    eventType: 'PAYMENT_SUCCESS',
+                    title: 'Thanh toán thành công',
+                    body: 'Đơn hàng TG-001 đã thanh toán.',
+                    link: '/don-hang/123',
+                    createdAt: new Date().toISOString(),
+                  },
+                  clearIncomingToast,
+                  markAsRead: vi.fn(),
+                };
+                setTick((prev) => prev + 1);
+                navigate('/don-hang/123');
+              }}
+            >
+              Simulate Payment Success
+            </button>
+            <CustomerToastHost />
+          </CustomerFeedbackProvider>
+        );
+      }
+
+      render(
+        <StrictMode>
+          <MemoryRouter initialEntries={['/checkout']}>
+            <RealtimePaymentHarness />
+          </MemoryRouter>
+        </StrictMode>,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Simulate Payment Success' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Trigger Success' }));
+
+      expect(screen.getByText('Thanh toán thành công')).toBeInTheDocument();
+      expect(screen.getByText('Đã thêm vào giỏ hàng')).toBeInTheDocument();
+
+      // Action toast tự ẩn sau 4000ms, realtime toast vẫn còn trước 4500ms
+      act(() => {
+        vi.advanceTimersByTime(4100);
+      });
+      expect(screen.queryByText('Đã thêm vào giỏ hàng')).not.toBeInTheDocument();
+      expect(screen.getByText('Thanh toán thành công')).toBeInTheDocument();
+
+      // Realtime toast tự ẩn sau 4500ms dù đã chuyển route
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.queryByText('Thanh toán thành công')).not.toBeInTheDocument();
+    } finally {
+      mockNotificationOverride.current = null;
+      vi.useRealTimers();
+    }
   });
 
   it('renders FloatingSocialBar with Facebook, Hotline, YouTube, and Instagram links', () => {

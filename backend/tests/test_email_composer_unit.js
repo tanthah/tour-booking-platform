@@ -12,6 +12,8 @@ const {
   buildCampaignRenderedEmail,
 } = require('../src/modules/emails/services/email-campaign.service');
 const { PERMISSIONS, PERMISSION_META } = require('../src/common/constants/permission-keys');
+const { isValidNewsletterEmail } = require('../src/modules/emails/services/newsletter.service');
+const { EMAIL_SOURCE_TYPES } = require('../src/modules/emails/models/emailCampaign.model');
 
 async function run() {
   // 1. RBAC Email permissions metadata
@@ -40,7 +42,14 @@ async function run() {
   const depRejectUnknown = validateMergeTags('Xin chào {{unknownField}}', 'departure_filter');
   assert.strictEqual(depRejectUnknown.valid, false);
   assert.ok(depRejectUnknown.unknownTags.includes('unknownField'));
-  console.log('PASS [2]: Merge tag validation per sourceType verified');
+
+  assert.ok(EMAIL_SOURCE_TYPES.includes('newsletter_subscribers'));
+  assert.strictEqual(validateMergeTags('Chào {{fullName|Bạn}}!', 'newsletter_subscribers').valid, true);
+  assert.strictEqual(validateMergeTags('Đơn {{orderCode}}', 'newsletter_subscribers').valid, false);
+  assert.strictEqual(isValidNewsletterEmail('khach@tourgo.vn'), true);
+  assert.strictEqual(isValidNewsletterEmail('a@b.c'), false);
+  assert.strictEqual(isValidNewsletterEmail('bad..email@tourgo.vn'), false);
+  console.log('PASS [2]: Merge tag validation per sourceType & newsletter email check verified');
 
   // 3. Markdown XSS escape + safe links + customer variable injection safety
   const rendered = renderSafeEmailMarkdown(
@@ -117,7 +126,7 @@ async function run() {
     [
       'dep1',
       {
-        start_date: new Date('2026-06-15T01:00:00Z'),
+        start_datetime: new Date('2026-06-15T01:00:00Z'),
         meeting_point: 'Bến xe Mỹ Đình',
       },
     ],
@@ -146,6 +155,7 @@ async function run() {
   assert.strictEqual(booker.role, 'booker');
   assert.strictEqual(booker.fullName, 'Nguyễn Văn A');
   assert.strictEqual(booker.orderCode, 'TG-001, TG-002');
+  assert.strictEqual(booker.departureDate, '15/06/2026');
   assert.strictEqual(booker.meetingPoint, 'Bến xe Mỹ Đình');
   assert.strictEqual(booker.phone, undefined, 'Must never expose phone');
   assert.strictEqual(booker.id_number, undefined, 'Must never expose CCCD');

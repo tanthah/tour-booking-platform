@@ -2,6 +2,7 @@ import { AlertCircle, AlertTriangle, CheckCircle2, Info, RefreshCw, X } from 'lu
 
 const VARIANT_ICONS = {
   danger: AlertCircle,
+  error: AlertCircle,
   warning: AlertTriangle,
   success: CheckCircle2,
   info: Info,
@@ -14,14 +15,17 @@ function GlobalAlert({
   onRetry,
   retryLabel = 'Thử lại',
   onClose,
+  onDismiss,
   className = '',
   children,
 }) {
   if (!message && !title && !children) return null;
 
-  const safeVariant = VARIANT_ICONS[variant] ? variant : 'danger';
+  const normalizedVariant = variant === 'error' ? 'danger' : variant;
+  const safeVariant = VARIANT_ICONS[normalizedVariant] ? normalizedVariant : 'danger';
   const Icon = VARIANT_ICONS[safeVariant];
   const role = safeVariant === 'danger' || safeVariant === 'warning' ? 'alert' : 'status';
+  const handleClose = onClose || onDismiss;
 
   return (
     <div
@@ -45,11 +49,11 @@ function GlobalAlert({
             <span>{retryLabel}</span>
           </button>
         )}
-        {onClose && (
+        {handleClose && (
           <button
             type="button"
             className="admin-global-alert-close"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Đóng thông báo"
             title="Đóng thông báo"
           >

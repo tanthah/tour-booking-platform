@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 const Order = require('../../bookings/models/order.model');
 const TourDeparture = require('../../departures/models/tourDeparture.model');
+const { NewsletterSubscriber } = require('../models/newsletterSubscriber.model');
+const { buildSafeRegex } = require('../../../common/utils/regex.util');
 const {
   isValidEmailAddress,
   getSuppressedEmailSet,
@@ -89,7 +91,7 @@ function deduplicateOrderRecipients(orders = [], departureMap = new Map()) {
 
     const tourName = firstItem?.tour_name || '';
     const departureDate = formatDepartureDateVn(
-      depDoc?.start_date || firstItem?.departure_date || null
+      depDoc?.start_datetime || depDoc?.departure_date || depDoc?.start_date || firstItem?.departure_date || null
     );
     const meetingPoint = depDoc?.meeting_point || firstItem?.meeting_point || '';
     const orderCode = String(order.order_code || '').trim();
@@ -230,7 +232,7 @@ async function resolveRecipients({
       .sort({ created_at: 1 })
       .lean();
 
-    // Tải thông tin đợt khởi hành để lấy đúng `start_date` và `meeting_point` mới nhất
+    // Tải thông tin đợt khởi hành để lấy đúng `start_datetime` và `meeting_point` mới nhất
     const depIdSet = new Set();
     for (const order of orders) {
       const depId = order.items?.[0]?.departure_id;
@@ -242,7 +244,7 @@ async function resolveRecipients({
       const deps = await TourDeparture.find({
         _id: { $in: Array.from(depIdSet).map((id) => new mongoose.Types.ObjectId(id)) },
       })
-        .select('start_date meeting_point')
+        .select('start_datetime meeting_point')
         .lean();
       for (const dep of deps) {
         departureMap.set(String(dep._id), dep);
@@ -252,6 +254,38 @@ async function resolveRecipients({
     const deduped = deduplicateOrderRecipients(orders, departureMap);
     validRecipients = deduped.validRecipients;
     invalidEntries = deduped.invalidEntries;
+  } else if (sourceType === 'newsletter_subscribers') {
+    const query = { status: 'ACTIVE' };
+    const safeRegex = buildSafeRegex(filterCriteria?.search, 'i');
+    if (safeRegex) {
+      query.$or = [{ email: safeRegex }, { fullName: safeRegex }];
+    }
+
+    const subscribers = await NewsletterSubscriber.find(query)
+      .select('email fullName subscribedAt')
+      .sort({ subscribedAt: -1 })
+      .lean();
+
+    const seen = new Set();
+    for (const sub of subscribers) {
+      const normalized = String(sub.email || '').trim().toLowerCase();
+      if (!normalized || !isValidEmailAddress(normalized)) {
+        if (sub.email) invalidEntries.push(String(sub.email));
+        continue;
+      }
+      if (seen.has(normalized)) continue;
+      seen.add(normalized);
+      validRecipients.push({
+        ref: normalized,
+        email: normalized,
+        fullName: String(sub.fullName || '').trim(),
+        orderCode: '',
+        tourName: '',
+        departureDate: '',
+        meetingPoint: '',
+        role: 'subscriber',
+      });
+    }
   } else {
     const err = new Error('Nguồn người nhận không hợp lệ.');
     err.statusCode = 400;

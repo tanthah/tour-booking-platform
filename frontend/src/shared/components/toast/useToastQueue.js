@@ -164,8 +164,6 @@ export function useToastQueue({
             if (next.length > maxStack) {
               const evictIdx = next.findIndex((t) => t.duration > 0 && t.id !== SUMMARY_TOAST_ID);
               const idxToDrop = evictIdx !== -1 ? evictIdx : 0;
-              const dropped = next[idxToDrop];
-              if (dropped) clearTimer(dropped.id);
               next.splice(idxToDrop, 1);
             }
             return next;
@@ -185,30 +183,23 @@ export function useToastQueue({
         duration: typeof rawToast.duration === 'number' ? rawToast.duration : 4500,
       };
 
-      let added = false;
       setItems((prev) => {
         if (prev.some((t) => t.id === normalized.id || t.dedupeKey === dedupeKey)) {
           return prev;
         }
-        added = true;
         const next = [...prev, normalized];
         while (next.length > maxStack) {
           // Ưu tiên đẩy toast tự ẩn (duration > 0) cũ nhất; chỉ đẩy toast bền vững nếu tất cả đều bền vững
           const autoHideIdx = next.findIndex((t) => t.duration > 0 && t.id !== normalized.id);
           const dropIdx = autoHideIdx !== -1 ? autoHideIdx : 0;
-          const dropped = next[dropIdx];
-          if (dropped) clearTimer(dropped.id);
           next.splice(dropIdx, 1);
         }
         return next;
       });
 
-      if (added) {
-        scheduleTimer(normalized);
-      }
       return normalized.id;
     },
-    [burstThreshold, burstWindowMs, clearTimer, maxStack, removeToast, scheduleTimer]
+    [burstThreshold, burstWindowMs, maxStack, removeToast, scheduleTimer]
   );
 
   const dismissToast = useCallback(
@@ -233,6 +224,24 @@ export function useToastQueue({
     realtimeBurstRef.current = { timestamps: [], coalescedCount: 0 };
     setItems([]);
   }, []);
+
+  // Đồng bộ timer với danh sách `items`: đảm bảo mọi toast tự ẩn luôn được hẹn giờ
+  // kể cả khi React batch/hoãn updater của `setItems` (ví dụ sau cập nhật Context),
+  // đồng thời dọn timer của các toast đã bị đẩy khỏi stack khi vượt `maxStack`.
+  useEffect(() => {
+    const activeIds = new Set(items.map((t) => t.id));
+    for (const id of Array.from(timersRef.current.keys())) {
+      if (!activeIds.has(id)) {
+        clearTimer(id);
+      }
+    }
+    for (const item of items) {
+      const duration = typeof item.duration === 'number' ? item.duration : 4500;
+      if (duration > 0 && !timersRef.current.has(item.id)) {
+        scheduleTimer(item);
+      }
+    }
+  }, [items, clearTimer, scheduleTimer]);
 
   // Dọn toàn bộ timer khi unmount
   useEffect(() => {

@@ -6,6 +6,7 @@ const {
 const ALLOWED_TAGS_BY_SOURCE = {
   manual: ['fullName'],
   departure_filter: ['fullName', 'orderCode', 'tourName', 'departureDate', 'meetingPoint'],
+  newsletter_subscribers: ['fullName'],
 };
 
 const ALL_KNOWN_TAGS = ['fullName', 'orderCode', 'tourName', 'departureDate', 'meetingPoint'];

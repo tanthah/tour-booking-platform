@@ -61,7 +61,9 @@ export default function CampaignConfirmModal({
             <strong>
               {sourceType === 'departure_filter'
                 ? 'Khách theo Tour / Đợt khởi hành'
-                : 'Danh sách email nhập thủ công'}
+                : sourceType === 'newsletter_subscribers'
+                  ? 'Khách đăng ký nhận tin (Footer)'
+                  : 'Danh sách email nhập thủ công'}
             </strong>
           </div>
           <div className="admin-tabular-nums">

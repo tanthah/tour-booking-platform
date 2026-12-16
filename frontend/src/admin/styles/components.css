@@ -1294,10 +1294,17 @@
 }
 
 /* AdminModal & Dialogs */
+.admin-root.admin-modal {
+  min-height: auto;
+  background-color: transparent;
+}
+
 .admin-modal .modal-content {
   border: 1px solid var(--admin-border);
   border-radius: var(--admin-radius-lg);
-  box-shadow: var(--admin-shadow-lg);
+  box-shadow:
+    0 20px 44px -12px rgba(15, 23, 42, 0.24),
+    0 8px 18px -6px rgba(15, 23, 42, 0.12);
   background-color: var(--admin-surface);
   color: var(--admin-text);
 }
@@ -1336,10 +1343,135 @@
   gap: 10px;
 }
 
+/* ConfirmDialog — Mẫu hộp thoại xác nhận nổi (rộng hơn ~33% so với modal-sm 300px) */
+.admin-confirm-modal .admin-confirm-modal-dialog {
+  --bs-modal-width: 400px;
+}
+
+.admin-confirm-modal .modal-content {
+  border-radius: 16px;
+}
+
+.admin-confirm-modal .admin-modal-header {
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--admin-border-subtle);
+}
+
+.admin-confirm-modal .admin-modal-title {
+  font-size: 1.08rem;
+  letter-spacing: -0.01em;
+}
+
+.admin-confirm-header-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-confirm-header-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--admin-radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.admin-confirm-modal .admin-modal-body {
+  padding: 16px 20px 14px;
+}
+
+.admin-confirm-modal .admin-modal-footer {
+  border-top: none;
+  padding: 4px 20px 20px;
+  gap: 12px;
+}
+
+.admin-confirm-modal .admin-confirm-cancel-btn {
+  min-width: 88px;
+  padding: 9px 20px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.admin-confirm-modal .admin-confirm-submit-btn {
+  min-width: 132px;
+  padding: 9px 24px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
 .admin-dialog-body {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: var(--admin-radius-lg);
+  background-color: var(--admin-bg);
+  border: 1px solid var(--admin-border-subtle);
+}
+
+.admin-dialog-body--primary {
+  background-color: var(--admin-primary-soft);
+  border-color: rgba(59, 130, 246, 0.14);
+}
+
+.admin-dialog-body--danger {
+  background-color: var(--admin-danger-soft);
+  border-color: rgba(239, 68, 68, 0.16);
+}
+
+.admin-dialog-body--warning {
+  background-color: var(--admin-warning-soft);
+  border-color: rgba(245, 158, 11, 0.2);
+}
+
+.admin-dialog-body--success {
+  background-color: var(--admin-success-soft);
+  border-color: rgba(16, 185, 129, 0.18);
+}
+
+.admin-dialog-callout-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  padding-right: 14px;
+  border-right: 1px solid var(--admin-border);
+  flex-shrink: 0;
+}
+
+.admin-dialog-callout-icon--primary {
+  color: var(--admin-primary);
+}
+
+.admin-dialog-callout-icon--danger {
+  color: var(--admin-danger);
+}
+
+.admin-dialog-callout-icon--warning {
+  color: var(--admin-warning-hover);
+}
+
+.admin-dialog-callout-icon--success {
+  color: var(--admin-success);
+}
+
+.admin-dialog-icon-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 6px;
+  padding-left: 6px;
+}
+
+.admin-dialog-icon-rays {
+  position: absolute;
+  top: -2px;
+  left: -3px;
+  opacity: 0.85;
 }
 
 .admin-dialog-icon {
@@ -1373,10 +1505,28 @@
 }
 
 .admin-dialog-description {
-  font-size: 0.875rem;
+  font-size: 0.90625rem;
   color: var(--admin-text-secondary);
-  line-height: 1.5;
-  padding-top: 2px;
+  line-height: 1.55;
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-dialog-highlight {
+  font-weight: 700;
+  color: var(--admin-primary-hover);
+}
+
+.admin-confirm-modal--danger .admin-dialog-highlight {
+  color: var(--admin-danger-hover);
+}
+
+.admin-confirm-modal--warning .admin-dialog-highlight {
+  color: var(--admin-warning-text);
+}
+
+.admin-confirm-modal--success .admin-dialog-highlight {
+  color: var(--admin-success-hover);
 }
 
 /* PromptDialog / ReasonDialog */

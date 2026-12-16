@@ -19,7 +19,12 @@ export default function CustomerCountCard({ customers, loading }) {
           </div>
           <div
             className="rounded-3 d-flex align-items-center justify-content-center"
-            style={{ width: 44, height: 44, backgroundColor: '#fff7ed', color: '#ea580c' }}
+            style={{
+              width: 44,
+              height: 44,
+              backgroundColor: 'var(--admin-accent-soft)',
+              color: 'var(--admin-accent)',
+            }}
           >
             <Users size={22} />
           </div>

@@ -228,7 +228,7 @@ function CouponForm() {
             </div>
 
             <div>
-              <label className="form-label">Giảm tối đa (VNĐ)</label>
+              <label className="form-label">Giảm tối đa (đ)</label>
               <input
                 type="number"
                 name="max_discount_amount"
@@ -241,7 +241,7 @@ function CouponForm() {
             </div>
 
             <div>
-              <label className="form-label">Đơn tối thiểu (VNĐ)</label>
+              <label className="form-label">Đơn tối thiểu (đ)</label>
               <input
                 type="number"
                 name="min_order_amount"

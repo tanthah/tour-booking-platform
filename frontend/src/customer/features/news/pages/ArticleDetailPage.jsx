@@ -230,7 +230,7 @@ function ArticleDetailPage() {
                         <Row className="g-0 align-items-center">
                           <Col xs={4}>
                             <img
-                              src={tour.cover_image || 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800'}
+                              src={tour.main_image || tour.cover_image || 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800'}
                               alt={tour.title}
                               className="w-100 h-100 object-fit-cover"
                               style={{ minHeight: '90px' }}

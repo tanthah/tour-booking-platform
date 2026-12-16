@@ -14,6 +14,9 @@ const homeApi = {
   getLatestReviews: (limit = 3) =>
     axiosClient.get('/reviews/public', { params: { limit } }).catch(() => null),
 
+  subscribeNewsletter: (email) =>
+    axiosClient.post('/newsletter/subscribe', { email }),
+
   /**
    * Tải đồng thời toàn bộ dữ liệu hiển thị cho Trang Chủ
    */

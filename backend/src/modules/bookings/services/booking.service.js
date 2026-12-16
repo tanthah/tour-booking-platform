@@ -18,6 +18,7 @@ const {
 const notificationService = require('../../notifications/services/notification.service');
 const EVENTS = require('../../notifications/events/notification.events');
 const { PERMISSIONS } = require('../../../common/constants/permission-keys');
+const { BOOKING, PAYMENT } = require('../../../config/business.config');
 
 const supportsTransaction = () => {
   const desc = mongoose.connection?.client?.topology?.description;
@@ -35,15 +36,15 @@ const createOrderFromCart = async (userId, payload) => {
   } = payload;
 
   // Q2 / HIGH-02: Khóa bất biến nghiệp vụ — mỗi đơn đặt tour chỉ chứa duy nhất 1 tour
-  if (!Array.isArray(selected_items) || selected_items.length !== 1) {
-    const err = new Error('Mỗi đơn đặt tour chỉ được chọn duy nhất 1 tour.');
+  if (!Array.isArray(selected_items) || selected_items.length !== BOOKING.MAX_TOURS_PER_ORDER) {
+    const err = new Error(`Mỗi đơn đặt tour chỉ được chọn duy nhất ${BOOKING.MAX_TOURS_PER_ORDER} tour.`);
     err.statusCode = 400;
     throw err;
   }
 
   const cartItems = await cartService.getSelectedCartItems(userId, selected_items);
-  if (!Array.isArray(cartItems) || cartItems.length !== 1) {
-    const err = new Error('Mỗi đơn đặt tour chỉ được chứa duy nhất 1 tour hợp lệ.');
+  if (!Array.isArray(cartItems) || cartItems.length !== BOOKING.MAX_TOURS_PER_ORDER) {
+    const err = new Error(`Mỗi đơn đặt tour chỉ được chứa duy nhất ${BOOKING.MAX_TOURS_PER_ORDER} tour hợp lệ.`);
     err.statusCode = 400;
     throw err;
   }
@@ -80,7 +81,7 @@ const createOrderFromCart = async (userId, payload) => {
     }
   }
 
-  const depositAmount = isDeposit ? Math.ceil(totalAmount * 0.3) : null;
+  const depositAmount = isDeposit ? Math.ceil(totalAmount * PAYMENT.DEPOSIT_RATE) : null;
   const normalizedPaymentType = isDeposit ? 'DEPOSIT_30' : 'FULL';
 
   let orderCode = generateOrderCode();
