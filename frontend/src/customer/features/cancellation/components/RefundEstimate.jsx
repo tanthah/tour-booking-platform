@@ -45,6 +45,11 @@ const RefundEstimate = ({ estimate }) => {
             {formatCurrency(refundAmount)}
           </strong>
         </div>
+        {paidAmount > 0 && refundAmount === 0 && (
+          <div className="mt-2" style={{ fontSize: '12px', color: '#991b1b' }}>
+            Do phí hủy theo chính sách ({feePercent}% tổng giá trị đơn) lớn hơn hoặc bằng số tiền đã thanh toán nên số tiền hoàn dự kiến là 0 đ.
+          </div>
+        )}
       </div>
 
       <div className="mb-3">

@@ -130,7 +130,7 @@ async function syncPaymentStatus(paymentId) {
   const queryRes = await queryZaloPayTransaction(payment.app_trans_id);
 
   if (queryRes?.return_code === 1) {
-    if (payment.status === 'pending') {
+    if (['pending', 'expired'].includes(payment.status)) {
       await updateOrderOnPaymentSuccess(payment, queryRes.zp_trans_id, queryRes);
     }
   } else if (queryRes?.return_code === 2 && payment.status === 'pending') {

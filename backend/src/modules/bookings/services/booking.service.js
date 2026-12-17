@@ -12,6 +12,7 @@ const {
   reserveSlotsForOrderItems,
   mapBookingCustomers,
   releaseSlotsForOrder,
+  cancelExpiredUnpaidOrders,
   flagOverdueOrders,
   expirePendingOrders,
 } = require('./booking.helper');
@@ -129,7 +130,7 @@ const createOrderFromCart = async (userId, payload) => {
       payment_deadline: isDeposit ? earliestDeadline : null,
       payment_status: 'PENDING',
       order_status: 'PENDING_PAYMENT',
-      payment_expires_at: null,
+      payment_expires_at: new Date(Date.now() + BOOKING.UNPAID_HOLD_MS),
     };
 
     const createdList = await Order.create([orderData], session ? { session } : {});
@@ -163,6 +164,7 @@ const createOrderFromCart = async (userId, payload) => {
         total_amount: totalAmount,
         deposit_amount: depositAmount,
         payment_deadline: order.payment_deadline,
+        payment_expires_at: order.payment_expires_at,
       },
     });
 
@@ -177,6 +179,7 @@ const createOrderFromCart = async (userId, payload) => {
       paymentType: normalizedPaymentType,
       depositAmount,
       paymentDeadline: order.payment_deadline,
+      paymentExpiresAt: order.payment_expires_at,
       recipientName: order.customer_info?.full_name,
       recipientEmail: order.customer_info?.email,
     });
@@ -280,6 +283,7 @@ module.exports = {
   getOrderDetail,
   cancelOrder,
   countActiveOrdersForUser,
+  cancelExpiredUnpaidOrders,
   flagOverdueOrders,
   expirePendingOrders,
   getAllOrdersAdmin: bookingAdminService.getAllOrdersAdmin,

@@ -549,6 +549,14 @@ async function expirePendingPayments() {
 
       if (!updatedPayment) continue;
 
+      // Bảo vệ kép: nếu đơn vẫn còn một giao dịch QR pending khác còn hiệu lực thì chưa hủy đơn
+      const hasOtherActiveQr = await Payment.exists({
+        order_id: p.order_id,
+        status: 'pending',
+        expires_at: { $gt: now },
+      });
+      if (hasOtherActiveQr) continue;
+
       const expiredOrder = await Order.findOneAndUpdate(
         {
           _id: p.order_id,

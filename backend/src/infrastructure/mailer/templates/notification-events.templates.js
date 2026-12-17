@@ -21,16 +21,20 @@ const customerNotificationTemplates = {
       details.push(['Tiền cọc đợt 1 (30%)', formatMoney(data.depositAmount)]);
     }
     if (data.paymentDeadline) {
-      details.push(['Hạn thanh toán phần còn lại', formatDate(data.paymentDeadline)]);
+      details.push(['Hạn thanh toán phần còn lại (70%)', formatDate(data.paymentDeadline)]);
     }
+    const depositOverdueNote = isDeposit
+      ? 'Lưu ý: Đơn chưa thanh toán được giữ chỗ tối đa 30 phút (trừ khi có mã QR đang còn hiệu lực). Sau khi đặt cọc 30%, bạn cần thanh toán đủ 70% còn lại trước hết ngày D-16; nếu đơn bị hủy do quá hạn sau mốc D-16, phí hủy theo biểu phí chuẩn là từ 50% tổng giá trị đơn (cao hơn khoản cọc 30%), nên số tiền hoàn lại sẽ là 0 đ.'
+      : 'Lưu ý: Đơn chưa thanh toán được giữ chỗ tối đa 30 phút kể từ lúc tạo đơn (mã QR ZaloPay có hiệu lực 15 phút). Sau thời hạn này, đơn chưa thanh toán sẽ tự động hủy để giải phóng chỗ.';
     const { html, text } = renderNotificationEmail({
       title: 'TourGo đã nhận đơn đặt tour của bạn',
       intro: {
         name: user.full_name,
         message:
           isDeposit && data.paymentDeadline
-            ? `Đơn đặt tour của bạn đã được tạo theo hình thức đặt cọc 30%. Vui lòng thanh toán phần còn lại trước ngày ${formatDate(data.paymentDeadline)} để giữ chỗ.`
+            ? `Đơn đặt tour của bạn đã được tạo theo hình thức đặt cọc 30%. Vui lòng thanh toán tiền cọc và hoàn tất phần còn lại trước hết ngày ${formatDate(data.paymentDeadline)} để giữ chỗ.`
             : 'Đơn đặt tour của bạn đã được tạo. Vui lòng kiểm tra thông tin và hoàn tất thanh toán để giữ chỗ.',
+        note: depositOverdueNote,
       },
       details,
       ctaLabel: 'Xem đơn hàng',
@@ -50,13 +54,14 @@ const customerNotificationTemplates = {
       intro: {
         name: user.full_name,
         message:
-          'Đơn đặt tour đã cọc 30% của bạn sắp đến hạn thanh toán số dư còn lại. Vui lòng hoàn tất đúng hạn để đảm bảo giữ chỗ.',
+          'Đơn đặt tour đã cọc 30% của bạn sắp đến hạn thanh toán 70% số dư còn lại. Vui lòng hoàn tất đúng hạn D-16 để đảm bảo giữ chỗ cho chuyến đi.',
+        note: 'Lưu ý chính sách hủy quá hạn: Nếu quá hạn ngày D-16 chưa thanh toán đủ và đơn bị hủy, hệ thống áp dụng biểu phí hủy chuẩn tính trên tổng giá trị đơn hàng (từ 50% khi còn ≤ 15 ngày trước khởi hành). Vì mức phí hủy cao hơn khoản cọc 30% đã thanh toán, số tiền hoàn lại sẽ là 0 đ.',
       },
       details: [
         ['Mã đơn', data.orderCode],
         ['Tour', data.tourName],
         ['Số dư cần thanh toán', formatMoney(data.remainingAmount)],
-        ['Hạn thanh toán', formatDate(data.paymentDeadline)],
+        ['Hạn thanh toán (D-16)', formatDate(data.paymentDeadline)],
       ],
       ctaLabel: 'Thanh toán ngay',
       ctaPath: orderPath(data),
@@ -71,25 +76,42 @@ const customerNotificationTemplates = {
   },
 
   PAYMENT_SUCCESS: (data, user, footerContact) => {
+    const isDepositPayment =
+      data.paymentType === 'deposit' ||
+      (Number(data.remainingAmount || 0) > 0 && Boolean(data.paymentDeadline));
+    const details = [
+      ['Mã đơn', data.orderCode],
+      ['Tour', data.tourName],
+      ['Số tiền đã thanh toán', formatMoney(data.paidAmount)],
+      ['Phương thức', data.paymentMethod],
+      ['Mã giao dịch', data.transactionId],
+    ];
+    if (isDepositPayment && Number(data.remainingAmount || 0) > 0) {
+      details.push(['Số dư còn lại (70%)', formatMoney(data.remainingAmount)]);
+    }
+    if (isDepositPayment && data.paymentDeadline) {
+      details.push(['Hạn thanh toán phần còn lại (D-16)', formatDate(data.paymentDeadline)]);
+    }
     const { html, text } = renderNotificationEmail({
-      title: 'Thanh toán của bạn đã được xác nhận',
+      title: isDepositPayment
+        ? 'Xác nhận đã nhận tiền đặt cọc 30%'
+        : 'Thanh toán của bạn đã được xác nhận',
       intro: {
         name: user.full_name,
-        message: 'TourGo đã nhận được khoản thanh toán cho đơn tour của bạn.',
+        message: isDepositPayment
+          ? `TourGo đã nhận khoản đặt cọc 30% cho đơn tour của bạn. Vui lòng thanh toán phần còn lại đúng hạn${data.paymentDeadline ? ` (${formatDate(data.paymentDeadline)})` : ' D-16'} để hoàn tất xác nhận chuyến đi.`
+          : 'TourGo đã nhận được khoản thanh toán cho đơn tour của bạn.',
+        note: isDepositPayment
+          ? 'Lưu ý chính sách hủy quá hạn: Nếu quá hạn D-16 chưa thanh toán đủ 70% còn lại và đơn bị hủy, hệ thống áp dụng biểu phí hủy chuẩn tính trên tổng giá trị đơn hàng (từ 50% khi còn ≤ 15 ngày trước khởi hành). Vì mức phí hủy cao hơn khoản cọc 30% đã thanh toán, số tiền hoàn lại sẽ là 0 đ.'
+          : '',
       },
-      details: [
-        ['Mã đơn', data.orderCode],
-        ['Tour', data.tourName],
-        ['Số tiền', formatMoney(data.paidAmount)],
-        ['Phương thức', data.paymentMethod],
-        ['Mã giao dịch', data.transactionId],
-      ],
+      details,
       ctaLabel: 'Xem đơn hàng',
       ctaPath: orderPath(data),
       footerContact,
     });
     return {
-      subject: `Thanh toán thành công${data.orderCode ? ` - ${data.orderCode}` : ''} | TourGo`,
+      subject: `${isDepositPayment ? 'Xác nhận đặt cọc 30%' : 'Thanh toán thành công'}${data.orderCode ? ` - ${data.orderCode}` : ''} | TourGo`,
       html,
       text,
     };

@@ -84,19 +84,35 @@ async function runTests() {
   assert.strictEqual(PERMISSIONS.REFUND_PROCESS, 'refund.process');
   assertions += 4;
 
-  // 2. Booking & cancellation policy checks
+  // 2. Booking & cancellation policy checks (cutoff <=5, full-only 6-18, deposit >=19 with D-16 deadline)
   const d25 = new Date(Date.now() + 25 * 86400000);
+  const d19 = new Date(Date.now() + 19 * 86400000);
+  const d18 = new Date(Date.now() + 18 * 86400000);
+  const d16 = new Date(Date.now() + 16 * 86400000);
   const d10 = new Date(Date.now() + 10 * 86400000);
+  const d6 = new Date(Date.now() + 6 * 86400000);
+  const d5 = new Date(Date.now() + 5 * 86400000);
   const d3 = new Date(Date.now() + 3 * 86400000);
 
   assert.strictEqual(getBookingPolicy(d25).allowDeposit, true);
+  assert.strictEqual(getBookingPolicy(d19).allowDeposit, true);
+  assert.ok(getBookingPolicy(d19).paymentDeadline instanceof Date);
+  assert.strictEqual(getBookingPolicy(d18).canBook, true);
+  assert.strictEqual(getBookingPolicy(d18).allowDeposit, false);
+  assert.strictEqual(getBookingPolicy(d16).canBook, true);
+  assert.strictEqual(getBookingPolicy(d16).allowDeposit, false);
   assert.strictEqual(getBookingPolicy(d10).allowDeposit, false);
   assert.strictEqual(getBookingPolicy(d10).canBook, true);
+  assert.strictEqual(getBookingPolicy(d6).canBook, true);
+  assert.strictEqual(getBookingPolicy(d6).allowDeposit, false);
+  assert.strictEqual(getBookingPolicy(d5).canBook, false);
   assert.strictEqual(getBookingPolicy(d3).canBook, false);
   assert.strictEqual(getCancelFeePercent(d25), 3);
+  assert.strictEqual(getCancelFeePercent(d16), 25);
   assert.strictEqual(getCancelFeePercent(d10), 75);
   assert.strictEqual(getCancelFeePercent(d3), 100);
   assert.strictEqual(calculateRefundAmount(10000000, 10000000, 25).refundAmount, 7500000);
+  assert.strictEqual(calculateRefundAmount(3000000, 10000000, 50).refundAmount, 0);
   assert.strictEqual(
     paymentService.resolvePaymentAmount(
       { payment_status: 'PENDING', total_amount: 10000000, deposit_amount: 3000000, remaining_amount: 10000000 },
@@ -113,7 +129,248 @@ async function runTests() {
     9700000
   );
   assert.strictEqual(verifyCallbackMac('{"test":1}', 'wrong_mac'), false);
-  assertions += 11;
+  assertions += 22;
+
+  // 2a. Offline unit tests: unpaid hold auto-cancel, late ZaloPay callback on CANCELLED order,
+  //     and auto-complete / manual complete guard (Items 1 & 3)
+  {
+    const Order = require('../src/modules/bookings/models/order.model');
+    const OrderLog = require('../src/modules/bookings/models/orderLog.model');
+    const Payment = require('../src/modules/payments/models/payment.model');
+    const Refund = require('../src/modules/cancellations/models/refund.model');
+    const CancellationRequest = require('../src/modules/cancellations/models/cancellationRequest.model');
+    const TourDeparture = require('../src/modules/departures/models/tourDeparture.model');
+    const TourJourney = require('../src/modules/journeys/models/tourJourney.model');
+    const departureSlotService = require('../src/modules/departures/services/departure-slot.service');
+    const couponService = require('../src/modules/promotions/services/coupon.service');
+    const notificationService = require('../src/modules/notifications/services/notification.service');
+    const bookingHelper = require('../src/modules/bookings/services/booking.helper');
+    const bookingAdminService = require('../src/modules/bookings/services/booking-admin.service');
+
+    // --- Test A: cancelExpiredUnpaidOrders (skips active QR, cancels expired & legacy hanging) ---
+    const origOrderFind = Order.find;
+    const origOrderFindOneAndUpdate = Order.findOneAndUpdate;
+    const origPaymentExists = Payment.exists;
+    const origReleaseSlots = departureSlotService.releaseSlotsForItems;
+    const origReleaseCoupon = couponService.releaseCouponReservation;
+    const origOrderLogCreate = OrderLog.create;
+    const origSendCustNotif = notificationService.sendCustomerNotification;
+
+    const cancelledIds = [];
+    const releasedSlotOrders = [];
+    const releasedCouponOrderIds = [];
+    try {
+      const mockCandidates = [
+        {
+          _id: 'ord_expired_no_qr',
+          order_code: 'ORD-EXP-1',
+          user_id: 'u1',
+          items: [{ departure_id: 'dep1', quantity: 2, tour_name: 'Đà Nẵng' }],
+          payment_expires_at: new Date(Date.now() - 60000),
+          created_at: new Date(Date.now() - 40 * 60000),
+        },
+        {
+          _id: 'ord_expired_has_qr',
+          order_code: 'ORD-QR-2',
+          user_id: 'u1',
+          items: [{ departure_id: 'dep1', quantity: 1, tour_name: 'Đà Nẵng' }],
+          payment_expires_at: new Date(Date.now() - 60000),
+          created_at: new Date(Date.now() - 40 * 60000),
+        },
+        {
+          _id: 'ord_legacy_hanging',
+          order_code: 'ORD-OLD-3',
+          user_id: 'u2',
+          items: [{ departure_id: 'dep1', quantity: 3, tour_name: 'Phú Quốc' }],
+          payment_expires_at: null,
+          created_at: new Date(Date.now() - 120 * 60000),
+        },
+      ];
+
+      Order.find = () => ({
+        select() { return this; },
+        async lean() { return mockCandidates; },
+      });
+      Payment.exists = async (q) => (q.order_id === 'ord_expired_has_qr' ? { _id: 'pay_live' } : null);
+      Order.findOneAndUpdate = async (filter, update) => {
+        const found = mockCandidates.find((c) => c._id === filter._id);
+        if (!found) return null;
+        cancelledIds.push(found._id);
+        return { ...found, ...update.$set, payment_status: 'PENDING' };
+      };
+      departureSlotService.releaseSlotsForItems = async (items) => {
+        releasedSlotOrders.push(items[0].quantity);
+      };
+      couponService.releaseCouponReservation = async (orderId) => {
+        releasedCouponOrderIds.push(orderId);
+      };
+      OrderLog.create = async () => ({ _id: 'log1' });
+      notificationService.sendCustomerNotification = async () => null;
+
+      const res = await bookingHelper.cancelExpiredUnpaidOrders();
+      assert.strictEqual(res.expiredCount, 2, 'Must cancel expired + legacy hanging, skip active QR');
+      assert.deepStrictEqual(cancelledIds, ['ord_expired_no_qr', 'ord_legacy_hanging']);
+      assert.deepStrictEqual(releasedSlotOrders, [2, 3]);
+      assert.deepStrictEqual(releasedCouponOrderIds, ['ord_expired_no_qr', 'ord_legacy_hanging']);
+      assertions += 4;
+    } finally {
+      Order.find = origOrderFind;
+      Order.findOneAndUpdate = origOrderFindOneAndUpdate;
+      Payment.exists = origPaymentExists;
+      departureSlotService.releaseSlotsForItems = origReleaseSlots;
+      couponService.releaseCouponReservation = origReleaseCoupon;
+      OrderLog.create = origOrderLogCreate;
+      notificationService.sendCustomerNotification = origSendCustNotif;
+    }
+
+    // --- Test B: Late ZaloPay callback on CANCELLED order creates 100% Refund and does NOT revive order ---
+    const origPayFindOneAndUpdate = Payment.findOneAndUpdate;
+    const origOrderFindById = Order.findById;
+    const origRefundFindOne = Refund.findOne;
+    const origRefundCreate = Refund.create;
+    const origLogCreate2 = OrderLog.create;
+    const origNotifyAdmins = notificationService.notifyAdminsByPermission;
+    const origConfirmSlots = departureSlotService.confirmSlotsForItems;
+
+    let slotsConfirmedOnCancelled = false;
+    let createdRefundPayload = null;
+    let adminNotified = false;
+    try {
+      Payment.findOneAndUpdate = async (filter, update) => {
+        assert.ok(Array.isArray(filter.status?.$in) && filter.status.$in.includes('expired'));
+        return {
+          _id: 'pay_late_1',
+          order_id: 'ord_cancelled_1',
+          customer_id: 'u1',
+          amount: 3000000,
+          payment_type: 'deposit',
+          app_trans_id: '261217_late1',
+          ...update.$set,
+        };
+      };
+      const cancelledOrderDoc = {
+        _id: 'ord_cancelled_1',
+        order_code: 'ORD-LATE-1',
+        user_id: 'u1',
+        order_status: 'CANCELLED',
+        payment_status: 'FAILED',
+        paid_amount: 0,
+        total_amount: 10000000,
+        items: [{ departure_id: 'dep1', quantity: 2, tour_name: 'Đà Nẵng' }],
+        async save() { return this; },
+      };
+      Order.findById = async () => cancelledOrderDoc;
+      Refund.findOne = async () => null;
+      Refund.create = async (doc) => {
+        createdRefundPayload = doc;
+        return { _id: 'ref_late_1', ...doc };
+      };
+      OrderLog.create = async () => ({ _id: 'log_late' });
+      notificationService.notifyAdminsByPermission = async () => {
+        adminNotified = true;
+        return [];
+      };
+      departureSlotService.confirmSlotsForItems = async () => {
+        slotsConfirmedOnCancelled = true;
+      };
+
+      const lateRes = await paymentService.updateOrderOnPaymentSuccess(
+        { _id: 'pay_late_1', status: 'expired' },
+        'zp_999',
+        { return_code: 1 }
+      );
+      assert.strictEqual(lateRes.status, 'success');
+      assert.strictEqual(cancelledOrderDoc.order_status, 'CANCELLED', 'Cancelled order must NOT be revived');
+      assert.strictEqual(cancelledOrderDoc.paid_amount, 3000000);
+      assert.strictEqual(slotsConfirmedOnCancelled, false, 'Must NOT confirm slots for cancelled order');
+      assert.ok(createdRefundPayload && createdRefundPayload.refund_amount === 3000000 && createdRefundPayload.status === 'PENDING');
+      assert.strictEqual(adminNotified, true);
+      assertions += 7;
+    } finally {
+      Payment.findOneAndUpdate = origPayFindOneAndUpdate;
+      Order.findById = origOrderFindById;
+      Refund.findOne = origRefundFindOne;
+      Refund.create = origRefundCreate;
+      OrderLog.create = origLogCreate2;
+      notificationService.notifyAdminsByPermission = origNotifyAdmins;
+      departureSlotService.confirmSlotsForItems = origConfirmSlots;
+    }
+
+    // --- Test C: Auto-complete CONFIRMED orders on journey completion & manual COMPLETED guard ---
+    const origOrderFindC = Order.find;
+    const origOrderUpdateMany = Order.updateMany;
+    const origOrderLogInsertMany = OrderLog.insertMany;
+    const origCancelDistinct = CancellationRequest.distinct;
+    const origCancelExists = CancellationRequest.exists;
+    const origJourneyFindOne = TourJourney.findOne;
+    const origDepFindById = TourDeparture.findById;
+
+    let updatedOrderIds = [];
+    try {
+      Order.find = (q) => {
+        assert.strictEqual(q.order_status, 'CONFIRMED', 'Auto-complete must query only CONFIRMED orders');
+        return {
+          select() { return this; },
+          async lean() { return [{ _id: 'ord_conf_ok' }, { _id: 'ord_conf_cancelling' }]; },
+        };
+      };
+      CancellationRequest.distinct = async () => ['ord_conf_cancelling'];
+      Order.updateMany = async (filter) => {
+        updatedOrderIds = filter._id.$in;
+        return { modifiedCount: updatedOrderIds.length };
+      };
+      OrderLog.insertMany = async () => [];
+
+      const autoRes = await bookingAdminService.completeEligibleOrdersForDeparture({
+        departureId: 'dep_done_1',
+        journeyId: 'j_done_1',
+        actorId: 'guide_1',
+      });
+      assert.strictEqual(autoRes.completedCount, 1);
+      assert.deepStrictEqual(updatedOrderIds, ['ord_conf_ok']);
+
+      // Manual guard: block non-CONFIRMED, block pending cancel, block unfinished journey, allow COMPLETED journey
+      await assert.rejects(
+        () => bookingAdminService.assertOrderCanBeMarkedCompleted({ _id: 'o1', order_status: 'AWAITING_STAFF' }),
+        (err) => err.statusCode === 400
+      );
+
+      CancellationRequest.exists = async () => ({ _id: 'cr1' });
+      await assert.rejects(
+        () => bookingAdminService.assertOrderCanBeMarkedCompleted({ _id: 'o2', order_status: 'CONFIRMED', items: [] }),
+        (err) => err.statusCode === 400
+      );
+
+      CancellationRequest.exists = async () => null;
+      TourJourney.findOne = () => ({ select() { return this; }, async lean() { return { status: 'IN_PROGRESS' }; } });
+      TourDeparture.findById = () => ({ select() { return this; }, async lean() { return { status: 'OPEN' }; } });
+      await assert.rejects(
+        () =>
+          bookingAdminService.assertOrderCanBeMarkedCompleted({
+            _id: 'o3',
+            order_status: 'CONFIRMED',
+            items: [{ departure_id: 'dep_running' }],
+          }),
+        (err) => err.statusCode === 400
+      );
+
+      TourJourney.findOne = () => ({ select() { return this; }, async lean() { return { status: 'COMPLETED', completed_at: new Date() }; } });
+      await bookingAdminService.assertOrderCanBeMarkedCompleted({
+        _id: 'o4',
+        order_status: 'CONFIRMED',
+        items: [{ departure_id: 'dep_finished' }],
+      });
+      assertions += 7;
+    } finally {
+      Order.find = origOrderFindC;
+      Order.updateMany = origOrderUpdateMany;
+      OrderLog.insertMany = origOrderLogInsertMany;
+      CancellationRequest.distinct = origCancelDistinct;
+      CancellationRequest.exists = origCancelExists;
+      TourJourney.findOne = origJourneyFindOne;
+      TourDeparture.findById = origDepFindById;
+    }
+  }
 
   // 2b. ZaloPay Refund MAC, safe HTML handling, Sandbox TPE 403 fallback & multi-payment allocation
   {

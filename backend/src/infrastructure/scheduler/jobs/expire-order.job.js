@@ -1,21 +1,36 @@
 const mongoose = require('mongoose');
-const { flagOverdueOrders } = require('../../../modules/bookings/services/booking.helper');
+const {
+  cancelExpiredUnpaidOrders,
+  flagOverdueOrders,
+} = require('../../../modules/bookings/services/booking.helper');
 
 /**
- * Job định kỳ: tự động chuyển các đơn hàng quá hạn thanh toán sang `AWAITING_STAFF`
- * (thay cho side-effect trong HTTP GET — MED-04).
+ * Job định kỳ:
+ * 1) Tự động hủy đơn chưa thanh toán (paid_amount = 0) quá hạn giữ chỗ & không còn QR hiệu lực (kèm dọn đơn treo cũ).
+ * 2) Tự động chuyển các đơn đã cọc 30% quá hạn thanh toán 70% sang `AWAITING_STAFF` (MED-04).
  */
 async function run() {
   if (mongoose.connection.readyState !== 1) return { skipped: true };
   try {
-    const result = await flagOverdueOrders();
-    if (result?.flaggedCount > 0) {
-      console.log(`[Scheduler][expire-order] Đã chuyển ${result.flaggedCount} đơn quá hạn sang AWAITING_STAFF.`);
+    const expiredResult = await cancelExpiredUnpaidOrders();
+    const overdueResult = await flagOverdueOrders();
+    if (expiredResult?.expiredCount > 0) {
+      console.log(
+        `[Scheduler][expire-order] Đã tự động hủy ${expiredResult.expiredCount} đơn chưa thanh toán hết hạn giữ chỗ.`
+      );
     }
-    return result;
+    if (overdueResult?.flaggedCount > 0) {
+      console.log(
+        `[Scheduler][expire-order] Đã chuyển ${overdueResult.flaggedCount} đơn quá hạn 70% sang AWAITING_STAFF.`
+      );
+    }
+    return {
+      expiredCount: expiredResult?.expiredCount || 0,
+      flaggedCount: overdueResult?.flaggedCount || 0,
+    };
   } catch (err) {
     console.error('[Scheduler][expire-order] Lỗi xử lý đơn quá hạn:', err.message);
-    return { flaggedCount: 0, error: err.message };
+    return { expiredCount: 0, flaggedCount: 0, error: err.message };
   }
 }
 

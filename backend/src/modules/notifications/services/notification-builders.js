@@ -86,7 +86,9 @@ const contentBuilders = {
 
   [EVENTS.ORDER_AUTO_CANCELLED]: (data) => ({
     title: 'Đơn hàng đã tự động hủy do hết hạn thanh toán',
-    body: `Đơn #${data.orderCode} cho tour "${data.tourName || 'Tour du lịch'}" đã tự động hủy vì mã QR ZaloPay quá hạn 15 phút. Bạn có thể đặt lại bất cứ lúc nào.`,
+    body: data.reason
+      ? `Đơn #${data.orderCode} cho tour "${data.tourName || 'Tour du lịch'}" đã tự động hủy (${data.reason}). Bạn có thể đặt lại bất cứ lúc nào.`
+      : `Đơn #${data.orderCode} cho tour "${data.tourName || 'Tour du lịch'}" đã tự động hủy vì mã QR ZaloPay quá hạn 15 phút. Bạn có thể đặt lại bất cứ lúc nào.`,
     link: `/don-hang/${data.orderId}`,
   }),
 

@@ -1,6 +1,7 @@
 const TourJourney = require('../models/tourJourney.model');
 const JourneyStop = require('../models/journeyStop.model');
 const JourneyLog = require('../models/journeyLog.model');
+const bookingAdminService = require('../../bookings/services/booking-admin.service');
 const journeyNotificationService = require('./journey-notification.service');
 const { emitJourneyEvent } = require('../../../infrastructure/realtime/journey.gateway');
 const {
@@ -201,6 +202,18 @@ class JourneyLifecycleService {
       reason: reason.trim() || 'Nhân viên xác nhận hoàn thành toàn bộ hành trình',
       note: note.trim(),
     });
+
+    // Tự động chuyển các đơn CONFIRMED (không có yêu cầu hủy chờ xử lý / không phải AWAITING_STAFF) sang COMPLETED
+    try {
+      await bookingAdminService.completeEligibleOrdersForDeparture({
+        departureId: journey.departure_id?._id || journey.departure_id,
+        journeyId: updatedJourney._id,
+        actorId: actor?._id || null,
+        completedAt: now,
+      });
+    } catch (orderSyncErr) {
+      console.error('[Journey] Lỗi tự động chuyển đơn sang COMPLETED:', orderSyncErr.message);
+    }
 
     const { progress, stats } = await recalculateJourneyProgress(journeyId);
 

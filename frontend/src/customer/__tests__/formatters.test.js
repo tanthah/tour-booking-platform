@@ -6,6 +6,7 @@ import {
   formatDateTime,
   formatRelativeTime,
 } from '../shared/utils/formatters';
+import { checkDepositEligibility } from '../features/booking/components/checkoutHelpers';
 
 describe('Customer shared formatters (v2.0)', () => {
   afterEach(() => {
@@ -46,5 +47,35 @@ describe('Customer shared formatters (v2.0)', () => {
     expect(formatRelativeTime(new Date(now.getTime() - 10 * 24 * 3600 * 1000))).toBe(
       formatDateTime(new Date(now.getTime() - 10 * 24 * 3600 * 1000)),
     );
+  });
+
+  it('enforces deposit eligibility (>= 19 days), full-only (6–18 days), cutoff (<= 5 days), and D-16 deadline', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 4, 1, 10, 0, 0)); // 01/05/2026 local
+
+    const makeItem = (daysAhead) => [
+      { departure_date: new Date(2026, 4, 1 + daysAhead, 8, 0, 0).toISOString() },
+    ];
+
+    const res19 = checkDepositEligibility(makeItem(19));
+    expect(res19.canBook).toBe(true);
+    expect(res19.allowed).toBe(true);
+    expect(res19.paymentDeadline.getDate()).toBe(4); // 20/05 - 16 = 04/05 (D-16)
+
+    const res18 = checkDepositEligibility(makeItem(18));
+    expect(res18.canBook).toBe(true);
+    expect(res18.allowed).toBe(false);
+
+    const res16 = checkDepositEligibility(makeItem(16));
+    expect(res16.canBook).toBe(true);
+    expect(res16.allowed).toBe(false);
+
+    const res6 = checkDepositEligibility(makeItem(6));
+    expect(res6.canBook).toBe(true);
+    expect(res6.allowed).toBe(false);
+
+    const res5 = checkDepositEligibility(makeItem(5));
+    expect(res5.canBook).toBe(false);
+    expect(res5.allowed).toBe(false);
   });
 });
