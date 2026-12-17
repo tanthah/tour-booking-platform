@@ -1,6 +1,7 @@
 const Payment = require('../models/payment.model');
 const Order = require('../../bookings/models/order.model');
 const OrderLog = require('../../bookings/models/orderLog.model');
+const Refund = require('../../cancellations/models/refund.model');
 const bookingService = require('../../bookings/services/booking.service');
 const {
   createZaloPayTransaction,
@@ -13,6 +14,7 @@ const couponService = require('../../promotions/services/coupon.service');
 const { processZaloPayRefund, expirePendingPayments } = require('./payment-refund.service');
 const notificationService = require('../../notifications/services/notification.service');
 const EVENTS = require('../../notifications/events/notification.events');
+const { PERMISSIONS } = require('../../../common/constants/permission-keys');
 const { PAYMENT } = require('../../../config/business.config');
 
 /**
@@ -87,6 +89,22 @@ async function createPayment(userId, { orderId, paymentType = 'deposit' }) {
     };
   }
 
+  // Chặn tạo QR mới nếu đơn chưa thanh toán đã quá hạn giữ chỗ (tránh race trước tick scheduler)
+  const now = new Date();
+  const isUnpaidPendingOrder =
+    orderSnapshot.order_status === 'PENDING_PAYMENT' && Number(orderSnapshot.paid_amount || 0) === 0;
+  if (
+    isUnpaidPendingOrder &&
+    orderSnapshot.payment_expires_at &&
+    now > new Date(orderSnapshot.payment_expires_at)
+  ) {
+    const err = new Error(
+      'Đơn hàng đã hết thời hạn giữ chỗ thanh toán. Vui lòng tạo đơn đặt tour mới.'
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+
   const zpResult = await createZaloPayTransaction({
     orderId: orderSnapshot._id,
     orderCode: orderSnapshot.order_code,
@@ -117,11 +135,18 @@ async function createPayment(userId, { orderId, paymentType = 'deposit' }) {
     raw_response: zpResult,
   });
 
+  const orderUpdate = { payment_method: 'ZALOPAY' };
+  if (isUnpaidPendingOrder) {
+    const currentHold = orderSnapshot.payment_expires_at
+      ? new Date(orderSnapshot.payment_expires_at)
+      : null;
+    // Giữ nguyên hoặc gia hạn tối thiểu đến hết hạn QR 15 phút để scheduler không hủy khi QR còn sống
+    orderUpdate.payment_expires_at =
+      currentHold && currentHold > expires_at ? currentHold : expires_at;
+  }
+
   await Order.findByIdAndUpdate(orderSnapshot._id, {
-    $set: {
-      payment_method: 'ZALOPAY',
-      payment_expires_at: expires_at,
-    },
+    $set: orderUpdate,
   });
 
   await OrderLog.create({
@@ -141,14 +166,17 @@ async function createPayment(userId, { orderId, paymentType = 'deposit' }) {
 }
 
 /**
- * Cập nhật Order nguyên tử sau khi ZaloPay báo thanh toán thành công (CRIT-05)
+ * Cập nhật Order nguyên tử sau khi ZaloPay báo thanh toán thành công (CRIT-05).
+ * Chấp nhận cả giao dịch ở trạng thái `pending` và `expired` (trường hợp callback đến trễ sau khi đơn đã hủy):
+ * - Nếu đơn đã CANCELLED: KHÔNG tự khôi phục chỗ (tránh vượt sức chứa), ghi nhận giao dịch đã thu tiền,
+ *   tự động tạo yêu cầu hoàn tiền 100% (PENDING) và cảnh báo Admin/Kế toán xử lý.
  */
 async function updateOrderOnPaymentSuccess(payment, zp_trans_id, dataJson) {
   const paidAt = new Date();
   const zpTransIdStr = zp_trans_id ? String(zp_trans_id) : '';
 
   const lockedPayment = await Payment.findOneAndUpdate(
-    { _id: payment._id, status: 'pending' },
+    { _id: payment._id, status: { $in: ['pending', 'expired'] } },
     {
       $set: {
         status: 'success',
@@ -172,8 +200,68 @@ async function updateOrderOnPaymentSuccess(payment, zp_trans_id, dataJson) {
   const order = await Order.findById(lockedPayment.order_id);
   if (!order) return lockedPayment;
 
+  // Trường hợp callback/đối soát ZaloPay báo thành công NHƯNG đơn hàng đã bị hủy trước đó
+  if (order.order_status === 'CANCELLED') {
+    order.paid_amount = (order.paid_amount || 0) + lockedPayment.amount;
+    await order.save();
+
+    let refund = await Refund.findOne({ payment_id: lockedPayment._id });
+    if (!refund) {
+      refund = await Refund.create({
+        order_id: order._id,
+        user_id: order.user_id,
+        payment_id: lockedPayment._id,
+        provider: 'zalopay',
+        refund_amount: lockedPayment.amount,
+        refund_method: 'ZALOPAY',
+        status: 'PENDING',
+        note: `Thanh toán ZaloPay đến sau khi đơn đã hủy (mã GD: ${zpTransIdStr || lockedPayment.app_trans_id}). Cần hoàn tiền 100% cho khách.`,
+      });
+    }
+
+    await OrderLog.create({
+      order_id: order._id,
+      performed_by: lockedPayment.customer_id,
+      action: 'REFUND_CREATED',
+      description:
+        `Nhận xác nhận thanh toán ZaloPay (${lockedPayment.amount.toLocaleString('vi-VN')} đ, mã GD: ${zpTransIdStr || lockedPayment.app_trans_id}) sau khi đơn hàng đã bị hủy. ` +
+        'Hệ thống không tự khôi phục chỗ để tránh vượt sức chứa và đã tự động tạo yêu cầu hoàn tiền 100% chờ xử lý.',
+      metadata: {
+        late_callback: true,
+        app_trans_id: lockedPayment.app_trans_id,
+        zp_trans_id: zpTransIdStr,
+        payment_id: lockedPayment._id,
+        refund_id: refund._id,
+        amount: lockedPayment.amount,
+      },
+    });
+
+    notificationService
+      .notifyAdminsByPermission(
+        [PERMISSIONS.REFUND_APPROVE, PERMISSIONS.REFUND_PROCESS, PERMISSIONS.BOOKING_MANAGE],
+        {
+          eventType: EVENTS.ADMIN_CANCEL_PENDING_APPROVAL,
+          title: `Thanh toán đến trễ cho đơn đã hủy #${order.order_code}`,
+          body: `ZaloPay báo thanh toán thành công ${lockedPayment.amount.toLocaleString('vi-VN')} đ cho đơn #${order.order_code} đã hủy. Hệ thống đã tạo yêu cầu hoàn tiền 100%, vui lòng kiểm tra và hoàn trả cho khách.`,
+          link: `/admin/orders/${order._id}`,
+          metadata: {
+            lateCallback: true,
+            orderId: order._id.toString(),
+            orderCode: order.order_code,
+            paymentId: lockedPayment._id.toString(),
+            refundId: refund._id.toString(),
+            amount: lockedPayment.amount,
+          },
+        }
+      )
+      .catch(() => {});
+
+    return lockedPayment;
+  }
+
   order.paid_amount = (order.paid_amount || 0) + lockedPayment.amount;
   order.remaining_amount = Math.max(0, order.total_amount - order.paid_amount);
+  order.payment_expires_at = null;
 
   if (lockedPayment.payment_type === 'deposit') {
     order.order_status = 'DEPOSIT_CONFIRMED';
@@ -211,6 +299,9 @@ async function updateOrderOnPaymentSuccess(payment, zp_trans_id, dataJson) {
     orderCode: order.order_code,
     tourName: firstTourName,
     paidAmount: lockedPayment.amount,
+    paymentType: lockedPayment.payment_type,
+    remainingAmount: order.remaining_amount,
+    paymentDeadline: order.payment_deadline,
     transactionId: zpTransIdStr || lockedPayment.app_trans_id,
     paymentMethod: order.payment_method || 'ZaloPay',
     recipientName: order.customer_info?.full_name,
@@ -243,7 +334,7 @@ async function handleZaloPayCallback({ data: dataStr, mac: reqMac } = {}) {
   }
 
   // Idempotency
-  if (payment.status === 'success') {
+  if (['success', 'refunded'].includes(payment.status)) {
     return { return_code: 1, return_message: 'success' };
   }
 
@@ -270,11 +361,6 @@ async function getPaymentStatus(paymentId, userId, userRoles = []) {
     throw err;
   }
 
-  if (payment.status === 'pending' && new Date() > payment.expires_at) {
-    payment.status = 'expired';
-    await payment.save();
-  }
-
   if (payment.status === 'pending') {
     try {
       const queryRes = await queryZaloPayTransaction(payment.app_trans_id);
@@ -289,8 +375,13 @@ async function getPaymentStatus(paymentId, userId, userRoles = []) {
         }
       }
     } catch {
-      // Tiếp tục trả trạng thái hiện tại nếu query lỗi
+      // Tiếp tục kiểm tra hết hạn nếu query lỗi
     }
+  }
+
+  if (payment.status === 'pending' && new Date() > payment.expires_at) {
+    payment.status = 'expired';
+    await payment.save();
   }
 
   const remainingSeconds = Math.max(0, Math.floor((payment.expires_at.getTime() - Date.now()) / 1000));

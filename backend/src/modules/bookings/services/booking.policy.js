@@ -63,8 +63,8 @@ const getDateDMinus = (departureDate, days) => {
 /**
  * Trả về chính sách đặt tour dựa vào ngày khởi hành
  * - daysLeft <= 5: Chặn đặt tour (D-5 -> D-1)
- * - 6 <= daysLeft <= 15: Cho đặt tour, bắt buộc 100%, không cho cọc
- * - daysLeft >= 16: Cho đặt tour, cho phép cọc 30%, hạn thanh toán đủ là D-16
+ * - 6 <= daysLeft <= 18: Cho đặt tour, bắt buộc 100%, không cho cọc
+ * - daysLeft >= 19: Cho đặt tour, cho phép cọc 30%, hạn thanh toán đủ là D-16
  */
 const getBookingPolicy = (departureDate) => {
   const daysLeft = getDaysBeforeDeparture(departureDate);

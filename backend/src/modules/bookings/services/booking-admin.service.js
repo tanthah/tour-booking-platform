@@ -1,5 +1,8 @@
 const Order = require('../models/order.model');
 const OrderLog = require('../models/orderLog.model');
+const CancellationRequest = require('../../cancellations/models/cancellationRequest.model');
+const TourDeparture = require('../../departures/models/tourDeparture.model');
+const TourJourney = require('../../journeys/models/tourJourney.model');
 const couponService = require('../../promotions/services/coupon.service');
 const refundService = require('../../cancellations/services/refund.service');
 const { confirmSlotsForOrder, releaseSlotsForOrder } = require('./booking.helper');
@@ -72,6 +75,124 @@ const getOrderDetailAdmin = async (orderId) => {
   return order;
 };
 
+/**
+ * Kiểm tra đơn hàng có đủ điều kiện đánh dấu hoàn thành (COMPLETED) thủ công hay không:
+ * - Đơn phải đang ở trạng thái CONFIRMED (không chấp nhận AWAITING_STAFF, PENDING_PAYMENT, DEPOSIT_CONFIRMED, CANCELLED)
+ * - Không có yêu cầu hủy đang chờ kiểm tra/duyệt (PENDING_REVIEW, REVIEWED)
+ * - Chuyến đi (TourJourney hoặc TourDeparture) phải đã kết thúc (COMPLETED)
+ */
+const assertOrderCanBeMarkedCompleted = async (order) => {
+  if (order.order_status !== 'CONFIRMED') {
+    const err = new Error(
+      'Chỉ có thể đánh dấu hoàn thành cho đơn hàng đã xác nhận thanh toán đủ (CONFIRMED).'
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const hasPendingCancel = await CancellationRequest.exists({
+    order_id: order._id,
+    status: { $in: ['PENDING_REVIEW', 'REVIEWED'] },
+  });
+  if (hasPendingCancel) {
+    const err = new Error(
+      'Đơn hàng đang có yêu cầu hủy chờ xử lý, không thể đánh dấu hoàn thành.'
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const items = Array.isArray(order.items) ? order.items : [];
+  for (const item of items) {
+    if (item.departure_id) {
+      const [journey, departure] = await Promise.all([
+        TourJourney.findOne({ departure_id: item.departure_id, deleted_at: null })
+          .select('status completed_at')
+          .lean(),
+        TourDeparture.findById(item.departure_id).select('status start_datetime').lean(),
+      ]);
+
+      const journeyCompleted = journey?.status === 'COMPLETED';
+      const departureCompleted = departure?.status === 'COMPLETED';
+      if (!journeyCompleted && !departureCompleted) {
+        const err = new Error(
+          'Chuyến đi chưa kết thúc (hành trình và đợt khởi hành chưa ở trạng thái COMPLETED), chưa thể đánh dấu đơn hàng hoàn thành.'
+        );
+        err.statusCode = 400;
+        throw err;
+      }
+    } else if (item.departure_date && new Date(item.departure_date) > new Date()) {
+      const err = new Error(
+        'Chuyến đi chưa kết thúc, chưa thể đánh dấu đơn hàng hoàn thành.'
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+};
+
+/**
+ * Tự động chuyển toàn bộ đơn CONFIRMED (không có yêu cầu hủy đang chờ xử lý) của một đợt khởi hành sang COMPLETED
+ * khi hành trình kết thúc (completeJourney). Các đơn AWAITING_STAFF / đang chờ hủy sẽ không bị tự chuyển.
+ */
+const completeEligibleOrdersForDeparture = async ({
+  departureId,
+  journeyId = null,
+  actorId = null,
+  completedAt = new Date(),
+} = {}) => {
+  if (!departureId) return { completedCount: 0, orderIds: [] };
+
+  const confirmedOrders = await Order.find({
+    'items.departure_id': departureId,
+    order_status: 'CONFIRMED',
+  })
+    .select('_id')
+    .lean();
+
+  if (confirmedOrders.length === 0) {
+    return { completedCount: 0, orderIds: [] };
+  }
+
+  const candidateIds = confirmedOrders.map((o) => o._id);
+  const pendingCancelIds = await CancellationRequest.distinct('order_id', {
+    order_id: { $in: candidateIds },
+    status: { $in: ['PENDING_REVIEW', 'REVIEWED'] },
+  });
+  const excludedSet = new Set(pendingCancelIds.map((id) => String(id)));
+  const eligibleIds = candidateIds.filter((id) => !excludedSet.has(String(id)));
+
+  if (eligibleIds.length === 0) {
+    return { completedCount: 0, orderIds: [] };
+  }
+
+  const updateRes = await Order.updateMany(
+    { _id: { $in: eligibleIds }, order_status: 'CONFIRMED' },
+    { $set: { order_status: 'COMPLETED', payment_expires_at: null } }
+  );
+
+  await OrderLog.insertMany(
+    eligibleIds.map((orderId) => ({
+      order_id: orderId,
+      performed_by: actorId || null,
+      action: 'STATUS_CHANGED',
+      description:
+        'Hệ thống tự động chuyển đơn sang Hoàn thành (COMPLETED) sau khi hành trình kết thúc.',
+      metadata: {
+        auto_completed: true,
+        journey_id: journeyId || null,
+        departure_id: departureId,
+        completed_at: completedAt,
+      },
+    }))
+  ).catch(() => {});
+
+  return {
+    completedCount: updateRes?.modifiedCount ?? eligibleIds.length,
+    orderIds: eligibleIds,
+  };
+};
+
 const updateOrderStatus = async (orderId, statusData, staffId = null) => {
   const { order_status, payment_status, cancel_reason } = statusData;
   const order = await Order.findById(orderId);
@@ -86,6 +207,7 @@ const updateOrderStatus = async (orderId, statusData, staffId = null) => {
     order.order_status = 'CONFIRMED';
     order.paid_amount = order.total_amount;
     order.remaining_amount = 0;
+    order.payment_expires_at = null;
     await order.save();
     await confirmSlotsForOrder(order);
     await couponService.confirmCouponUsed(order._id);
@@ -95,6 +217,24 @@ const updateOrderStatus = async (orderId, statusData, staffId = null) => {
       action: 'FULL_PAID',
       description: 'Xác nhận thanh toán đủ 100%, tour đã được chốt chỗ thành công.',
       metadata: { paid_amount: order.total_amount },
+    });
+    return order;
+  }
+
+  if (order_status === 'COMPLETED') {
+    if (order.order_status === 'COMPLETED') {
+      return order;
+    }
+    await assertOrderCanBeMarkedCompleted(order);
+    order.order_status = 'COMPLETED';
+    order.payment_expires_at = null;
+    await order.save();
+    await OrderLog.create({
+      order_id: order._id,
+      performed_by: staffId,
+      action: 'STATUS_CHANGED',
+      description: 'Nhân viên xác nhận đánh dấu đơn hàng đã hoàn thành (COMPLETED).',
+      metadata: { manual_completed: true },
     });
     return order;
   }
@@ -160,6 +300,7 @@ const confirmDeposit = async (orderId, staffId = null) => {
   order.remaining_amount = Math.max(0, order.total_amount - deposit);
   order.payment_status = 'DEPOSIT_PAID';
   order.order_status = 'DEPOSIT_CONFIRMED';
+  order.payment_expires_at = null;
   await order.save();
   await confirmSlotsForOrder(order);
 
@@ -315,6 +456,7 @@ const resolveOverdueOrder = async (orderId, staffId, payload) => {
     order.order_status = 'CONFIRMED';
     order.paid_amount = order.total_amount;
     order.remaining_amount = 0;
+    order.payment_expires_at = null;
     await order.save();
     await confirmSlotsForOrder(order);
     await couponService.confirmCouponUsed(order._id);
@@ -381,6 +523,8 @@ const getOrderLogs = async (orderId, options = {}) => {
 module.exports = {
   getAllOrdersAdmin,
   getOrderDetailAdmin,
+  assertOrderCanBeMarkedCompleted,
+  completeEligibleOrdersForDeparture,
   updateOrderStatus,
   confirmDeposit,
   companyCancelOrder,

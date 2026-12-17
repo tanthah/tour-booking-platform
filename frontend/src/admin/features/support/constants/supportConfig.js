@@ -153,16 +153,18 @@ Khi truy cập website, đăng ký tài khoản hoặc thực hiện đặt tour
   - **Cổng thanh toán ZaloPay (Mã QR động / Ví ZaloPay):** Quét mã QR ZaloPay động trực tiếp trên website hoặc thanh toán qua ứng dụng ZaloPay. Đơn hàng được xác nhận tự động ngay sau khi cổng thanh toán thông báo giao dịch thành công.
   - **Thanh toán tại quầy:** Thanh toán trực tiếp tại văn phòng công ty trước ngày khởi hành.
 2. **Mức thanh toán theo thời điểm đặt tour:**
-  - **Đặt trước ≥ 16 ngày:** Được chọn **đặt cọc 30%** hoặc **thanh toán toàn bộ 100%**. Phần còn lại (**70%**) phải được thanh toán đủ trước hoặc trong ngày **D-16** (16 ngày trước khởi hành).
-  - **Đặt trước từ 6 đến 15 ngày:** Bắt buộc **thanh toán toàn bộ 100%**, không áp dụng đặt cọc.
-3. **Thời hạn giữ chỗ / QR thanh toán:** Mã QR thanh toán ZaloPay có hiệu lực trong vòng **15 phút**. Sau thời hạn này, nếu chưa ghi nhận thanh toán thành công, giao dịch sẽ hết hiệu lực và hệ thống tự động hủy/giải phóng chỗ giữ tạm cho khách hàng khác.
+  - **Đặt trước ≥ 19 ngày:** Được chọn **đặt cọc 30%** hoặc **thanh toán toàn bộ 100%**. Phần còn lại (**70%**) phải được thanh toán đủ trước hoặc trong ngày **D-16** (16 ngày trước khởi hành).
+  - **Đặt trước từ 6 đến 18 ngày:** Bắt buộc **thanh toán toàn bộ 100%**, không áp dụng đặt cọc.
+3. **Thời hạn giữ chỗ & QR thanh toán:** Đơn hàng chưa thanh toán được giữ chỗ tối đa **30 phút** kể từ thời điểm tạo đơn (áp dụng cho cả thanh toán 100% và đặt cọc 30%). Mã QR thanh toán ZaloPay có hiệu lực **15 phút**. Nếu quá hạn giữ chỗ mà chưa ghi nhận thanh toán và không còn QR hiệu lực, hệ thống tự động hủy đơn, giải phóng chỗ giữ tạm và hoàn lượt mã giảm giá.
 
 ## IV) Quy định hủy tour và hoàn tiền
 **1. Trường hợp hủy tour từ phía TourGo:** Nếu tour không đủ số lượng khách tối thiểu để khởi hành hoặc vì lý do bất khả kháng (thiên tai, dịch bệnh, thời tiết nguy hiểm, sự cố vận chuyển), TourGo sẽ thông báo sớm nhất cho Quý khách để thỏa thuận dời ngày khởi hành mới hoặc hoàn trả 100% số tiền đã thanh toán.
 
 **2. Trường hợp hủy tour từ phía Khách hàng:** Quý khách gửi yêu cầu hủy tour trực tiếp tại mục "Hồ sơ cá nhân > Đơn hàng của tôi" trước ngày khởi hành. Yêu cầu hủy được xử lý qua **quy trình 2 bước** (nhân viên tiếp nhận kiểm tra → quản trị viên phê duyệt hủy và hoàn tiền), không hủy tức thì ngay khi gửi yêu cầu.
 
-> Biểu phí hủy tour được tính trên **tổng giá trị đơn hàng** theo số ngày còn lại trước ngày khởi hành (\`tiền hoàn = số tiền đã thanh toán - phí hủy\`). Thời hạn xử lý hoàn tiền tiêu chuẩn là trong vòng **7 ngày** về phương thức thanh toán ban đầu sau khi yêu cầu được phê duyệt.
+> Biểu phí hủy tour được tính trên **tổng giá trị đơn hàng** theo số ngày còn lại trước ngày khởi hành (\`tiền hoàn = max(0, số tiền đã thanh toán - phí hủy)\`). Thời hạn xử lý hoàn tiền tiêu chuẩn là trong vòng **7 ngày** về phương thức thanh toán ban đầu sau khi yêu cầu được phê duyệt.
+>
+> **Lưu ý đối với đơn đặt cọc 30% quá hạn thanh toán 70%:** Nếu quá mốc **D-16** Quý khách chưa hoàn tất phần còn lại và đơn bị hủy quá hạn, hệ thống vẫn áp dụng biểu phí hủy chuẩn trên tổng giá trị đơn hàng. Vì sau mốc **D-16** (còn ≤ 15 ngày trước khởi hành) phí hủy tối thiểu là **50%** — cao hơn khoản cọc **30%** đã đóng — nên số tiền hoàn lại trong trường hợp này sẽ là **0 đ**.
 
 | Thời điểm hủy trước ngày khởi hành | Mức phí hủy | Ghi chú |
 | --- | --- | --- |
@@ -231,7 +233,7 @@ Tại trang chi tiết tour, chọn đợt khởi hành còn chỗ (lưu ý hệ
 Kiểm tra lại thông tin người đặt, danh sách hành khách (họ tên, SĐT, giới tính, ngày sinh, số CCCD/CMND), ghi chú đặc biệt (nếu có) và nhập mã giảm giá tại trang thanh toán.
 
 ## Bước 4: Chọn mức thanh toán & theo dõi hành trình
-Chọn **đặt cọc 30%** (áp dụng khi đặt trước ≥ 16 ngày, hạn đóng 70% còn lại là ngày D-16) hoặc **thanh toán 100%** (bắt buộc nếu đặt trước từ 6–15 ngày), thanh toán qua ZaloPay (QR động / Ví) hoặc tại quầy. Sau khi xác nhận, bạn theo dõi trạng thái đơn và hành trình tour trong Hồ sơ cá nhân.`,
+Chọn **đặt cọc 30%** (áp dụng khi đặt trước ≥ 19 ngày, hạn đóng 70% còn lại là ngày D-16) hoặc **thanh toán 100%** (bắt buộc nếu đặt trước từ 6–18 ngày), thanh toán qua ZaloPay (QR động / Ví) hoặc tại quầy trong thời hạn giữ chỗ 30 phút. Sau khi xác nhận, bạn theo dõi trạng thái đơn và hành trình tour trong Hồ sơ cá nhân.`,
   },
   'guide-payment': {
     title: 'Hướng dẫn thanh toán',
@@ -241,11 +243,12 @@ Chọn **đặt cọc 30%** (áp dụng khi đặt trước ≥ 16 ngày, hạn 
 - **Thanh toán tại quầy:** Thanh toán trực tiếp tại văn phòng công ty trước ngày khởi hành.
 
 ## 2. Các hình thức thanh toán (Cọc 30% / Phần còn lại / Toàn bộ 100%)
-- **Đặt trước ≥ 16 ngày:** Được chọn **đặt cọc 30%** (thanh toán **70%** còn lại trước hoặc trong ngày D-16) hoặc **thanh toán toàn bộ 100%**.
-- **Đặt trước 6 – 15 ngày:** Bắt buộc **thanh toán toàn bộ 100%**.
+- **Đặt trước ≥ 19 ngày:** Được chọn **đặt cọc 30%** (thanh toán **70%** còn lại trước hoặc trong ngày D-16) hoặc **thanh toán toàn bộ 100%**.
+- **Đặt trước 6 – 18 ngày:** Bắt buộc **thanh toán toàn bộ 100%**.
+- **Lưu ý quá hạn thanh toán 70%:** Nếu đơn đã cọc 30% quá mốc D-16 và bị hủy quá hạn, hệ thống áp dụng biểu phí hủy chuẩn (từ **50%** tổng giá trị đơn khi còn ≤ 15 ngày trước khởi hành). Vì phí hủy cao hơn khoản cọc 30%, số tiền hoàn lại sẽ là **0 đ**.
 
 ## 3. Thời hạn giữ chỗ & mã QR
-> Mã QR ZaloPay có hiệu lực trong vòng **15 phút**. Nếu quá 15 phút mà chưa ghi nhận thanh toán thành công, giao dịch sẽ hết hiệu lực và hệ thống tự động giải phóng chỗ giữ tạm cho khách khác.
+> Đơn chưa thanh toán được giữ chỗ tối đa **30 phút** kể từ lúc tạo đơn; mã QR ZaloPay có hiệu lực **15 phút**. Nếu quá hạn giữ chỗ mà chưa ghi nhận thanh toán thành công và không còn QR hiệu lực, hệ thống tự động hủy đơn và giải phóng chỗ giữ tạm cho khách khác.
 
 ## 4. Hóa đơn & chứng từ
 Lịch sử giao dịch và chi tiết thanh toán được lưu đầy đủ trong mục \`Đơn hàng của tôi\` để bạn dễ dàng tra cứu.`,
@@ -257,7 +260,7 @@ Lịch sử giao dịch và chi tiết thanh toán được lưu đầy đủ tr
 Bạn có thể gửi yêu cầu hủy tour trực tiếp tại mục \`Hồ sơ cá nhân > Đơn hàng của tôi\` trước ngày khởi hành. Yêu cầu hủy được xử lý theo **quy trình 2 bước** (nhân viên kiểm tra → quản trị viên phê duyệt), không hủy ngay lập tức tại thời điểm gửi.
 
 ## 2. Biểu phí hủy & thời hạn hoàn tiền
-Phí hủy tính trên tổng giá trị đơn hàng tùy theo số ngày còn lại trước ngày khởi hành (\`tiền hoàn = đã thanh toán - phí hủy\`):
+Phí hủy tính trên tổng giá trị đơn hàng tùy theo số ngày còn lại trước ngày khởi hành (\`tiền hoàn = max(0, đã thanh toán - phí hủy)\`):
 
 | Số ngày còn lại trước khởi hành | Mức phí hủy |
 | --- | --- |
@@ -268,6 +271,8 @@ Phí hủy tính trên tổng giá trị đơn hàng tùy theo số ngày còn l
 | Từ 5 ngày trở xuống (\`≤ 5 ngày\`) | **Phí 100% (không hoàn tiền)** |
 
 Khoản tiền hoàn (nếu có) sẽ được xử lý về phương thức thanh toán ban đầu trong vòng **7 ngày** kể từ khi yêu cầu được phê duyệt.
+
+> **Lưu ý với đơn đặt cọc 30% quá hạn thanh toán 70% (sau D-16):** Nếu đơn bị hủy quá hạn khi còn ≤ 15 ngày trước khởi hành, mức phí hủy áp dụng tối thiểu là **50% tổng giá trị đơn hàng** — cao hơn khoản cọc 30% đã đóng — nên số tiền hoàn lại sẽ là **0 đ**.
 
 ## 3. Trường hợp bất khả kháng
 > Nếu chuyến đi bị ảnh hưởng bởi thời tiết xấu hoặc sự cố khách quan, TourGo sẽ phối hợp hỗ trợ dời lịch hoặc hoàn tiền **100%** theo chính sách bảo vệ khách hàng.`,

@@ -38,7 +38,10 @@ const CancellationPolicy = ({ notes, specialConditions }) => (
           <strong>Thời gian tập trung:</strong> Bạn vui lòng có mặt tại điểm đón trước giờ khởi hành tối thiểu 20–30 phút để chuẩn bị thủ tục xuất phát.
         </li>
         <li style={{ marginBottom: '8px' }}>
-          <strong>Chính sách hoàn hủy:</strong> Áp dụng theo quy chế đặt và hủy tour của công ty. Vui lòng liên hệ trung tâm hỗ trợ để nắm chi tiết từng mốc thời gian.
+          <strong>Chính sách đặt cọc &amp; giữ chỗ:</strong> Đặt trước <strong>≥ 19 ngày</strong> được chọn đặt cọc <strong>30%</strong> (hạn thanh toán 70% còn lại là cuối ngày <strong>D-16</strong>); đặt trước <strong>6–18 ngày</strong> bắt buộc thanh toán <strong>100%</strong>; đóng nhận khách trong vòng <strong>≤ 5 ngày</strong> trước khởi hành. Đơn chưa thanh toán được giữ chỗ tối đa <strong>30 phút</strong> (mã QR ZaloPay hiệu lực <strong>15 phút</strong>).
+        </li>
+        <li style={{ marginBottom: '8px' }}>
+          <strong>Chính sách hoàn hủy:</strong> Phí hủy tính trên tổng giá trị đơn hàng theo thời điểm hủy (<code>&gt; 20 ngày: 3%</code>; <code>16–20 ngày: 25%</code>; <code>11–15 ngày: 50%</code>; <code>6–10 ngày: 75%</code>; <code>≤ 5 ngày: 100%</code>), tiền hoàn bằng <code>max(0, đã thanh toán - phí hủy)</code>. Nếu đơn đặt cọc 30% bị hủy do quá hạn thanh toán 70% sau mốc <strong>D-16</strong>, phí hủy áp dụng từ <strong>50%</strong> tổng đơn (cao hơn khoản cọc 30%) nên số tiền hoàn lại là <strong>0 đ</strong>.
         </li>
       </ul>
     </div>

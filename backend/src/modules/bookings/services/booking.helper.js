@@ -4,9 +4,12 @@ const departureService = require('../../departures/services/departure.service');
 const departureSlotService = require('../../departures/services/departure-slot.service');
 const Order = require('../models/order.model');
 const OrderLog = require('../models/orderLog.model');
+const Payment = require('../../payments/models/payment.model');
+const couponService = require('../../promotions/services/coupon.service');
 const notificationService = require('../../notifications/services/notification.service');
 const EVENTS = require('../../notifications/events/notification.events');
 const { PERMISSIONS } = require('../../../common/constants/permission-keys');
+const { BOOKING } = require('../../../config/business.config');
 
 /**
  * Sinh mã đơn hàng duy nhất: ORD-YYYYMMDD-XXXX (4 ký tự hex)
@@ -164,23 +167,117 @@ const releaseSlotsForOrder = async (order) => {
 };
 
 /**
- * Chuyển đơn quá hạn thanh toán sang "Chờ nhân viên xử lý" (AWAITING_STAFF)
- * Chạy định kỳ qua expire-order.job.js (không chạy đồng bộ trong HTTP GET — MED-04)
+ * Tự động hủy các đơn chưa thanh toán (paid_amount = 0) đã hết hạn giữ chỗ và không còn QR hiệu lực,
+ * đồng thời dọn các đơn treo cũ chưa có payment_expires_at (created_at quá UNPAID_HOLD_MS).
+ * Dùng cập nhật nguyên tử (CAS) để chống giải phóng chỗ/coupon trùng khi chạy đồng thời.
+ */
+const cancelExpiredUnpaidOrders = async () => {
+  const now = new Date();
+  const legacyCutoff = new Date(now.getTime() - BOOKING.UNPAID_HOLD_MS);
+
+  const candidates = await Order.find({
+    order_status: 'PENDING_PAYMENT',
+    $and: [
+      { $or: [{ paid_amount: 0 }, { paid_amount: { $exists: false } }, { paid_amount: null }] },
+      {
+        $or: [
+          { payment_expires_at: { $ne: null, $lte: now } },
+          { payment_expires_at: null, created_at: { $lte: legacyCutoff } },
+        ],
+      },
+    ],
+  })
+    .select('_id order_code user_id items payment_expires_at created_at')
+    .lean();
+
+  let expiredCount = 0;
+  for (const ord of candidates) {
+    // Không hủy nếu đơn vẫn đang có giao dịch QR ZaloPay pending còn hiệu lực
+    const hasActiveQr = await Payment.exists({
+      order_id: ord._id,
+      status: 'pending',
+      expires_at: { $gt: now },
+    });
+    if (hasActiveQr) continue;
+
+    const isLegacyHanging = !ord.payment_expires_at;
+    const cancelReason = isLegacyHanging
+      ? `Tự động hủy đơn chưa thanh toán quá hạn giữ chỗ (${BOOKING.UNPAID_HOLD_MINUTES} phút)`
+      : `Hết thời hạn giữ chỗ thanh toán (${BOOKING.UNPAID_HOLD_MINUTES} phút)`;
+
+    const cancelledOrder = await Order.findOneAndUpdate(
+      {
+        _id: ord._id,
+        order_status: 'PENDING_PAYMENT',
+        $or: [{ paid_amount: 0 }, { paid_amount: { $exists: false } }, { paid_amount: null }],
+      },
+      {
+        $set: {
+          order_status: 'CANCELLED',
+          payment_status: 'FAILED',
+          cancel_reason: cancelReason,
+        },
+      },
+      { new: true }
+    );
+
+    if (!cancelledOrder) continue;
+
+    try {
+      await releaseSlotsForOrder(cancelledOrder);
+    } catch {
+      // Bỏ qua lỗi giải phóng slot nếu đợt khởi hành đã bị xóa
+    }
+
+    try {
+      await couponService.releaseCouponReservation(cancelledOrder._id);
+    } catch {
+      // Bỏ qua lỗi hoàn lượt coupon nếu đơn không dùng coupon
+    }
+
+    await OrderLog.create({
+      order_id: cancelledOrder._id,
+      action: 'PAYMENT_EXPIRED',
+      description: `${cancelReason}. Hệ thống tự động hủy đơn, giải phóng chỗ giữ tạm và hoàn lượt mã giảm giá (nếu có).`,
+      metadata: {
+        payment_expires_at: ord.payment_expires_at || null,
+        legacy_hanging_cleanup: isLegacyHanging,
+      },
+    });
+
+    if (cancelledOrder.user_id) {
+      notificationService
+        .sendCustomerNotification(EVENTS.ORDER_AUTO_CANCELLED, cancelledOrder.user_id, {
+          orderId: cancelledOrder._id.toString(),
+          orderCode: cancelledOrder.order_code,
+          tourName: cancelledOrder.items?.[0]?.tour_name || 'Tour du lịch',
+          reason: cancelReason,
+          skipEmail: true,
+        })
+        .catch(() => {});
+    }
+
+    expiredCount++;
+  }
+
+  return { expiredCount };
+};
+
+/**
+ * Chuyển đơn đã cọc 30% (DEPOSIT_CONFIRMED) quá hạn thanh toán 70% (D-16) sang "Chờ nhân viên xử lý" (AWAITING_STAFF).
+ * Đơn chưa thanh toán (PENDING_PAYMENT, paid_amount = 0) do cancelExpiredUnpaidOrders tự hủy và giải phóng chỗ.
  */
 const flagOverdueOrders = async () => {
   const now = new Date();
   const overdueOrders = await Order.find({
-    order_status: { $in: ['PENDING_PAYMENT', 'DEPOSIT_CONFIRMED'] },
-    $or: [
-      { payment_deadline: { $ne: null, $lte: now } },
-      { payment_expires_at: { $ne: null, $lte: now }, payment_deadline: null },
-    ],
-  }).select('_id order_status payment_deadline payment_expires_at');
+    order_status: 'DEPOSIT_CONFIRMED',
+    payment_deadline: { $ne: null, $lte: now },
+  }).select('_id order_status payment_deadline');
 
   let flaggedCount = 0;
   for (const ord of overdueOrders) {
     const updatedOrder = await Order.findOneAndUpdate(
-      { _id: ord._id, order_status: { $in: ['PENDING_PAYMENT', 'DEPOSIT_CONFIRMED'] } },
+      { _id: ord._id, order_status: 'DEPOSIT_CONFIRMED' },
       { $set: { order_status: 'AWAITING_STAFF' } },
       { new: true }
     );
@@ -189,8 +286,8 @@ const flagOverdueOrders = async () => {
       await OrderLog.create({
         order_id: updatedOrder._id,
         action: 'OVERDUE_FLAGGED',
-        description: 'Đơn hàng quá hạn thanh toán, chuyển sang Chờ nhân viên xử lý.',
-        metadata: { prev_status: ord.order_status, deadline: ord.payment_deadline || ord.payment_expires_at },
+        description: 'Đơn hàng đã cọc quá hạn thanh toán phần còn lại, chuyển sang Chờ nhân viên xử lý.',
+        metadata: { prev_status: ord.order_status, deadline: ord.payment_deadline },
       });
       notificationService
         .notifyAdminsByPermission(PERMISSIONS.BOOKING_MANAGE, {
@@ -199,7 +296,7 @@ const flagOverdueOrders = async () => {
           metadata: {
             orderId: updatedOrder._id.toString(),
             orderCode: updatedOrder.order_code || '',
-            body: `Đơn #${updatedOrder.order_code || ''} đã quá hạn thanh toán và chuyển sang Chờ nhân viên xử lý.`,
+            body: `Đơn #${updatedOrder.order_code || ''} đã quá hạn thanh toán phần còn lại và chuyển sang Chờ nhân viên xử lý.`,
           },
         })
         .catch(() => {});
@@ -209,7 +306,7 @@ const flagOverdueOrders = async () => {
   return { flaggedCount };
 };
 
-const expirePendingOrders = flagOverdueOrders;
+const expirePendingOrders = cancelExpiredUnpaidOrders;
 
 module.exports = {
   generateOrderCode,
@@ -218,6 +315,7 @@ module.exports = {
   mapBookingCustomers,
   confirmSlotsForOrder,
   releaseSlotsForOrder,
+  cancelExpiredUnpaidOrders,
   flagOverdueOrders,
   expirePendingOrders,
 };

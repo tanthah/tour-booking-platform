@@ -14,12 +14,15 @@ const PAYMENT = Object.freeze({
 
 const BOOKING = Object.freeze({
   MAX_TOURS_PER_ORDER: 1,
+  // Thời hạn giữ chỗ khi đơn chưa thanh toán (áp dụng cho cả FULL và DEPOSIT_30)
+  UNPAID_HOLD_MINUTES: 30,
+  UNPAID_HOLD_MS: 30 * 60 * 1000,
   // Chặn đặt tour trong vòng <= 5 ngày trước khởi hành (D-5 -> D-1)
   CUTOFF_DAYS_BEFORE_DEPARTURE: 5,
-  // Từ 6 đến 15 ngày trước khởi hành: bắt buộc thanh toán 100%
-  FULL_PAYMENT_ONLY_MAX_DAYS: 15,
-  // Từ >= 16 ngày trước khởi hành: cho phép đặt cọc 30%, hạn thanh toán phần còn lại là D-16
-  DEPOSIT_MIN_DAYS_BEFORE_DEPARTURE: 16,
+  // Từ 6 đến 18 ngày trước khởi hành: bắt buộc thanh toán 100%
+  FULL_PAYMENT_ONLY_MAX_DAYS: 18,
+  // Từ >= 19 ngày trước khởi hành: cho phép đặt cọc 30%, hạn thanh toán phần còn lại giữ nguyên D-16
+  DEPOSIT_MIN_DAYS_BEFORE_DEPARTURE: 19,
   BALANCE_PAYMENT_DEADLINE_DAYS: 16,
 });
 

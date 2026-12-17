@@ -279,6 +279,56 @@ function testPhase2AAnd2BTemplates() {
   assert.ok(cancelOverdueMail.html.includes('0 đ'), 'Must show 0 đ refund');
   assert.ok(cancelOverdueMail.html.includes('50%'), 'Must show 50% cancel fee');
   assert.ok(cancelOverdueMail.text.includes('0 đ'));
+
+  // ORDER_CREATED (đặt cọc 30%), PAYMENT_SUCCESS (xác nhận cọc 30%) và PAYMENT_REMINDER: nêu rõ hạn D-16 và phí hủy quá hạn >= 50% -> hoàn 0 đ
+  const depositOrderCreatedMail = customerNotificationTemplates.ORDER_CREATED(
+    {
+      orderId: 'ord_dep_1',
+      orderCode: 'ORD-DEP-01',
+      tourName: 'Đà Nẵng 3N2Đ',
+      departureDate: '2026-07-25T01:00:00.000Z',
+      totalAmount: 10000000,
+      paymentType: 'DEPOSIT_30',
+      depositAmount: 3000000,
+      paymentDeadline: '2026-07-09T16:59:59.999Z',
+    },
+    { full_name: 'Lan' }
+  );
+  assert.ok(depositOrderCreatedMail.html.includes('30 phút'), 'ORDER_CREATED must state 30-min hold');
+  assert.ok(depositOrderCreatedMail.html.includes('D-16'), 'ORDER_CREATED deposit must mention D-16');
+  assert.ok(depositOrderCreatedMail.html.includes('50%') && depositOrderCreatedMail.html.includes('0 đ'));
+  assert.ok(!/quý khách/i.test(depositOrderCreatedMail.html));
+
+  const depositPaidMail = customerNotificationTemplates.PAYMENT_SUCCESS(
+    {
+      orderId: 'ord_dep_1',
+      orderCode: 'ORD-DEP-01',
+      tourName: 'Đà Nẵng 3N2Đ',
+      paidAmount: 3000000,
+      paymentType: 'deposit',
+      remainingAmount: 7000000,
+      paymentDeadline: '2026-07-09T16:59:59.999Z',
+      paymentMethod: 'ZALOPAY',
+      transactionId: 'zp_12345',
+    },
+    { full_name: 'Lan' }
+  );
+  assert.ok(depositPaidMail.html.includes('7.000.000 đ'), 'Deposit PAYMENT_SUCCESS must show remaining 70%');
+  assert.ok(depositPaidMail.html.includes('D-16') && depositPaidMail.html.includes('50%') && depositPaidMail.html.includes('0 đ'));
+  assert.ok(!/quý khách/i.test(depositPaidMail.html));
+
+  const reminderMail = customerNotificationTemplates.PAYMENT_REMINDER(
+    {
+      orderId: 'ord_dep_1',
+      orderCode: 'ORD-DEP-01',
+      tourName: 'Đà Nẵng 3N2Đ',
+      remainingAmount: 7000000,
+      paymentDeadline: '2026-07-09T16:59:59.999Z',
+    },
+    { full_name: 'Lan' }
+  );
+  assert.ok(reminderMail.html.includes('D-16') && reminderMail.html.includes('50%') && reminderMail.html.includes('0 đ'));
+  assert.ok(!/quý khách/i.test(reminderMail.html));
   console.log('PASS [2A/2B]: MailCore helpers, Resend error classification, and unified block templates verified');
 }
 

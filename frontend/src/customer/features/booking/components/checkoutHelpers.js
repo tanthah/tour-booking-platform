@@ -166,8 +166,8 @@ export const fetchBestCouponRecommendation = async (_axiosClient, { subtotal, se
 /**
  * Ràng buộc nghiệp vụ thông minh: Kiểm tra điều kiện đặt cọc và khả năng đặt tour
  * - Còn <= 5 ngày (D-5 → D-1): canBook = false, không nhận đặt mới
- * - Còn 6-15 ngày (D-15 → D-6): canBook = true, không cho cọc, bắt buộc 100%
- * - Còn >= 16 ngày (> D-15): canBook = true, cho phép cọc 30%, hạn thanh toán đủ là D-16
+ * - Còn 6-18 ngày (D-18 → D-6): canBook = true, không cho cọc, bắt buộc 100%
+ * - Còn >= 19 ngày: canBook = true, cho phép cọc 30%, hạn thanh toán đủ là D-16
  */
 export const checkDepositEligibility = (selectedCartItems) => {
   if (!selectedCartItems || selectedCartItems.length === 0) {
@@ -206,14 +206,14 @@ export const checkDepositEligibility = (selectedCartItems) => {
     };
   }
 
-  if (diffDays <= 15) {
+  if (diffDays <= 18) {
     return {
       canBook: true,
       allowed: false,
       daysRemaining: diffDays,
       earliestDate,
       paymentDeadline: null,
-      reason: 'Tour khởi hành trong vòng 6–15 ngày tới, bắt buộc thanh toán toàn bộ 100% để đảm bảo dịch vụ.',
+      reason: 'Tour khởi hành trong vòng 6–18 ngày tới, bắt buộc thanh toán toàn bộ 100% để đảm bảo dịch vụ.',
     };
   }
 

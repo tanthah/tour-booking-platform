@@ -247,9 +247,14 @@ const OrderDetailPage = () => {
               <div className="d-flex justify-content-between mb-2 tabular-nums" style={{ fontSize: '0.875rem', color: 'var(--cust-danger)' }}>
                 <span>Số dư còn lại:</span><strong>{formatCurrency(order.remaining_amount || 0)}</strong>
               </div>
+              {order.order_status === 'PENDING_PAYMENT' && order.payment_expires_at && (
+                <div className="p-2 mb-3 rounded tabular-nums" style={{ backgroundColor: 'var(--cust-warning-soft)', border: '1px solid var(--cust-warning-border)', fontSize: '0.8125rem', color: 'var(--cust-warning-text)' }}>
+                  Giữ chỗ đến: <strong>{formatDateTime(order.payment_expires_at)}</strong>. Quá hạn chưa thanh toán (và không còn QR hiệu lực), đơn sẽ tự động hủy.
+                </div>
+              )}
               {order.payment_deadline && (
                 <div className="p-2 mb-3 rounded tabular-nums" style={{ backgroundColor: 'var(--cust-info-soft)', border: '1px solid var(--cust-info-border)', fontSize: '0.8125rem', color: 'var(--cust-info-text)' }}>
-                  Hạn thanh toán 70% đợt 2: <strong>{formatDate(order.payment_deadline)}</strong> (15 ngày trước khởi hành)
+                  Hạn thanh toán 70% đợt 2: <strong>{formatDate(order.payment_deadline)}</strong> (ngày D-16 trước khởi hành). Nếu quá hạn D-16 bị hủy đơn, phí hủy từ 50% tổng đơn (cao hơn cọc 30%) nên tiền hoàn lại là 0 đ.
                 </div>
               )}
 

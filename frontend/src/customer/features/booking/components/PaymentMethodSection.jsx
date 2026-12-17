@@ -88,6 +88,11 @@ const PaymentMethodSection = ({
               ) : (
                 ' — thanh toán đủ trước D-16'
               )}
+              {isDepositAllowed && (
+                <div className="mt-1" style={{ fontSize: '0.78rem', color: 'var(--cust-muted)' }}>
+                  Lưu ý: Nếu quá hạn D-16 chưa thanh toán đủ và đơn bị hủy, phí hủy theo chính sách là từ 50% tổng giá trị đơn (cao hơn tiền cọc 30%), nên tiền hoàn lại sẽ là 0 đ.
+                </div>
+              )}
             </div>
 
             {!isDepositAllowed && (
@@ -105,7 +110,7 @@ const PaymentMethodSection = ({
               >
                 <AlertTriangle size={15} className="flex-shrink-0 mt-1" aria-hidden="true" />
                 <span>
-                  <strong>Lưu ý:</strong> {depositEligibility?.reason || 'Tour khởi hành trong vòng 15 ngày tới, vui lòng thanh toán toàn bộ 100% để bộ phận điều hành kịp xuất vé và gửi danh sách bảo hiểm du lịch.'}
+                  <strong>Lưu ý:</strong> {depositEligibility?.reason || 'Tour khởi hành trong vòng 18 ngày tới, vui lòng thanh toán toàn bộ 100% để bộ phận điều hành kịp xuất vé và gửi danh sách bảo hiểm du lịch.'}
                 </span>
               </div>
             )}
