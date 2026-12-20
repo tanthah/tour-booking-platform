@@ -4,6 +4,8 @@ node_modules/
 docs/
 .postman/
 postman/
+backend/src/infrastructure/database/seeds/
+
 skills-lock.json
 rangbuoc.txt
 

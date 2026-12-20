@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Users, RefreshCw, AlertCircle } from 'lucide-react';
+import { Users, RefreshCw, AlertCircle, CheckSquare, Square } from 'lucide-react';
 import adminEmailsApi from '../api/emails.api';
 import adminToursApi from '../../tours/api/tours.api';
 import adminDeparturesApi from '../../departures/api/departures.api';
@@ -25,14 +25,19 @@ export default function RecipientSelector({
   onManualEmailsChange,
   filterCriteria,
   onFilterCriteriaChange,
-  excludedRefs,
+  excludedRefs = [],
   onExcludedRefsChange,
+  selectionMode = 'all',
+  onSelectionModeChange,
+  selectedRefs = [],
+  onSelectedRefsChange,
   onPreviewSummaryChange,
 }) {
   const [tours, setTours] = useState([]);
   const [departures, setDepartures] = useState([]);
   const [loadingDeps, setLoadingDeps] = useState(false);
 
+  const [onlySelected, setOnlySelected] = useState(false);
   const [previewData, setPreviewData] = useState(null);
   const [previewPage, setPreviewPage] = useState(1);
   const [loadingPreview, setLoadingPreview] = useState(false);
@@ -80,6 +85,9 @@ export default function RecipientSelector({
     };
   }, [sourceType, filterCriteria?.tourId]);
 
+  const effectiveOnlySelected =
+    selectionMode === 'selected' && onlySelected && selectedRefs.length > 0;
+
   const fetchPreview = async (page = 1) => {
     setLoadingPreview(true);
     setPreviewError('');
@@ -89,6 +97,9 @@ export default function RecipientSelector({
         manualEmails,
         filterCriteria,
         excludedRefs,
+        selectionMode,
+        selectedRefs,
+        onlySelected: effectiveOnlySelected,
         page,
         limit: 10,
       });
@@ -125,6 +136,8 @@ export default function RecipientSelector({
   }, [
     sourceType,
     manualEmails,
+    selectionMode,
+    effectiveOnlySelected,
     filterCriteria?.tourId,
     filterCriteria?.departureId,
     filterCriteria?.search,
@@ -132,7 +145,16 @@ export default function RecipientSelector({
     JSON.stringify(filterCriteria?.orderStatuses || []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     JSON.stringify(excludedRefs || []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    JSON.stringify(selectedRefs || []),
   ]);
+
+  const resetSelection = () => {
+    onExcludedRefsChange([]);
+    onSelectionModeChange?.('all');
+    onSelectedRefsChange?.([]);
+    setOnlySelected(false);
+  };
 
   const toggleOrderStatus = (statusVal) => {
     const current = Array.isArray(filterCriteria?.orderStatuses)
@@ -147,12 +169,56 @@ export default function RecipientSelector({
     });
   };
 
-  const toggleExcludeRow = (ref) => {
+  const isRowChecked = (ref) =>
+    selectionMode === 'selected' ? selectedRefs.includes(ref) : !excludedRefs.includes(ref);
+
+  const toggleRow = (ref) => {
+    if (selectionMode === 'selected') {
+      const current = Array.isArray(selectedRefs) ? selectedRefs : [];
+      const next = current.includes(ref)
+        ? current.filter((item) => item !== ref)
+        : [...current, ref];
+      onSelectedRefsChange?.(next);
+      return;
+    }
+
     const current = Array.isArray(excludedRefs) ? excludedRefs : [];
     const next = current.includes(ref)
       ? current.filter((item) => item !== ref)
       : [...current, ref];
     onExcludedRefsChange(next);
+  };
+
+  const pageRefs = (previewData?.items || []).map((item) => item.ref);
+  const allPageChecked = pageRefs.length > 0 && pageRefs.every((ref) => isRowChecked(ref));
+
+  const toggleCurrentPage = () => {
+    if (pageRefs.length === 0) return;
+    if (selectionMode === 'selected') {
+      const current = Array.isArray(selectedRefs) ? selectedRefs : [];
+      const next = allPageChecked
+        ? current.filter((ref) => !pageRefs.includes(ref))
+        : Array.from(new Set([...current, ...pageRefs]));
+      onSelectedRefsChange?.(next);
+      return;
+    }
+
+    const current = Array.isArray(excludedRefs) ? excludedRefs : [];
+    const next = allPageChecked
+      ? Array.from(new Set([...current, ...pageRefs]))
+      : current.filter((ref) => !pageRefs.includes(ref));
+    onExcludedRefsChange(next);
+  };
+
+  const handleSelectAll = () => {
+    resetSelection();
+  };
+
+  const handleDeselectAll = () => {
+    onSelectionModeChange?.('selected');
+    onSelectedRefsChange?.([]);
+    onExcludedRefsChange([]);
+    setOnlySelected(false);
   };
 
   return (
@@ -181,7 +247,7 @@ export default function RecipientSelector({
             }`}
             onClick={() => {
               onSourceTypeChange(opt.value);
-              onExcludedRefsChange([]);
+              resetSelection();
             }}
           >
             {opt.label}
@@ -210,7 +276,7 @@ export default function RecipientSelector({
         <div className="admin-stack-sm">
           <div>
             <label htmlFor="email-newsletter-search" className="form-label">
-              Lọc nhanh khách đăng ký nhận bản tin (tùy chọn)
+              Tìm kiếm email khách đã đăng ký nhận tin (tùy chọn)
             </label>
             <input
               id="email-newsletter-search"
@@ -218,7 +284,9 @@ export default function RecipientSelector({
               className="form-control"
               value={filterCriteria?.search || ''}
               onChange={(e) => {
-                onExcludedRefsChange([]);
+                if (selectionMode === 'all') {
+                  onExcludedRefsChange([]);
+                }
                 onFilterCriteriaChange({
                   ...filterCriteria,
                   search: e.target.value,
@@ -228,8 +296,9 @@ export default function RecipientSelector({
             />
           </div>
           <div className="admin-cell-sub">
-            Hệ thống tự động lấy toàn bộ email đã đăng ký nhận tin ở trạng thái đang hoạt động
-            và bỏ qua các email nằm trong danh sách chặn/tự hủy.
+            {selectionMode === 'selected'
+              ? 'Đang ở chế độ chọn thủ công: chỉ gửi cho các email bạn tích chọn (có thể tìm nhiều lần để chọn thêm, hoặc bấm "Chọn tất cả").'
+              : 'Mặc định chọn tất cả email đang đăng ký nhận tin (bỏ qua email đã hủy/bị chặn). Bạn có thể bỏ tick từng người hoặc bấm "Bỏ chọn tất cả" để chỉ chọn một số email cụ thể.'}
           </div>
         </div>
       ) : (
@@ -244,7 +313,7 @@ export default function RecipientSelector({
                 className="form-control"
                 value={filterCriteria?.tourId || ''}
                 onChange={(e) => {
-                  onExcludedRefsChange([]);
+                  resetSelection();
                   onFilterCriteriaChange({
                     ...filterCriteria,
                     tourId: e.target.value,
@@ -271,7 +340,7 @@ export default function RecipientSelector({
                 disabled={!filterCriteria?.tourId || loadingDeps}
                 value={filterCriteria?.departureId || ''}
                 onChange={(e) => {
-                  onExcludedRefsChange([]);
+                  resetSelection();
                   onFilterCriteriaChange({
                     ...filterCriteria,
                     departureId: e.target.value,
@@ -327,20 +396,69 @@ export default function RecipientSelector({
             <div className="admin-cell-sub admin-tabular-nums">
               Khớp: <strong>{previewData.totalMatched}</strong> · Sẽ gửi:{' '}
               <strong>{previewData.total}</strong>
-              {previewData.excludedCount > 0 && ` · Đã bỏ tick: ${previewData.excludedCount}`}
+              {selectionMode === 'all' && previewData.excludedCount > 0 && (
+                <> · Đã bỏ tick: {previewData.excludedCount}</>
+              )}
+              {selectionMode === 'selected' && <> · Chế độ chọn thủ công</>}
               {previewData.suppressedCount > 0 &&
                 ` · Bị chặn (Suppression): ${previewData.suppressedCount}`}
               {previewData.invalidCount > 0 && ` · Sai định dạng: ${previewData.invalidCount}`}
             </div>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={loadingPreview}
-              onClick={() => fetchPreview(previewPage)}
-            >
-              <RefreshCw size={14} className={loadingPreview ? 'spinning' : ''} />
-              <span>Làm mới</span>
-            </button>
+
+            <div className="admin-row-gap-sm" style={{ flexWrap: 'wrap' }}>
+              {(previewData.totalMatched > 0 || selectedRefs.length > 0) && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={
+                      loadingPreview ||
+                      (selectionMode === 'all' && excludedRefs.length === 0)
+                    }
+                    onClick={handleSelectAll}
+                  >
+                    <CheckSquare size={14} />
+                    <span>Chọn tất cả</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={
+                      loadingPreview ||
+                      (selectionMode === 'selected' && selectedRefs.length === 0)
+                    }
+                    onClick={handleDeselectAll}
+                  >
+                    <Square size={14} />
+                    <span>Bỏ chọn tất cả</span>
+                  </button>
+                  {selectionMode === 'selected' && selectedRefs.length > 0 && (
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${
+                        effectiveOnlySelected ? 'btn-primary' : 'btn-secondary'
+                      }`}
+                      onClick={() => setOnlySelected((prev) => !prev)}
+                    >
+                      <span>
+                        {effectiveOnlySelected
+                          ? 'Hiện toàn bộ danh sách'
+                          : `Chỉ xem đã chọn (${previewData.total})`}
+                      </span>
+                    </button>
+                  )}
+                </>
+              )}
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={loadingPreview}
+                onClick={() => fetchPreview(previewPage)}
+              >
+                <RefreshCw size={14} className={loadingPreview ? 'spinning' : ''} />
+                <span>Làm mới</span>
+              </button>
+            </div>
           </div>
 
           {previewData.invalidEntries?.length > 0 && (
@@ -352,21 +470,30 @@ export default function RecipientSelector({
             </div>
           )}
 
-          {previewData.items?.length > 0 && (
+          {previewData.items?.length > 0 ? (
             <div className="table-wrapper">
               <table className="admin-table">
                 <thead>
                   <tr>
-                    <th style={{ width: '44px', textAlign: 'center' }}>Gửi</th>
+                    <th style={{ width: '44px', textAlign: 'center' }}>
+                      <input
+                        type="checkbox"
+                        checked={allPageChecked}
+                        aria-label="Chọn tất cả người nhận trên trang này"
+                        title="Chọn / bỏ chọn tất cả trên trang này"
+                        onChange={toggleCurrentPage}
+                      />
+                    </th>
                     <th>Email</th>
                     <th>Họ tên</th>
                     {sourceType === 'departure_filter' && <th>Mã đơn</th>}
+                    {sourceType === 'newsletter_subscribers' && <th>Ngày đăng ký</th>}
                     <th>Loại</th>
                   </tr>
                 </thead>
                 <tbody>
                   {previewData.items.map((item) => {
-                    const isChecked = !excludedRefs.includes(item.ref);
+                    const isChecked = isRowChecked(item.ref);
                     return (
                       <tr key={item.ref}>
                         <td style={{ textAlign: 'center' }}>
@@ -374,13 +501,18 @@ export default function RecipientSelector({
                             type="checkbox"
                             checked={isChecked}
                             aria-label={`Chọn gửi cho ${item.email}`}
-                            onChange={() => toggleExcludeRow(item.ref)}
+                            onChange={() => toggleRow(item.ref)}
                           />
                         </td>
                         <td className="admin-mono">{item.email}</td>
                         <td>{item.fullName || '—'}</td>
                         {sourceType === 'departure_filter' && (
                           <td className="admin-mono">{item.orderCode || '—'}</td>
+                        )}
+                        {sourceType === 'newsletter_subscribers' && (
+                          <td className="admin-tabular-nums">
+                            {formatShortDate(item.subscribedAt) || '—'}
+                          </td>
                         )}
                         <td>
                           <StatusBadge status={item.role} statusMap={RECIPIENT_ROLE_MAP} />
@@ -390,6 +522,12 @@ export default function RecipientSelector({
                   })}
                 </tbody>
               </table>
+            </div>
+          ) : (
+            <div className="admin-subcard admin-cell-sub" style={{ textAlign: 'center' }}>
+              {sourceType === 'newsletter_subscribers'
+                ? 'Không tìm thấy email đăng ký nhận tin nào đang hoạt động phù hợp.'
+                : 'Không có người nhận nào khớp bộ lọc hiện tại.'}
             </div>
           )}
 

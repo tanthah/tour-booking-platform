@@ -1,9 +1,11 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const { EmailCampaign } = require('../../../modules/emails/models/emailCampaign.model');
+const { NewsletterSubscriber } = require('../../../modules/emails/models/newsletterSubscriber.model');
 const EmailDeliveryLog = require('../../mailer/models/email-delivery-log.model');
 const mailCore = require('../../mailer/mail-core.service');
 const { getBrandSettings } = require('../../mailer/email-brand.helper');
+const { FRONTEND_URL } = require('../../../config/app.config');
 const {
   buildCampaignRenderedEmail,
 } = require('../../../modules/emails/services/email-campaign.service');
@@ -162,6 +164,29 @@ async function processCampaign(campaign) {
   }
 
   const brand = await getBrandSettings();
+
+  // Tự động gắn liên kết hủy đăng ký cho chiến dịch gửi khách đăng ký nhận bản tin
+  const unsubscribeUrlByEmail = new Map();
+  if (campaign.sourceType === 'newsletter_subscribers') {
+    const rawBase = String(process.env.BACKEND_URL || FRONTEND_URL || '')
+      .trim()
+      .replace(/\/$/, '');
+    if (rawBase) {
+      const emails = claimedLogs.map((l) => String(l.recipientEmail || '').trim().toLowerCase());
+      const subs = await NewsletterSubscriber.find({ email: { $in: emails } })
+        .select('email unsubscribeToken')
+        .lean();
+      for (const sub of subs) {
+        if (sub.email && sub.unsubscribeToken) {
+          unsubscribeUrlByEmail.set(
+            String(sub.email).toLowerCase(),
+            `${rawBase}/api/v1/customer/newsletter/unsubscribe?token=${encodeURIComponent(sub.unsubscribeToken)}`
+          );
+        }
+      }
+    }
+  }
+
   const entries = claimedLogs.map((log) => {
     const vars =
       log.recipientRef && typeof log.recipientRef === 'object'
@@ -175,6 +200,7 @@ async function processCampaign(campaign) {
       ctaUrl: campaign.ctaUrl,
       variables: vars,
       brand,
+      unsubscribeUrl: unsubscribeUrlByEmail.get(String(log.recipientEmail || '').toLowerCase()) || '',
     });
     return {
       to: log.recipientEmail,

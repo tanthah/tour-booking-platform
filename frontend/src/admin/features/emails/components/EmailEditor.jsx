@@ -15,6 +15,15 @@ export default function EmailEditor({
   const bodyRef = useRef(null);
   const subjectRef = useRef(null);
   const allowedTags = MERGE_TAGS_BY_SOURCE[sourceType] || MERGE_TAGS_BY_SOURCE.manual;
+  const compatiblePresets = EMAIL_PRESETS.filter(
+    (preset) => !Array.isArray(preset.sourceTypes) || preset.sourceTypes.includes(sourceType)
+  );
+  const titlePlaceholder =
+    sourceType === 'newsletter_subscribers'
+      ? 'VD: Gửi mã giảm giá Hè 2026 / Tour mới cho khách đăng ký nhận tin'
+      : sourceType === 'departure_filter'
+        ? 'VD: Thông báo giờ tập trung đoàn Đà Nẵng 25/05'
+        : 'VD: Gửi thông tin tour mới cho khách hàng';
 
   const insertAtCursor = (field, snippet) => {
     const el = field === 'subject' ? subjectRef.current : bodyRef.current;
@@ -72,12 +81,12 @@ export default function EmailEditor({
             style={{ width: 'auto', minWidth: '210px' }}
             value=""
             onChange={(e) => {
-              const preset = EMAIL_PRESETS.find((p) => p.id === e.target.value);
+              const preset = compatiblePresets.find((p) => p.id === e.target.value);
               if (preset) onApplyPreset(preset);
             }}
           >
             <option value="">-- Chọn mẫu khởi đầu --</option>
-            {EMAIL_PRESETS.map((p) => (
+            {compatiblePresets.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.label}
               </option>
@@ -98,7 +107,7 @@ export default function EmailEditor({
             maxLength={160}
             value={form.title}
             onChange={(e) => onChange({ title: e.target.value })}
-            placeholder="VD: Thông báo giờ tập trung đoàn Đà Nẵng 25/05"
+            placeholder={titlePlaceholder}
           />
         </div>
 

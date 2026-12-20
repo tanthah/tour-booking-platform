@@ -9,6 +9,7 @@ export default function CampaignConfirmModal({
   title,
   subject,
   sourceType,
+  selectionMode = 'all',
   recipientTotal,
   quota,
   hasBulkPermission,
@@ -62,7 +63,9 @@ export default function CampaignConfirmModal({
               {sourceType === 'departure_filter'
                 ? 'Khách theo Tour / Đợt khởi hành'
                 : sourceType === 'newsletter_subscribers'
-                  ? 'Khách đăng ký nhận tin (Footer)'
+                  ? selectionMode === 'selected'
+                    ? 'Khách đăng ký nhận tin (đã chọn thủ công)'
+                    : 'Khách đăng ký nhận tin (tất cả đang hoạt động)'
                   : 'Danh sách email nhập thủ công'}
             </strong>
           </div>

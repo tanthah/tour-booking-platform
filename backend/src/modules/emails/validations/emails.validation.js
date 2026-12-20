@@ -5,6 +5,22 @@ const previewRecipientsValidation = [
   body('sourceType')
     .isIn(EMAIL_SOURCE_TYPES)
     .withMessage('Nguồn người nhận không hợp lệ (manual, departure_filter hoặc newsletter_subscribers).'),
+  body('selectionMode')
+    .optional()
+    .isIn(['all', 'selected'])
+    .withMessage('Chế độ chọn người nhận không hợp lệ (all hoặc selected).'),
+  body('selectedRefs')
+    .optional()
+    .isArray({ max: 2000 })
+    .withMessage('Danh sách người nhận được chọn không hợp lệ.'),
+  body('excludedRefs')
+    .optional()
+    .isArray({ max: 2000 })
+    .withMessage('Danh sách người nhận loại trừ không hợp lệ.'),
+  body('onlySelected')
+    .optional()
+    .isBoolean()
+    .withMessage('Giá trị lọc chỉ xem người đã chọn không hợp lệ.'),
   body('page').optional().isInt({ min: 1 }).withMessage('Trang không hợp lệ.'),
   body('limit').optional().isInt({ min: 1, max: 100 }).withMessage('Giới hạn trang từ 1 đến 100.'),
 ];
@@ -60,6 +76,18 @@ const createCampaignValidation = [
   body('sourceType')
     .isIn(EMAIL_SOURCE_TYPES)
     .withMessage('Nguồn người nhận không hợp lệ (manual, departure_filter hoặc newsletter_subscribers).'),
+  body('selectionMode')
+    .optional()
+    .isIn(['all', 'selected'])
+    .withMessage('Chế độ chọn người nhận không hợp lệ (all hoặc selected).'),
+  body('selectedRefs')
+    .optional()
+    .isArray({ max: 2000 })
+    .withMessage('Danh sách người nhận được chọn không hợp lệ.'),
+  body('excludedRefs')
+    .optional()
+    .isArray({ max: 2000 })
+    .withMessage('Danh sách người nhận loại trừ không hợp lệ.'),
   body('subject')
     .trim()
     .notEmpty()
