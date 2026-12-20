@@ -60,6 +60,8 @@ export default function EmailManagementPage() {
     search: '',
   });
   const [excludedRefs, setExcludedRefs] = useState([]);
+  const [selectionMode, setSelectionMode] = useState('all'); // 'all' | 'selected'
+  const [selectedRefs, setSelectedRefs] = useState([]);
   const [recipientSummary, setRecipientSummary] = useState(null);
   const [form, setForm] = useState(createInitialForm);
 
@@ -104,6 +106,23 @@ export default function EmailManagementPage() {
     setShowConfirm(true);
   };
 
+  const handleComposeForSubscribers = ({ mode = 'all', emails = [] } = {}) => {
+    setSourceType('newsletter_subscribers');
+    setFilterCriteria((prev) => ({ ...prev, search: '' }));
+    setExcludedRefs([]);
+    if (mode === 'selected') {
+      const uniqueEmails = Array.from(
+        new Set(emails.map((e) => String(e || '').trim().toLowerCase()).filter(Boolean))
+      );
+      setSelectionMode('selected');
+      setSelectedRefs(uniqueEmails);
+    } else {
+      setSelectionMode('all');
+      setSelectedRefs([]);
+    }
+    setActiveTab('compose');
+  };
+
   const handleCreateCampaign = async () => {
     setSubmitting(true);
     try {
@@ -113,6 +132,8 @@ export default function EmailManagementPage() {
         manualEmails,
         filterCriteria,
         excludedRefs,
+        selectionMode,
+        selectedRefs,
         subject: form.subject.trim(),
         bodySource: form.bodySource,
         themeColor: form.themeColor,
@@ -132,6 +153,8 @@ export default function EmailManagementPage() {
       setForm(createInitialForm());
       setManualEmails('');
       setExcludedRefs([]);
+      setSelectionMode('all');
+      setSelectedRefs([]);
       setRecipientSummary(null);
       setActiveTab('campaigns');
       setRefreshSignal((n) => n + 1);
@@ -189,7 +212,7 @@ export default function EmailManagementPage() {
     <div className="admin-stack-lg">
       <AdminPageHeader
         title="Quản lý Email"
-        subtitle="Soạn thảo, xem trước và gửi thông báo vận hành qua email, theo dõi tiến độ chiến dịch và nhật ký gửi toàn hệ thống."
+        subtitle="Soạn thảo, xem trước và gửi thông báo vận hành, giới thiệu tour mới hoặc mã giảm giá; quản lý danh sách đăng ký nhận tin và nhật ký gửi."
       />
 
       <AdminSummaryCards items={summaryCards} columns={4} loading={loadingQuota} />
@@ -254,6 +277,10 @@ export default function EmailManagementPage() {
               onFilterCriteriaChange={setFilterCriteria}
               excludedRefs={excludedRefs}
               onExcludedRefsChange={setExcludedRefs}
+              selectionMode={selectionMode}
+              onSelectionModeChange={setSelectionMode}
+              selectedRefs={selectedRefs}
+              onSelectedRefsChange={setSelectedRefs}
               onPreviewSummaryChange={setRecipientSummary}
             />
 
@@ -290,7 +317,11 @@ export default function EmailManagementPage() {
       {activeTab === 'logs' && <DeliveryLogsTab refreshSignal={refreshSignal} />}
 
       {activeTab === 'subscribers' && (
-        <NewsletterSubscribersTab refreshSignal={refreshSignal} />
+        <NewsletterSubscribersTab
+          refreshSignal={refreshSignal}
+          canSendManual={canSendManual}
+          onComposeForSubscribers={handleComposeForSubscribers}
+        />
       )}
 
       <CampaignConfirmModal
@@ -301,6 +332,7 @@ export default function EmailManagementPage() {
         title={form.title.trim()}
         subject={form.subject.trim()}
         sourceType={sourceType}
+        selectionMode={selectionMode}
         recipientTotal={recipientSummary?.total || 0}
         quota={quota}
         hasBulkPermission={hasBulkPermission}

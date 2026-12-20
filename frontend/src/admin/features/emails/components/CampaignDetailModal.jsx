@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import adminEmailsApi from '../api/emails.api';
 import { AdminModal, AdminDataTable, StatusBadge } from '../../../shared/components';
-import { CAMPAIGN_STATUS_MAP, DELIVERY_LOG_STATUS_MAP } from '../constants/emailsConstants';
+import {
+  CAMPAIGN_STATUS_MAP,
+  DELIVERY_LOG_STATUS_MAP,
+  EMAIL_SOURCE_BADGE_MAP,
+} from '../constants/emailsConstants';
 import { parseAdminError } from '../../../shared/lib/error-handler';
 
 function formatDateTime(val) {
@@ -104,7 +108,12 @@ export default function CampaignDetailModal({ campaignId, onClose }) {
         {campaign && (
           <div className="admin-subcard admin-stack-sm">
             <div className="admin-row-between" style={{ flexWrap: 'wrap', gap: '8px' }}>
-              <StatusBadge status={campaign.status} statusMap={CAMPAIGN_STATUS_MAP} />
+              <div className="admin-row-gap-sm" style={{ flexWrap: 'wrap' }}>
+                <StatusBadge status={campaign.status} statusMap={CAMPAIGN_STATUS_MAP} />
+                {campaign.sourceType && (
+                  <StatusBadge status={campaign.sourceType} statusMap={EMAIL_SOURCE_BADGE_MAP} />
+                )}
+              </div>
               <div className="admin-cell-sub admin-tabular-nums">
                 Tạo lúc: {formatDateTime(campaign.createdAt)} · Người tạo:{' '}
                 <strong>{campaign.createdBy?.full_name || '—'}</strong>

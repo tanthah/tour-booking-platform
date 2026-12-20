@@ -27,6 +27,11 @@ export default function EmailPreviewPane({
     }
   }, [defaultTestEmail, testEmail]);
 
+  const cleanCtaLabel = String(form.ctaLabel || '').trim();
+  const cleanCtaUrl = String(form.ctaUrl || '').trim();
+  const hasIncompleteCta =
+    (Boolean(cleanCtaLabel) && !cleanCtaUrl) || (!cleanCtaLabel && Boolean(cleanCtaUrl));
+
   useEffect(() => {
     let active = true;
     const hasContent = Boolean(form.subject.trim() || form.bodySource.trim());
@@ -40,13 +45,16 @@ export default function EmailPreviewPane({
       setLoadingPreview(true);
       setPreviewError('');
       try {
+        // Chỉ đính kèm nút CTA vào bản xem trước khi đã nhập đủ cả nhãn và đường dẫn hợp lệ
+        const previewCtaLabel = hasIncompleteCta ? '' : cleanCtaLabel;
+        const previewCtaUrl = hasIncompleteCta ? '' : cleanCtaUrl;
         const res = await adminEmailsApi.previewRender({
           sourceType,
           subject: form.subject,
           bodySource: form.bodySource,
           themeColor: form.themeColor,
-          ctaLabel: form.ctaLabel,
-          ctaUrl: form.ctaUrl,
+          ctaLabel: previewCtaLabel,
+          ctaUrl: previewCtaUrl,
         });
         if (!active) return;
         setPreview({
@@ -70,14 +78,19 @@ export default function EmailPreviewPane({
     form.subject,
     form.bodySource,
     form.themeColor,
-    form.ctaLabel,
-    form.ctaUrl,
+    cleanCtaLabel,
+    cleanCtaUrl,
+    hasIncompleteCta,
   ]);
 
   const handleSendTest = async () => {
     setTestError('');
     if (!form.subject.trim() || !form.bodySource.trim()) {
       setTestError('Vui lòng nhập tiêu đề và nội dung email trước khi gửi thử.');
+      return;
+    }
+    if (hasIncompleteCta) {
+      setTestError('Vui lòng nhập đầy đủ cả nhãn nút và đường dẫn CTA (hoặc để trống cả hai).');
       return;
     }
     setSendingTest(true);
@@ -105,6 +118,7 @@ export default function EmailPreviewPane({
     Boolean(form.subject.trim()) &&
     Boolean(form.bodySource.trim()) &&
     recipientTotal > 0 &&
+    !hasIncompleteCta &&
     !previewError &&
     quota?.canSendBulk !== false;
 
@@ -140,6 +154,16 @@ export default function EmailPreviewPane({
         <div className="admin-danger-box admin-row-gap-sm" style={{ fontSize: '0.85rem' }}>
           <AlertTriangle size={16} />
           <span>{previewError}</span>
+        </div>
+      )}
+
+      {hasIncompleteCta && (
+        <div className="admin-warning-box admin-row-gap-sm" style={{ fontSize: '0.85rem' }}>
+          <AlertTriangle size={16} />
+          <span>
+            Nút CTA đang thiếu {cleanCtaLabel ? 'đường dẫn (https://...)' : 'nhãn nút'}. Hãy nhập
+            đủ cả hai hoặc xóa trống nếu không dùng nút CTA.
+          </span>
         </div>
       )}
 

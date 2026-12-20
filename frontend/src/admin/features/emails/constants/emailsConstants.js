@@ -1,8 +1,14 @@
 export const EMAIL_SOURCE_OPTIONS = [
   { value: 'manual', label: 'Nhập email thủ công' },
   { value: 'departure_filter', label: 'Khách theo Tour / Đợt khởi hành' },
-  { value: 'newsletter_subscribers', label: 'Khách đăng ký nhận tin (Footer)' },
+  { value: 'newsletter_subscribers', label: 'Khách đăng ký nhận tin' },
 ];
+
+export const EMAIL_SOURCE_BADGE_MAP = {
+  manual: { label: 'Nhập thủ công', tone: 'neutral' },
+  departure_filter: { label: 'Theo Tour / Đợt', tone: 'primary' },
+  newsletter_subscribers: { label: 'Đăng ký nhận tin', tone: 'success' },
+};
 
 export const ORDER_STATUS_OPTIONS = [
   { value: 'PENDING_PAYMENT', label: 'Chờ thanh toán' },
@@ -38,6 +44,7 @@ export const EMAIL_PRESETS = [
   {
     id: 'blank',
     label: 'Trống (tự soạn)',
+    sourceTypes: ['manual', 'departure_filter', 'newsletter_subscribers'],
     themeColor: '#ea580c',
     subject: '',
     bodySource: '',
@@ -45,8 +52,31 @@ export const EMAIL_PRESETS = [
     ctaUrl: '',
   },
   {
+    id: 'new_tour_promo',
+    label: 'Giới thiệu Tour mới / Ưu đãi nổi bật',
+    sourceTypes: ['newsletter_subscribers', 'manual', 'departure_filter'],
+    themeColor: '#ea580c',
+    subject: 'Khám phá tour mới nổi bật & lịch khởi hành mới nhất từ TourGo',
+    bodySource:
+      'Xin chào **{{fullName|Bạn}}**,\n\nTourGo vừa mở bán các hành trình mới hấp dẫn với lịch khởi hành linh hoạt và nhiều ưu đãi dành riêng cho khách đăng ký nhận tin:\n\n- **Tên tour nổi bật:** [Nhập tên tour mới]\n- **Thời lượng & lịch khởi hành:** [VD: 3N2Đ — Khởi hành thứ 6 hằng tuần]\n- **Giá ưu đãi mở bán:** [VD: Chỉ từ 3.990.000 đ/khách]\n\nSố lượng chỗ ưu đãi có hạn. Hãy khám phá chi tiết lịch trình và giữ chỗ sớm cùng TourGo!',
+    ctaLabel: 'Khám phá tour mới',
+    ctaUrl: '',
+  },
+  {
+    id: 'coupon_promo',
+    label: 'Gửi Mã giảm giá / Khuyến mãi',
+    sourceTypes: ['newsletter_subscribers', 'manual', 'departure_filter'],
+    themeColor: '#ea580c',
+    subject: '[Ưu đãi TourGo] Tặng bạn mã giảm giá cho chuyến du lịch sắp tới',
+    bodySource:
+      'Xin chào **{{fullName|Bạn}}**,\n\nCảm ơn bạn đã quan tâm và đăng ký nhận tin từ TourGo. Chúng tôi gửi tặng bạn ưu đãi đặc biệt cho đợt đặt tour sắp tới:\n\n- **Mã giảm giá:** **[NHẬP_MÃ_GIẢM_GIÁ]**\n- **Mức ưu đãi:** [VD: Giảm 10% tối đa 500.000 đ]\n- **Điều kiện áp dụng:** [VD: Áp dụng cho đơn từ 3.000.000 đ]\n- **Thời hạn sử dụng:** [VD: Đến hết ngày 31/12/2026]\n\nChỉ cần nhập mã ở bước thanh toán để nhận ưu đãi ngay. Chúc bạn sớm có một hành trình thật trọn vẹn!',
+    ctaLabel: 'Xem ưu đãi & đặt tour',
+    ctaUrl: '',
+  },
+  {
     id: 'departure_notice',
     label: 'Thông báo vận hành đoàn',
+    sourceTypes: ['departure_filter'],
     themeColor: '#0284c7',
     subject: 'Thông tin tập trung chuyến đi {{tourName}} ({{departureDate}})',
     bodySource:
@@ -57,6 +87,7 @@ export const EMAIL_PRESETS = [
   {
     id: 'incident_reschedule',
     label: 'Thông báo sự cố / Dời lịch',
+    sourceTypes: ['departure_filter'],
     themeColor: '#d97706',
     subject: '[Quan trọng] Cập nhật lịch khởi hành tour {{tourName}}',
     bodySource:

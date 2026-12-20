@@ -7,6 +7,7 @@ const { getBrandSettings } = require('../../../infrastructure/mailer/email-brand
 const {
   renderEmailLayout,
   sanitizeHref,
+  escapeHtml,
 } = require('../../../infrastructure/mailer/templates/email-layout.template');
 const {
   validateMergeTags,
@@ -57,6 +58,7 @@ function buildCampaignRenderedEmail({
   ctaUrl = '',
   variables = {},
   brand = null,
+  unsubscribeUrl = '',
 }) {
   const safeColor = normalizeThemeColor(themeColor);
   const renderedSubject = mailCore.sanitizeSubject(interpolatePlainText(subject, variables));
@@ -80,9 +82,19 @@ function buildCampaignRenderedEmail({
     });
   }
 
+  const safeUnsubscribeUrl = sanitizeHref(unsubscribeUrl);
+  if (safeUnsubscribeUrl) {
+    blocks.push({
+      type: 'richText',
+      html: `<p style="margin:12px 0 0;font-size:12px;color:#64748b;">Bạn nhận được email này vì đã đăng ký nhận tin khuyến mãi từ TourGo. Nếu không muốn tiếp tục nhận bản tin, bạn có thể <a href="${escapeHtml(safeUnsubscribeUrl)}" style="color:#ea580c;text-decoration:underline;">hủy đăng ký tại đây</a>.</p>`,
+      text: `Hủy đăng ký nhận bản tin: ${safeUnsubscribeUrl}`,
+    });
+  }
+
   const layout = renderEmailLayout({
     title: renderedSubject || 'Thông báo từ TourGo',
     badge: 'Thông báo từ TourGo',
+    hideGreeting: true,
     themeColor: safeColor,
     blocks,
     preheader: renderedSubject || 'Thông báo mới từ TourGo',
@@ -139,6 +151,9 @@ async function previewRecipients({
   manualEmails = '',
   filterCriteria = {},
   excludedRefs = [],
+  selectionMode = 'all',
+  selectedRefs = [],
+  onlySelected = false,
   page = 1,
   limit = 20,
 } = {}) {
@@ -147,13 +162,17 @@ async function previewRecipients({
     manualEmails,
     filterCriteria,
     excludedRefs,
-    includeExcluded: true,
+    selectionMode,
+    selectedRefs,
+    includeExcluded: !onlySelected,
+    respectSearchForSelected: Boolean(onlySelected),
   });
 
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10) || 20));
   const start = (pageNum - 1) * limitNum;
   const pagedItems = result.items.slice(start, start + limitNum);
+  const listTotal = result.items.length;
 
   return {
     total: result.total,
@@ -166,8 +185,8 @@ async function previewRecipients({
     pagination: {
       page: pageNum,
       limit: limitNum,
-      total: result.totalMatched,
-      totalPages: Math.max(1, Math.ceil(result.totalMatched / limitNum)),
+      total: listTotal,
+      totalPages: Math.max(1, Math.ceil(listTotal / limitNum)),
     },
   };
 }
@@ -287,6 +306,8 @@ async function createCampaign({ actor, payload, ip = '', userAgent = '' }) {
     manualEmails = '',
     filterCriteria = {},
     excludedRefs = [],
+    selectionMode = 'all',
+    selectedRefs = [],
     subject = '',
     bodySource = '',
     themeColor = '#ea580c',
@@ -295,6 +316,13 @@ async function createCampaign({ actor, payload, ip = '', userAgent = '' }) {
     replyTo = '',
     idempotencyKey = '',
   } = payload || {};
+
+  const normalizedSelectionMode = selectionMode === 'selected' ? 'selected' : 'all';
+  const normalizedSelectedRefs = Array.isArray(selectedRefs)
+    ? Array.from(
+        new Set(selectedRefs.map((r) => String(r || '').trim().toLowerCase()).filter(Boolean))
+      )
+    : [];
 
   const cleanTitle = String(title || '').trim();
   if (!cleanTitle) {
@@ -330,7 +358,10 @@ async function createCampaign({ actor, payload, ip = '', userAgent = '' }) {
     manualEmails,
     filterCriteria,
     excludedRefs,
+    selectionMode: normalizedSelectionMode,
+    selectedRefs: normalizedSelectedRefs,
     includeExcluded: false,
+    respectSearchForSelected: false,
   });
 
   if (resolved.total === 0) {
@@ -393,13 +424,23 @@ async function createCampaign({ actor, payload, ip = '', userAgent = '' }) {
             orderStatuses: Array.isArray(filterCriteria?.orderStatuses)
               ? filterCriteria.orderStatuses
               : [],
+            selectionMode: normalizedSelectionMode,
+            ...(normalizedSelectionMode === 'selected' ? { selectedCount: resolved.total } : {}),
           }
         : sourceType === 'newsletter_subscribers'
           ? {
-              subscriberSearch: String(filterCriteria?.search || '').trim(),
+              subscriberSearch:
+                normalizedSelectionMode === 'selected'
+                  ? ''
+                  : String(filterCriteria?.search || '').trim(),
               subscriberCount: resolved.total,
+              selectionMode: normalizedSelectionMode,
+              ...(normalizedSelectionMode === 'selected' ? { selectedCount: resolved.total } : {}),
             }
-          : { manualCount: resolved.total },
+          : {
+              manualCount: resolved.total,
+              selectionMode: normalizedSelectionMode,
+            },
     excludedRefs: Array.isArray(excludedRefs)
       ? excludedRefs.map((r) => String(r || '').trim().toLowerCase()).filter(Boolean)
       : [],

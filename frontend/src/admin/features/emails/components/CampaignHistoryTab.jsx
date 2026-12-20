@@ -9,7 +9,7 @@ import {
   Can,
 } from '../../../shared/components';
 import { PERMISSIONS } from '../../../shared/constants/permission-keys';
-import { CAMPAIGN_STATUS_MAP } from '../constants/emailsConstants';
+import { CAMPAIGN_STATUS_MAP, EMAIL_SOURCE_BADGE_MAP } from '../constants/emailsConstants';
 import { parseAdminError } from '../../../shared/lib/error-handler';
 import { useAdminFeedback } from '../../../shared/hooks/useAdminFeedback';
 import CampaignDetailModal from './CampaignDetailModal';
@@ -103,6 +103,14 @@ export default function CampaignHistoryTab({ refreshSignal = 0, onQuotaChanged }
           <div style={{ fontWeight: 600 }}>{row.title}</div>
           <div className="admin-cell-sub">{row.subject}</div>
         </div>
+      ),
+    },
+    {
+      key: 'sourceType',
+      title: 'Nguồn nhận',
+      width: '165px',
+      render: (row) => (
+        <StatusBadge status={row.sourceType} statusMap={EMAIL_SOURCE_BADGE_MAP} />
       ),
     },
     {

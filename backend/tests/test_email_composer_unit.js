@@ -7,6 +7,7 @@ const {
 const {
   parseManualEmails,
   deduplicateOrderRecipients,
+  applyRecipientSelection,
 } = require('../src/modules/emails/services/email-recipient.service');
 const {
   buildCampaignRenderedEmail,
@@ -111,6 +112,10 @@ async function run() {
   assert.ok(fullWithBrand.html.includes('0912.345.678'));
   assert.ok(fullWithBrand.html.includes('cskh@tourgo.vn'));
   assert.ok(fullWithBrand.html.includes('Quận 1, TP.HCM'));
+  assert.ok(
+    !fullWithBrand.html.includes('Xin chào bạn,'),
+    'Campaign email layout must not inject a duplicate generic greeting'
+  );
   console.log('PASS [4]: Full campaign layout render verified');
 
   // 6. Manual email parsing
@@ -165,6 +170,57 @@ async function run() {
   assert.strictEqual(passenger.orderCode, '', 'Companion must have empty orderCode');
   assert.strictEqual(passenger.phone, undefined);
   console.log('PASS [6]: X8-A recipient dedupe & PII stripping verified');
+
+  // 8. Recipient selection modes (`all` vs `selected`) & suppression filtering
+  const sampleSubscribers = [
+    { ref: 'a@tourgo.vn', email: 'a@tourgo.vn', fullName: 'An', role: 'subscriber' },
+    { ref: 'b@tourgo.vn', email: 'b@tourgo.vn', fullName: 'Bình', role: 'subscriber' },
+    { ref: 'c@tourgo.vn', email: 'c@tourgo.vn', fullName: 'Chi', role: 'subscriber' },
+    { ref: 'blocked@tourgo.vn', email: 'blocked@tourgo.vn', fullName: 'Chặn', role: 'subscriber' },
+  ];
+  const suppressedSet = new Set(['blocked@tourgo.vn']);
+
+  const selAll = applyRecipientSelection(sampleSubscribers, {
+    suppressedSet,
+    excludedSet: new Set(['b@tourgo.vn']),
+    selectionMode: 'all',
+    includeExcluded: true,
+  });
+  assert.strictEqual(selAll.total, 2);
+  assert.strictEqual(selAll.totalMatched, 3);
+  assert.strictEqual(selAll.excludedCount, 1);
+  assert.strictEqual(selAll.suppressedCount, 1);
+
+  const selPicked = applyRecipientSelection(sampleSubscribers, {
+    suppressedSet,
+    selectedSet: new Set(['c@tourgo.vn', 'blocked@tourgo.vn']),
+    selectionMode: 'selected',
+    includeExcluded: false,
+  });
+  assert.strictEqual(selPicked.total, 1);
+  assert.strictEqual(selPicked.activeItems.length, 1);
+  assert.strictEqual(selPicked.activeItems[0].email, 'c@tourgo.vn');
+  assert.strictEqual(selPicked.suppressedCount, 1);
+  console.log('PASS [7]: Recipient selectionMode (all & selected) verified');
+
+  // 9. Newsletter campaign unsubscribe link rendering & protocol safety
+  const withUnsub = buildCampaignRenderedEmail({
+    subject: 'Ưu đãi tour mới',
+    bodySource: 'Xin chào **{{fullName|Bạn}}**',
+    variables: { fullName: 'Minh' },
+    unsubscribeUrl: 'https://api.tourgo.vn/api/v1/customer/newsletter/unsubscribe?token=abc123',
+  });
+  assert.ok(withUnsub.html.includes('hủy đăng ký tại đây'));
+  assert.ok(withUnsub.html.includes('token=abc123'));
+  assert.ok(withUnsub.text.includes('token=abc123'));
+
+  const badUnsub = buildCampaignRenderedEmail({
+    subject: 'Ưu đãi tour mới',
+    bodySource: 'Nội dung',
+    unsubscribeUrl: 'javascript:alert(1)',
+  });
+  assert.ok(!badUnsub.html.includes('javascript:'), 'Must strip unsafe unsubscribeUrl');
+  console.log('PASS [8]: Newsletter unsubscribe footer rendering & sanitization verified');
 
   console.log('✅ All Email Composer unit tests passed!');
 }

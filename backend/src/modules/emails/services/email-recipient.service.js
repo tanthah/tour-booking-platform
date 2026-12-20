@@ -175,24 +175,90 @@ function deduplicateOrderRecipients(orders = [], departureMap = new Map()) {
 }
 
 /**
- * Truy vấn & chuẩn hóa danh sách người nhận từ nguồn `manual` hoặc `departure_filter`.
- * Đã loại bỏ các địa chỉ trong `EmailSuppression` và các `excludedRefs` được chọn bỏ qua.
+ * Lọc danh sách người nhận theo danh sách chặn (Suppression) và chế độ chọn (`all` | `selected`).
+ */
+function applyRecipientSelection(
+  validRecipients = [],
+  {
+    suppressedSet = new Set(),
+    excludedSet = new Set(),
+    selectedSet = new Set(),
+    selectionMode = 'all',
+    includeExcluded = false,
+  } = {}
+) {
+  const mode = selectionMode === 'selected' ? 'selected' : 'all';
+  let suppressedCount = 0;
+  let excludedCount = 0;
+  const activeItems = [];
+  const allItems = [];
+
+  for (const recipient of validRecipients) {
+    if (suppressedSet.has(recipient.email)) {
+      suppressedCount += 1;
+      continue;
+    }
+
+    const isSelected =
+      mode === 'selected' ? selectedSet.has(recipient.ref) : !excludedSet.has(recipient.ref);
+
+    if (!isSelected) {
+      excludedCount += 1;
+      if (includeExcluded) {
+        allItems.push({ ...recipient, excluded: true, selected: false });
+      }
+      continue;
+    }
+
+    const entry = includeExcluded
+      ? { ...recipient, excluded: false, selected: true }
+      : recipient;
+    activeItems.push(entry);
+    allItems.push(entry);
+  }
+
+  return {
+    total: activeItems.length,
+    totalMatched: allItems.length,
+    excludedCount,
+    suppressedCount,
+    activeItems,
+    allItems,
+  };
+}
+
+/**
+ * Truy vấn & chuẩn hóa danh sách người nhận từ nguồn `manual`, `departure_filter` hoặc `newsletter_subscribers`.
+ * Hỗ trợ 2 chế độ chọn:
+ * - `all` (mặc định): chọn toàn bộ danh sách khớp trừ `excludedRefs`.
+ * - `selected`: chỉ gửi cho các địa chỉ nằm trong `selectedRefs`.
+ * Đã loại bỏ các địa chỉ trong `EmailSuppression`.
  */
 async function resolveRecipients({
   sourceType = 'manual',
   manualEmails = '',
   filterCriteria = {},
   excludedRefs = [],
+  selectionMode = 'all',
+  selectedRefs = [],
   includeExcluded = false,
+  respectSearchForSelected = false,
 } = {}) {
+  const normalizedSelectionMode = selectionMode === 'selected' ? 'selected' : 'all';
   const excludedSet = new Set(
     (Array.isArray(excludedRefs) ? excludedRefs : [])
+      .map((r) => String(r || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+  const selectedSet = new Set(
+    (Array.isArray(selectedRefs) ? selectedRefs : [])
       .map((r) => String(r || '').trim().toLowerCase())
       .filter(Boolean)
   );
 
   let validRecipients = [];
   let invalidEntries = [];
+  let newsletterSearchUsed = false;
 
   if (sourceType === 'manual') {
     const parsed = parseManualEmails(manualEmails);
@@ -217,6 +283,7 @@ async function resolveRecipients({
     } else {
       return {
         total: 0,
+        totalMatched: 0,
         excludedCount: 0,
         suppressedCount: 0,
         invalidCount: 0,
@@ -257,12 +324,31 @@ async function resolveRecipients({
   } else if (sourceType === 'newsletter_subscribers') {
     const query = { status: 'ACTIVE' };
     const safeRegex = buildSafeRegex(filterCriteria?.search, 'i');
-    if (safeRegex) {
+
+    if (normalizedSelectionMode === 'selected' && !includeExcluded) {
+      if (selectedSet.size === 0) {
+        return {
+          total: 0,
+          totalMatched: 0,
+          excludedCount: 0,
+          suppressedCount: 0,
+          invalidCount: 0,
+          invalidEntries: [],
+          items: [],
+        };
+      }
+      query.email = { $in: Array.from(selectedSet) };
+      if (respectSearchForSelected && safeRegex) {
+        query.$or = [{ email: safeRegex }, { fullName: safeRegex }];
+        newsletterSearchUsed = true;
+      }
+    } else if (safeRegex) {
       query.$or = [{ email: safeRegex }, { fullName: safeRegex }];
+      newsletterSearchUsed = true;
     }
 
     const subscribers = await NewsletterSubscriber.find(query)
-      .select('email fullName subscribedAt')
+      .select('email fullName source subscribedAt')
       .sort({ subscribedAt: -1 })
       .lean();
 
@@ -279,6 +365,8 @@ async function resolveRecipients({
         ref: normalized,
         email: normalized,
         fullName: String(sub.fullName || '').trim(),
+        source: String(sub.source || 'footer').trim(),
+        subscribedAt: sub.subscribedAt || null,
         orderCode: '',
         tourName: '',
         departureDate: '',
@@ -293,37 +381,47 @@ async function resolveRecipients({
   }
 
   const suppressedSet = await getSuppressedEmailSet(validRecipients.map((r) => r.email));
-  let suppressedCount = 0;
-  let excludedCount = 0;
-  const activeItems = [];
-  const allItems = [];
+  const selectionResult = applyRecipientSelection(validRecipients, {
+    suppressedSet,
+    excludedSet,
+    selectedSet,
+    selectionMode: normalizedSelectionMode,
+    includeExcluded,
+  });
 
-  for (const recipient of validRecipients) {
-    if (suppressedSet.has(recipient.email)) {
-      suppressedCount += 1;
-      continue;
+  // Khi đang lọc tìm kiếm ở chế độ chọn thủ công (newsletter_subscribers), giữ số tổng `total`
+  // phản ánh đúng toàn bộ email hợp lệ đã được chọn (không bị thu nhỏ theo từ khóa tìm kiếm tạm).
+  let effectiveTotal = selectionResult.total;
+  if (
+    sourceType === 'newsletter_subscribers' &&
+    normalizedSelectionMode === 'selected' &&
+    newsletterSearchUsed
+  ) {
+    if (selectedSet.size === 0) {
+      effectiveTotal = 0;
+    } else {
+      const selectedSubs = await NewsletterSubscriber.find({
+        status: 'ACTIVE',
+        email: { $in: Array.from(selectedSet) },
+      })
+        .select('email')
+        .lean();
+      const selectedEmails = selectedSubs
+        .map((s) => String(s.email || '').trim().toLowerCase())
+        .filter((e) => e && isValidEmailAddress(e));
+      const selectedSuppressed = await getSuppressedEmailSet(selectedEmails);
+      effectiveTotal = selectedEmails.filter((e) => !selectedSuppressed.has(e)).length;
     }
-    const isExcluded = excludedSet.has(recipient.ref);
-    if (isExcluded) {
-      excludedCount += 1;
-      if (includeExcluded) {
-        allItems.push({ ...recipient, excluded: true });
-      }
-      continue;
-    }
-    const entry = includeExcluded ? { ...recipient, excluded: false } : recipient;
-    activeItems.push(entry);
-    allItems.push(entry);
   }
 
   return {
-    total: activeItems.length,
-    totalMatched: allItems.length,
-    excludedCount,
-    suppressedCount,
+    total: effectiveTotal,
+    totalMatched: selectionResult.totalMatched,
+    excludedCount: selectionResult.excludedCount,
+    suppressedCount: selectionResult.suppressedCount,
     invalidCount: invalidEntries.length,
     invalidEntries: invalidEntries.slice(0, 50),
-    items: includeExcluded ? allItems : activeItems,
+    items: includeExcluded ? selectionResult.allItems : selectionResult.activeItems,
   };
 }
 
@@ -332,5 +430,6 @@ module.exports = {
   DEFAULT_ORDER_STATUSES,
   parseManualEmails,
   deduplicateOrderRecipients,
+  applyRecipientSelection,
   resolveRecipients,
 };
