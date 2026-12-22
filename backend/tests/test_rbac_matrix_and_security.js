@@ -1,16 +1,17 @@
 /**
- * Automated Integration Test — Tin tức, Ma trận RBAC 5×6, Bảo mật, IDOR & Hành trình (File 5)
- * Phủ các Test Case: TC-26, TC-30, TC-31, TC-32, TC-33, TC-34, TC-35, TC-47.1, TC-47.2, TC-48.1, TC-48.3, TC-49.1, TC-49.3
- * Ghi chú: TC-47.3 (upload tệp lên Cloudinary) được BỎ QUA / HOÃN sang đợt sau theo yêu cầu người dùng.
- * - Mock hoàn toàn Resend & Cloudinary cleanup (không gọi mạng ngoài)
+ * Automated Integration Test — Tin tức, Ma trận RBAC 5×6, Bảo mật, IDOR, Upload Cloudinary & Hành trình (File 5)
+ * Phủ các Test Case: TC-26, TC-30, TC-31, TC-32, TC-33, TC-34, TC-35, TC-47.1, TC-47.2, TC-47.3, TC-48.1, TC-48.3, TC-49.1, TC-49.3
+ * - Mock Resend; chạy thật upload/cleanup Cloudinary cho TC-47.3 (dọn sạch mọi tài nguyên đã upload ở khối finally)
  * - Cleanup sạch toàn bộ dữ liệu test ở khối finally
  */
+const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
 const assert = require('assert');
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
+const { ensureTourgoTestDir } = require('./setup_tourgo_test');
 
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
@@ -87,6 +88,7 @@ const createdJourneyIds = [];
 const createdAlbumIds = [];
 const createdArticleIds = [];
 const createdContactIds = [];
+const uploadedCloudinaryResources = [];
 let server = null;
 let baseUrl = '';
 
@@ -159,6 +161,72 @@ function httpRequest(method, urlPath, { token = null, body = null } = {}) {
   });
 }
 
+function httpMultipartRequest(method, urlPath, { token = null, fields = {}, files = [] } = {}) {
+  return new Promise((resolve, reject) => {
+    const boundary = `----TourGoTestBoundary${crypto.randomBytes(8).toString('hex')}`;
+    const chunks = [];
+
+    for (const [key, value] of Object.entries(fields)) {
+      chunks.push(
+        Buffer.from(
+          `--${boundary}\r\n` +
+            `Content-Disposition: form-data; name="${key}"\r\n\r\n` +
+            `${String(value)}\r\n`
+        )
+      );
+    }
+
+    for (const f of files) {
+      const fileBuf = Buffer.isBuffer(f.buffer) ? f.buffer : fs.readFileSync(f.filePath);
+      const filename = f.filename || path.basename(f.filePath);
+      const contentType = f.contentType || 'application/octet-stream';
+      chunks.push(
+        Buffer.from(
+          `--${boundary}\r\n` +
+            `Content-Disposition: form-data; name="${f.field}"; filename="${filename}"\r\n` +
+            `Content-Type: ${contentType}\r\n\r\n`
+        )
+      );
+      chunks.push(fileBuf);
+      chunks.push(Buffer.from('\r\n'));
+    }
+
+    chunks.push(Buffer.from(`--${boundary}--\r\n`));
+    const bodyBuf = Buffer.concat(chunks);
+
+    const req = http.request(
+      `${baseUrl}${urlPath}`,
+      {
+        method,
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': `multipart/form-data; boundary=${boundary}`,
+          'Content-Length': bodyBuf.length,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      },
+      (res) => {
+        let raw = '';
+        res.on('data', (chunk) => {
+          raw += chunk;
+        });
+        res.on('end', () => {
+          let json = null;
+          try {
+            json = raw ? JSON.parse(raw) : null;
+          } catch {
+            json = { raw };
+          }
+          resolve({ status: res.statusCode, headers: res.headers, body: json, raw });
+        });
+      }
+    );
+    req.on('error', reject);
+    req.write(bodyBuf);
+    req.end();
+  });
+}
+
 function makeJwt(userId, opts = { expiresIn: '1h' }) {
   return jwt.sign({ id: userId.toString() }, process.env.JWT_SECRET || JWT_SECRET, opts);
 }
@@ -180,8 +248,7 @@ function vnDateOffset(offsetDays, hour = 7) {
 async function runTests() {
   console.log('===================================================================');
   console.log('🚀 FILE 5: KIỂM THỬ TIN TỨC, MA TRẬN RBAC 5×6, BẢO MẬT & HÀNH TRÌNH');
-  console.log('   Phạm vi: TC-26, TC-30..35, TC-47.1..2, TC-48.1/3, TC-49.1/3');
-  console.log('   Hoãn làm sau: TC-47.3 (Upload Cloudinary)');
+  console.log('   Phạm vi: TC-26, TC-30..35, TC-47.1..3 (Cloudinary), TC-48.1/3, TC-49.1/3');
   console.log('===================================================================\n');
 
   await mongoose.connect(MONGO_URI);
@@ -695,9 +762,9 @@ async function runTests() {
     );
 
     // =====================================================================
-    // TC-47.1, TC-47.2, TC-47.3 (SKIP Cloudinary): XSS & NoSQL Injection
+    // TC-47.1, TC-47.2 & TC-47.3: XSS, NoSQL Injection & Upload Cloudinary
     // =====================================================================
-    console.log('\n--- [TC-47.1 & TC-47.2] Bảo mật XSS & NoSQL Injection (Skip TC-47.3 Cloudinary) ---');
+    console.log('\n--- [TC-47.1 -> TC-47.3] Bảo mật XSS, NoSQL Injection & Upload Cloudinary ---');
     const xssPayload = '<script>alert(1)</script> <img src=x onerror=alert(1)>';
     const renderedMd = renderSafeEmailMarkdown(`Xin chào {{fullName}} ${xssPayload}`, { fullName: '<script>x</script>' });
     check(
@@ -723,23 +790,133 @@ async function runTests() {
       `status=${contactRes.status}`
     );
 
-    // TC-47.2: NoSQL Injection trên login & search
+    // TC-47.2: NoSQL Injection trên login & search (route public: /api/v1/customer/tours/public)
     authRateLimiter.resetStore();
     const nosqlLogin = await httpRequest('POST', '/api/v1/auth/login', {
       body: { email: { $ne: null }, password: { $ne: null } },
     });
-    const nosqlSearch = await httpRequest('GET', '/api/v1/customer/tours?search[$regex]=.*');
+    const nosqlSearch = await httpRequest('GET', '/api/v1/customer/tours/public?search[$regex]=.*');
     check(
-      'TC-47.2: NoSQL Injection trên /auth/login bị chặn (400/401, không đăng nhập được) & /tours?search[$regex]=.* không trả 500',
+      'TC-47.2: NoSQL Injection trên /auth/login bị chặn (400/401, không đăng nhập được) & /tours/public?search[$regex]=.* an toàn (200)',
       (nosqlLogin.status === 400 || nosqlLogin.status === 401) &&
         !nosqlLogin.body?.data?.token &&
-        nosqlSearch.status !== 500,
+        nosqlSearch.status === 200,
       `login=${nosqlLogin.status}, search=${nosqlSearch.status}`
     );
 
-    skip(
-      'TC-47.3: Upload ảnh/audio giả MIME, quá 5MB/2MB, 6 ảnh đánh giá lên Cloudinary',
-      'Bỏ qua / hoãn để làm sau theo yêu cầu người dùng ("những test case cần upload file lên cloudinary bỏ qua để làm sau")'
+    // TC-47.3: Upload ảnh/audio giả MIME, vượt dung lượng >5MB/>2MB, >5 ảnh đánh giá & upload hợp lệ lên Cloudinary
+    const { files: assetFiles } = ensureTourgoTestDir();
+
+    // 47.3a: RBAC upload — Customer & Staff thiếu quyền bị chặn 403
+    const uploadImgCustRes = await httpMultipartRequest('POST', '/api/v1/upload/image?folder=tours', {
+      token: tokCustA,
+      files: [{ field: 'image', filePath: assetFiles.validImages[5], contentType: 'image/png' }],
+    });
+    const uploadAudioNoPermRes = await httpMultipartRequest('POST', '/api/v1/upload/audio?folder=settings', {
+      token: tokens['Staff tour.view'],
+      files: [{ field: 'audio', filePath: assetFiles.validWav, contentType: 'audio/wav' }],
+    });
+    check(
+      'TC-47.3: Chặn Customer/Staff thiếu quyền gọi API upload ảnh & âm thanh (403)',
+      uploadImgCustRes.status === 403 && uploadAudioNoPermRes.status === 403,
+      `custImg=${uploadImgCustRes.status}, staffAudio=${uploadAudioNoPermRes.status}`
+    );
+
+    // 47.3b: Chặn SVG XSS & ảnh vượt 5MB tại Multer middleware (400)
+    const svgRes = await httpMultipartRequest('POST', '/api/v1/upload/image?folder=tours', {
+      token: tokens.Admin,
+      files: [{ field: 'image', filePath: assetFiles.xssSvg, contentType: 'image/svg+xml' }],
+    });
+    const oversizeImgRes = await httpMultipartRequest('POST', '/api/v1/upload/image?folder=tours', {
+      token: tokens.Admin,
+      files: [{ field: 'image', filePath: assetFiles.oversizeImage, contentType: 'image/jpeg' }],
+    });
+    check(
+      'TC-47.3: Chặn file SVG XSS (image/svg+xml) và ảnh vượt 5MB tại Multer (400)',
+      svgRes.status === 400 && oversizeImgRes.status === 400,
+      `svg=${svgRes.status}, oversizeImg=${oversizeImgRes.status}`
+    );
+
+    // 47.3c: Chặn file .exe đổi đuôi .jpg giả MIME image/jpeg (Cloudinary từ chối nội dung nhị phân sai định dạng)
+    const fakeExeRes = await httpMultipartRequest('POST', '/api/v1/upload/image?folder=tours', {
+      token: tokens.Admin,
+      files: [{ field: 'image', filePath: assetFiles.fakeExeImage, contentType: 'image/jpeg' }],
+    });
+    if (fakeExeRes.body?.data?.public_id) {
+      uploadedCloudinaryResources.push({ publicId: fakeExeRes.body.data.public_id, resourceType: 'image' });
+    }
+    check(
+      'TC-47.3: Từ chối file .exe đổi đuôi .jpg giả MIME image/jpeg (không lưu được lên Cloudinary)',
+      fakeExeRes.status !== 200 && fakeExeRes.body?.success === false && !fakeExeRes.body?.data?.url,
+      `status=${fakeExeRes.status}, msg=${fakeExeRes.body?.message || ''}`
+    );
+
+    // 47.3d: Chặn audio sai MIME (.txt), quá 2MB (audio_3mb.mp3) và .txt đổi đuôi .mp3 giả MIME audio/mpeg
+    const invalidAudioTxtRes = await httpMultipartRequest('POST', '/api/v1/upload/audio?folder=settings', {
+      token: tokens.Admin,
+      files: [{ field: 'audio', filePath: assetFiles.invalidAudioTxt, contentType: 'text/plain' }],
+    });
+    const oversizeAudioRes = await httpMultipartRequest('POST', '/api/v1/upload/audio?folder=settings', {
+      token: tokens.Admin,
+      files: [{ field: 'audio', filePath: assetFiles.oversizeAudio, contentType: 'audio/mpeg' }],
+    });
+    const fakeMp3Res = await httpMultipartRequest('POST', '/api/v1/upload/audio?folder=settings', {
+      token: tokens.Admin,
+      files: [{ field: 'audio', filePath: assetFiles.invalidAudioMp3, contentType: 'audio/mpeg' }],
+    });
+    if (fakeMp3Res.body?.data?.public_id) {
+      uploadedCloudinaryResources.push({ publicId: fakeMp3Res.body.data.public_id, resourceType: 'video' });
+    }
+    check(
+      'TC-47.3: Chặn audio sai MIME (.txt=400), quá 2MB (400) và .txt đổi đuôi .mp3 giả audio/mpeg',
+      invalidAudioTxtRes.status === 400 &&
+        oversizeAudioRes.status === 400 &&
+        fakeMp3Res.status !== 200 &&
+        fakeMp3Res.body?.success === false &&
+        !fakeMp3Res.body?.data?.url,
+      `txt=${invalidAudioTxtRes.status}, oversize=${oversizeAudioRes.status}, fakeMp3=${fakeMp3Res.status} (${fakeMp3Res.body?.message || ''})`
+    );
+
+    // 47.3e: Chặn upload 6 ảnh đánh giá (vượt giới hạn tối đa 5 ảnh)
+    const sixReviewImagesRes = await httpMultipartRequest('POST', '/api/v1/customer/reviews/upload-images', {
+      token: tokCustA,
+      fields: { tour_id: tourSec._id.toString() },
+      files: assetFiles.validImages.map((fp, idx) => ({
+        field: 'images',
+        filePath: fp,
+        contentType: idx === 5 ? 'image/png' : 'image/jpeg',
+      })),
+    });
+    check(
+      'TC-47.3: Chặn gửi 6 ảnh đánh giá (vượt giới hạn tối đa 5 ảnh) với HTTP 400',
+      sixReviewImagesRes.status === 400 && sixReviewImagesRes.body?.success === false,
+      `status=${sixReviewImagesRes.status}, msg=${sixReviewImagesRes.body?.message || ''}`
+    );
+
+    // 47.3f: Upload thật 1 ảnh PNG hợp lệ & 1 file WAV hợp lệ lên Cloudinary và tự động xóa sạch ở finally
+    const validImgRes = await httpMultipartRequest('POST', '/api/v1/upload/image?folder=tours', {
+      token: tokens.Admin,
+      files: [{ field: 'image', filePath: assetFiles.validImages[5], contentType: 'image/png' }],
+    });
+    if (validImgRes.body?.data?.public_id) {
+      uploadedCloudinaryResources.push({ publicId: validImgRes.body.data.public_id, resourceType: 'image' });
+    }
+    const validAudioRes = await httpMultipartRequest('POST', '/api/v1/upload/audio?folder=settings', {
+      token: tokens.Admin,
+      files: [{ field: 'audio', filePath: assetFiles.validWav, contentType: 'audio/wav' }],
+    });
+    if (validAudioRes.body?.data?.public_id) {
+      uploadedCloudinaryResources.push({ publicId: validAudioRes.body.data.public_id, resourceType: 'video' });
+    }
+    check(
+      'TC-47.3: Upload ảnh PNG hợp lệ & âm thanh WAV hợp lệ lên Cloudinary thành công đúng thư mục',
+      validImgRes.status === 200 &&
+        String(validImgRes.body?.data?.url || '').includes('cloudinary.com') &&
+        String(validImgRes.body?.data?.public_id || '').startsWith('tour-booking/tours/') &&
+        validAudioRes.status === 200 &&
+        String(validAudioRes.body?.data?.url || '').includes('cloudinary.com') &&
+        String(validAudioRes.body?.data?.public_id || '').startsWith('tour-booking/settings/'),
+      `img=${validImgRes.status} (${validImgRes.body?.data?.public_id || validImgRes.body?.message || 'none'}), audio=${validAudioRes.status} (${validAudioRes.body?.data?.public_id || validAudioRes.body?.message || 'none'})`
     );
 
     // =====================================================================
@@ -839,6 +1016,13 @@ async function runTests() {
     }
     if (createdDeptIds.length > 0) {
       await Department.deleteMany({ _id: { $in: createdDeptIds } }).catch(() => {});
+    }
+    if (uploadedCloudinaryResources.length > 0) {
+      await Promise.allSettled(
+        uploadedCloudinaryResources.map((item) =>
+          realCloudinarySvc.deleteFromCloudinary(item.publicId, { resourceType: item.resourceType })
+        )
+      );
     }
 
     if (server) {
