@@ -21,9 +21,53 @@ const EVENTS = require('../../notifications/events/notification.events');
 const { PERMISSIONS } = require('../../../common/constants/permission-keys');
 const { BOOKING, PAYMENT } = require('../../../config/business.config');
 
+const MAX_TRANSACTION_RETRIES = 15;
+
 const supportsTransaction = () => {
   const desc = mongoose.connection?.client?.topology?.description;
   return Boolean(desc?.setName || ['ReplicaSetWithPrimary', 'Sharded'].includes(desc?.type));
+};
+
+const hasTransactionErrorLabel = (error, label) => {
+  if (!error) return false;
+  if (typeof error.hasErrorLabel === 'function' && error.hasErrorLabel(label)) {
+    return true;
+  }
+  return Array.isArray(error.errorLabels) && error.errorLabels.includes(label);
+};
+
+const isRetryableTransactionError = (error) => {
+  if (!error) return false;
+  if (hasTransactionErrorLabel(error, 'TransientTransactionError')) {
+    return true;
+  }
+  // MongoDB WriteConflict (code 112) hoặc trùng order_code ngẫu nhiên khi tạo song song
+  if (error.code === 112) return true;
+  if (error.code === 11000 && error.keyPattern?.order_code) return true;
+  return /Write\s*conflict|TransientTransactionError/i.test(String(error.message || ''));
+};
+
+const sleepWithJitter = (attempt) => {
+  const baseMs = Math.min(30 * Math.pow(1.35, attempt), 350);
+  const delayMs = Math.round(baseMs * (0.5 + Math.random()));
+  return new Promise((resolve) => setTimeout(resolve, delayMs));
+};
+
+const commitTransactionWithRetry = async (session) => {
+  let commitAttempt = 0;
+  while (true) {
+    try {
+      await session.commitTransaction();
+      return;
+    } catch (error) {
+      if (hasTransactionErrorLabel(error, 'UnknownTransactionCommitResult') && commitAttempt < 5) {
+        commitAttempt += 1;
+        await sleepWithJitter(commitAttempt);
+        continue;
+      }
+      throw error;
+    }
+  }
 };
 
 const createOrderFromCart = async (userId, payload) => {
@@ -85,139 +129,174 @@ const createOrderFromCart = async (userId, payload) => {
   const depositAmount = isDeposit ? Math.ceil(totalAmount * PAYMENT.DEPOSIT_RATE) : null;
   const normalizedPaymentType = isDeposit ? 'DEPOSIT_30' : 'FULL';
 
-  let orderCode = generateOrderCode();
-  const existing = await Order.findOne({ order_code: orderCode });
-  if (existing) orderCode = generateOrderCode();
+  const executeCreateOrder = async (activeSession) => {
+    let orderCode = generateOrderCode();
+    const existing = await Order.findOne(
+      { order_code: orderCode },
+      null,
+      activeSession ? { session: activeSession } : {}
+    )
+      .select('_id')
+      .lean();
+    if (existing) orderCode = generateOrderCode();
 
+    let slotsReserved = false;
+    let couponReserved = false;
+    let createdOrder = null;
+
+    try {
+      await reserveSlotsForOrderItems(orderItems, activeSession);
+      slotsReserved = true;
+
+      const orderData = {
+        order_code: orderCode,
+        user_id: userId,
+        customer_info: {
+          full_name: customer_info.full_name,
+          phone: customer_info.phone,
+          email: customer_info.email || '',
+          note: customer_info.note || '',
+        },
+        items: orderItems,
+        booking_customers: [],
+        subtotal,
+        discount_amount: discountAmount,
+        total_amount: totalAmount,
+        coupon_id: couponData ? couponData.coupon._id : null,
+        coupon_code: couponData ? couponData.coupon.code : null,
+        payment_method: payment_method || 'COUNTER',
+        payment_type: normalizedPaymentType,
+        deposit_amount: depositAmount,
+        paid_amount: 0,
+        remaining_amount: totalAmount,
+        payment_deadline: isDeposit ? earliestDeadline : null,
+        payment_status: 'PENDING',
+        order_status: 'PENDING_PAYMENT',
+        payment_expires_at: new Date(Date.now() + BOOKING.UNPAID_HOLD_MS),
+      };
+
+      const createdList = await Order.create([orderData], activeSession ? { session: activeSession } : {});
+      const order = Array.isArray(createdList) ? createdList[0] : createdList;
+      createdOrder = order;
+
+      if (couponData) {
+        await couponService.reserveCoupon(
+          couponData.coupon._id,
+          userId,
+          order._id,
+          discountAmount,
+          activeSession
+        );
+        couponReserved = true;
+      }
+
+      order.booking_customers = mapBookingCustomers(booking_customers, cartItems, order);
+      await order.save(activeSession ? { session: activeSession } : {});
+
+      await cartService.clearCartItemsByIds(userId, selected_items, activeSession);
+
+      if (activeSession) {
+        await commitTransactionWithRetry(activeSession);
+      }
+
+      return order;
+    } catch (error) {
+      if (activeSession) {
+        if (activeSession.inTransaction()) {
+          await activeSession.abortTransaction().catch(() => {});
+        }
+      } else {
+        if (slotsReserved) {
+          await releaseSlotsForOrder({ items: orderItems, payment_status: 'PENDING' });
+        }
+        // MED-04: Truyền đúng createdOrder._id khi rollback coupon thay vì null
+        if (couponReserved && couponData && createdOrder?._id) {
+          await couponService.releaseCouponReservation(createdOrder._id);
+        }
+        if (createdOrder?._id) {
+          await Order.deleteOne({ _id: createdOrder._id }).catch(() => {});
+        }
+      }
+      throw error;
+    }
+  };
+
+  let order = null;
   let session = null;
   if (supportsTransaction()) {
     try {
       session = await mongoose.startSession();
-      session.startTransaction();
     } catch {
       session = null;
     }
   }
 
-  let slotsReserved = false;
-  let couponReserved = false;
-  let createdOrder = null;
-  try {
-    await reserveSlotsForOrderItems(orderItems, session);
-    slotsReserved = true;
-
-    const orderData = {
-      order_code: orderCode,
-      user_id: userId,
-      customer_info: {
-        full_name: customer_info.full_name,
-        phone: customer_info.phone,
-        email: customer_info.email || '',
-        note: customer_info.note || '',
-      },
-      items: orderItems,
-      booking_customers: [],
-      subtotal,
-      discount_amount: discountAmount,
-      total_amount: totalAmount,
-      coupon_id: couponData ? couponData.coupon._id : null,
-      coupon_code: couponData ? couponData.coupon.code : null,
-      payment_method: payment_method || 'COUNTER',
-      payment_type: normalizedPaymentType,
-      deposit_amount: depositAmount,
-      paid_amount: 0,
-      remaining_amount: totalAmount,
-      payment_deadline: isDeposit ? earliestDeadline : null,
-      payment_status: 'PENDING',
-      order_status: 'PENDING_PAYMENT',
-      payment_expires_at: new Date(Date.now() + BOOKING.UNPAID_HOLD_MS),
-    };
-
-    const createdList = await Order.create([orderData], session ? { session } : {});
-    const order = Array.isArray(createdList) ? createdList[0] : createdList;
-    createdOrder = order;
-
-    if (couponData) {
-      await couponService.reserveCoupon(
-        couponData.coupon._id,
-        userId,
-        order._id,
-        discountAmount,
-        session
-      );
-      couponReserved = true;
+  if (session) {
+    try {
+      for (let attempt = 0; attempt <= MAX_TRANSACTION_RETRIES; attempt += 1) {
+        session.startTransaction();
+        try {
+          order = await executeCreateOrder(session);
+          break;
+        } catch (error) {
+          if (isRetryableTransactionError(error) && attempt < MAX_TRANSACTION_RETRIES) {
+            await sleepWithJitter(attempt);
+            continue;
+          }
+          throw error;
+        }
+      }
+    } finally {
+      await session.endSession();
     }
-
-    order.booking_customers = mapBookingCustomers(booking_customers, cartItems, order);
-    await order.save(session ? { session } : {});
-
-    await cartService.clearCartItemsByIds(userId, selected_items, session);
-
-    if (session) await session.commitTransaction();
-
-    await OrderLog.create({
-      order_id: order._id,
-      performed_by: userId,
-      action: 'CREATED',
-      description: `Đơn hàng tạo thành công (${normalizedPaymentType === 'DEPOSIT_30' ? 'Cọc 30%' : 'Thanh toán 100%'}). Tổng tiền: ${totalAmount.toLocaleString('vi-VN')} đ.`,
-      metadata: {
-        total_amount: totalAmount,
-        deposit_amount: depositAmount,
-        payment_deadline: order.payment_deadline,
-        payment_expires_at: order.payment_expires_at,
-      },
-    });
-
-    // Gửi thông báo realtime & email cho khách hàng kèm paymentDeadline & paymentType (MED-04)
-    const firstTourName = orderItems[0]?.tour_name || 'Tour du lịch';
-    notificationService.sendCustomerNotification(EVENTS.ORDER_CREATED, userId, {
-      orderId: order._id.toString(),
-      orderCode: order.order_code,
-      tourName: firstTourName,
-      departureDate: orderItems[0]?.departure_date,
-      totalAmount,
-      paymentType: normalizedPaymentType,
-      depositAmount,
-      paymentDeadline: order.payment_deadline,
-      paymentExpiresAt: order.payment_expires_at,
-      recipientName: order.customer_info?.full_name,
-      recipientEmail: order.customer_info?.email,
-    });
-
-    // Thông báo realtime cho Admin / Nhân viên có quyền xem đơn hàng (HIGH-06)
-    notificationService
-      .notifyAdminsByPermission(PERMISSIONS.BOOKING_VIEW, {
-        eventType: EVENTS.ADMIN_NEW_ORDER,
-        metadata: {
-          orderId: order._id.toString(),
-          orderCode: order.order_code,
-          tourName: firstTourName,
-          customerName: order.customer_info?.full_name || 'Khách hàng',
-          totalAmount,
-        },
-      })
-      .catch(() => {});
-
-    return order;
-  } catch (error) {
-    if (session) {
-      await session.abortTransaction();
-    } else {
-      if (slotsReserved) {
-        await releaseSlotsForOrder({ items: orderItems, payment_status: 'PENDING' });
-      }
-      // MED-04: Truyền đúng createdOrder._id khi rollback coupon thay vì null
-      if (couponReserved && couponData && createdOrder?._id) {
-        await couponService.releaseCouponReservation(createdOrder._id);
-      }
-      if (createdOrder?._id) {
-        await Order.deleteOne({ _id: createdOrder._id }).catch(() => {});
-      }
-    }
-    throw error;
-  } finally {
-    if (session) session.endSession();
+  } else {
+    order = await executeCreateOrder(null);
   }
+
+  await OrderLog.create({
+    order_id: order._id,
+    performed_by: userId,
+    action: 'CREATED',
+    description: `Đơn hàng tạo thành công (${normalizedPaymentType === 'DEPOSIT_30' ? 'Cọc 30%' : 'Thanh toán 100%'}). Tổng tiền: ${totalAmount.toLocaleString('vi-VN')} đ.`,
+    metadata: {
+      total_amount: totalAmount,
+      deposit_amount: depositAmount,
+      payment_deadline: order.payment_deadline,
+      payment_expires_at: order.payment_expires_at,
+    },
+  });
+
+  // Gửi thông báo realtime & email cho khách hàng kèm paymentDeadline & paymentType (MED-04)
+  const firstTourName = orderItems[0]?.tour_name || 'Tour du lịch';
+  notificationService.sendCustomerNotification(EVENTS.ORDER_CREATED, userId, {
+    orderId: order._id.toString(),
+    orderCode: order.order_code,
+    tourName: firstTourName,
+    departureDate: orderItems[0]?.departure_date,
+    totalAmount,
+    paymentType: normalizedPaymentType,
+    depositAmount,
+    paymentDeadline: order.payment_deadline,
+    paymentExpiresAt: order.payment_expires_at,
+    recipientName: order.customer_info?.full_name,
+    recipientEmail: order.customer_info?.email,
+  });
+
+  // Thông báo realtime cho Admin / Nhân viên có quyền xem đơn hàng (HIGH-06)
+  notificationService
+    .notifyAdminsByPermission(PERMISSIONS.BOOKING_VIEW, {
+      eventType: EVENTS.ADMIN_NEW_ORDER,
+      metadata: {
+        orderId: order._id.toString(),
+        orderCode: order.order_code,
+        tourName: firstTourName,
+        customerName: order.customer_info?.full_name || 'Khách hàng',
+        totalAmount,
+      },
+    })
+    .catch(() => {});
+
+  return order;
 };
 
 const getMyOrders = async (userId, queryParams) => {
