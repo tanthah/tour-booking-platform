@@ -255,7 +255,7 @@ class JourneyStopService {
   /**
    * Ghi chú sự kiện bất thường hoặc lưu ý tại một điểm dừng
    */
-  async updateStopNote(journeyId, stopId, actor, { note, reason = '', io = null }) {
+  async updateStopNote(journeyId, stopId, actor, { note, reason = '', version, io = null }) {
     const journey = await TourJourney.findOne({ _id: journeyId, deleted_at: null });
     if (!journey) throw createHttpError(404, 'Hành trình không tồn tại');
 
@@ -264,10 +264,24 @@ class JourneyStopService {
     const stop = await JourneyStop.findOne({ _id: stopId, journey_id: journeyId });
     if (!stop) throw createHttpError(404, 'Điểm dừng không tồn tại');
 
+    if (version !== undefined && version !== null && stop.version !== Number(version)) {
+      throw createHttpError(
+        409,
+        'Dữ liệu điểm dừng đã thay đổi bởi một thao tác khác. Vui lòng tải lại dữ liệu mới nhất.'
+      );
+    }
+
     const oldNote = stop.note;
-    stop.note = (note || '').trim();
-    stop.version += 1;
-    await stop.save();
+    const trimmedNote = (note || '').trim();
+    const updatedStop = await JourneyStop.findOneAndUpdate(
+      { _id: stopId, journey_id: journeyId, version: stop.version },
+      { $set: { note: trimmedNote }, $inc: { version: 1 } },
+      { new: true }
+    ).lean();
+
+    if (!updatedStop) {
+      throw createHttpError(409, 'Xung đột cập nhật. Vui lòng tải lại dữ liệu.');
+    }
 
     await JourneyLog.create({
       journey_id: journeyId,
@@ -275,15 +289,14 @@ class JourneyStopService {
       performed_by: actor._id,
       action: 'STOP_NOTE_UPDATED',
       old_value: { note: oldNote },
-      new_value: { note: stop.note },
+      new_value: { note: updatedStop.note },
       reason: reason.trim() || 'Cập nhật ghi chú điểm dừng',
-      note: stop.note,
+      note: updatedStop.note,
     });
 
-    const stopObj = stop.toObject();
-    emitJourneyEvent(io, journeyId, 'journey:stop_updated', { stop: stopObj });
+    emitJourneyEvent(io, journeyId, 'journey:stop_updated', { stop: updatedStop });
 
-    return { stop: stopObj };
+    return { stop: updatedStop };
   }
 }
 

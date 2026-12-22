@@ -12,15 +12,28 @@ const {
   idParamValidation,
 } = require('../validations/news.validation');
 
-// Bảo vệ toàn bộ endpoints quản lý danh mục tin tức
-router.use(authenticate, requireStaffOrAdmin, requirePermission(PERMISSIONS.ARTICLE_CATEGORY_MANAGE));
+// Bảo vệ toàn bộ endpoints quản lý danh mục tin tức (Default-Deny 2 lớp)
+router.use(authenticate, requireStaffOrAdmin);
 
-router.get('/', adminNewsCategoryController.getAllCategories);
-router.get('/active', adminNewsCategoryController.getActiveCategories);
-router.get('/:id', idParamValidation, validate, adminNewsCategoryController.getCategoryById);
-router.post('/', createCategoryValidation, validate, adminNewsCategoryController.createCategory);
-router.put('/:id', updateCategoryValidation, validate, adminNewsCategoryController.updateCategory);
-router.patch('/:id/status', idParamValidation, validate, adminNewsCategoryController.toggleCategoryStatus);
-router.delete('/:id', idParamValidation, validate, adminNewsCategoryController.deleteCategory);
+router.get('/', requirePermission(PERMISSIONS.ARTICLE_CATEGORY_MANAGE), adminNewsCategoryController.getAllCategories);
+// Endpoint đọc danh mục tin tức hoạt động phục vụ bộ lọc/form bài viết và hàng đợi duyệt bài
+router.get(
+  '/active',
+  requirePermission([
+    PERMISSIONS.ARTICLE_CATEGORY_MANAGE,
+    PERMISSIONS.ARTICLE_VIEW,
+    PERMISSIONS.ARTICLE_CREATE,
+    PERMISSIONS.ARTICLE_UPDATE,
+    PERMISSIONS.ARTICLE_REVIEW,
+    PERMISSIONS.ARTICLE_PUBLISH,
+    PERMISSIONS.ARTICLE_MANAGE,
+  ]),
+  adminNewsCategoryController.getActiveCategories
+);
+router.get('/:id', requirePermission(PERMISSIONS.ARTICLE_CATEGORY_MANAGE), idParamValidation, validate, adminNewsCategoryController.getCategoryById);
+router.post('/', requirePermission(PERMISSIONS.ARTICLE_CATEGORY_MANAGE), createCategoryValidation, validate, adminNewsCategoryController.createCategory);
+router.put('/:id', requirePermission(PERMISSIONS.ARTICLE_CATEGORY_MANAGE), updateCategoryValidation, validate, adminNewsCategoryController.updateCategory);
+router.patch('/:id/status', requirePermission(PERMISSIONS.ARTICLE_CATEGORY_MANAGE), idParamValidation, validate, adminNewsCategoryController.toggleCategoryStatus);
+router.delete('/:id', requirePermission(PERMISSIONS.ARTICLE_CATEGORY_MANAGE), idParamValidation, validate, adminNewsCategoryController.deleteCategory);
 
 module.exports = router;

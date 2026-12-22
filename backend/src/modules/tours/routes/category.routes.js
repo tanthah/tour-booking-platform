@@ -14,13 +14,23 @@ const {
 } = require('../validations/category.validation');
 
 // Bảo vệ phân quyền 2 lớp (Default-Deny) cho toàn bộ quản lý Danh mục
-router.use(authenticate, requireStaffOrAdmin, requirePermission(PERMISSIONS.CATEGORY_MANAGE));
+router.use(authenticate, requireStaffOrAdmin);
 
-router.get('/active', categoryController.getActiveCategories);
-router.get('/', listCategoriesValidation, validate, categoryController.getAllCategories);
-router.post('/', createCategoryValidation, validate, categoryController.createCategory);
-router.get('/:id', categoryIdValidation, validate, categoryController.getCategoryById);
-router.put('/:id', updateCategoryValidation, validate, categoryController.updateCategory);
-router.delete('/:id', categoryIdValidation, validate, categoryController.deleteCategory);
+// Endpoint đọc danh mục đang hoạt động phục vụ bộ lọc/form quản trị Tour và Danh mục
+router.get(
+  '/active',
+  requirePermission([
+    PERMISSIONS.CATEGORY_MANAGE,
+    PERMISSIONS.TOUR_VIEW,
+    PERMISSIONS.TOUR_CREATE,
+    PERMISSIONS.TOUR_UPDATE,
+  ]),
+  categoryController.getActiveCategories
+);
+router.get('/', requirePermission(PERMISSIONS.CATEGORY_MANAGE), listCategoriesValidation, validate, categoryController.getAllCategories);
+router.post('/', requirePermission(PERMISSIONS.CATEGORY_MANAGE), createCategoryValidation, validate, categoryController.createCategory);
+router.get('/:id', requirePermission(PERMISSIONS.CATEGORY_MANAGE), categoryIdValidation, validate, categoryController.getCategoryById);
+router.put('/:id', requirePermission(PERMISSIONS.CATEGORY_MANAGE), updateCategoryValidation, validate, categoryController.updateCategory);
+router.delete('/:id', requirePermission(PERMISSIONS.CATEGORY_MANAGE), categoryIdValidation, validate, categoryController.deleteCategory);
 
 module.exports = router;

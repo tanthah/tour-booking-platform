@@ -172,6 +172,7 @@ const updateStopNote = asyncHandler(async (req, res) => {
   const result = await journeyStopService.updateStopNote(req.params.journeyId, req.params.stopId, req.user, {
     note: req.body.note,
     reason: req.body.reason,
+    version: req.body.version,
     io,
   });
   return ApiResponse.success(res, 200, 'Đã cập nhật ghi chú', result);
