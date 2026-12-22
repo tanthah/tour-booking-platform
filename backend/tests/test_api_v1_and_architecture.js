@@ -690,6 +690,10 @@ async function runTests() {
       ['GET', '/api/souvenirs/my-cards'],
       ['GET', '/api/v1/customer/albums/my-cards'],
       // News, Promotions, Tours, Reviews, Support, Upload
+      ['GET', '/api/categories/active'],
+      ['GET', '/api/v1/categories/active'],
+      ['GET', '/api/admin/article-categories/active'],
+      ['GET', '/api/v1/admin/news-categories/active'],
       ['GET', '/api/admin/articles'],
       ['GET', '/api/v1/admin/news'],
       ['GET', '/api/coupons/admin'],
@@ -735,6 +739,78 @@ async function runTests() {
       );
       assertions += 1;
     }
+
+    // 4. Regression check: GET /active on tour & news category routers allows view/edit staff while keeping CRUD under *.manage
+    const categoryRouter = require('../src/modules/tours/routes/category.routes');
+    const newsCategoryRouter = require('../src/modules/news/routes/admin-news-category.routes');
+
+    async function runRoutePermissionCheck(router, method, routePath, permissions) {
+      const routeLayer = router.stack.find(
+        (layer) => layer.route && layer.route.path === routePath && layer.route.methods[method]
+      );
+      assert.ok(routeLayer, `Missing route ${method.toUpperCase()} ${routePath}`);
+      const permMiddleware = routeLayer.route.stack[0].handle;
+      let passedNext = false;
+      let statusCode = 200;
+      let responseBody = null;
+      const req = {
+        user: {
+          status: 'ACTIVE',
+          deleted_at: null,
+          _permissionsComputed: true,
+          permissions,
+        },
+      };
+      const res = {
+        status(code) {
+          statusCode = code;
+          return this;
+        },
+        json(body) {
+          responseBody = body;
+          return this;
+        },
+      };
+      await permMiddleware(req, res, (err) => {
+        if (err) throw err;
+        passedNext = true;
+      });
+      return { passedNext, statusCode, responseBody };
+    }
+
+    // Tour categories: Nhân viên 2 (chỉ có tour.view) được đọc /active nhưng bị chặn 403 trên CRUD danh mục
+    const nv2TourCatActive = await runRoutePermissionCheck(categoryRouter, 'get', '/active', [PERMISSIONS.TOUR_VIEW]);
+    assert.strictEqual(nv2TourCatActive.passedNext, true, 'tour.view must be allowed on GET /categories/active');
+
+    const nv2TourCatList = await runRoutePermissionCheck(categoryRouter, 'get', '/', [PERMISSIONS.TOUR_VIEW]);
+    assert.strictEqual(nv2TourCatList.passedNext, false);
+    assert.strictEqual(nv2TourCatList.statusCode, 403);
+    assert.strictEqual(nv2TourCatList.responseBody?.code, 'PERMISSION_DENIED');
+
+    const nv2TourCatCreate = await runRoutePermissionCheck(categoryRouter, 'post', '/', [PERMISSIONS.TOUR_VIEW]);
+    assert.strictEqual(nv2TourCatCreate.passedNext, false);
+    assert.strictEqual(nv2TourCatCreate.statusCode, 403);
+
+    const zeroPermCatActive = await runRoutePermissionCheck(categoryRouter, 'get', '/active', []);
+    assert.strictEqual(zeroPermCatActive.passedNext, false);
+    assert.strictEqual(zeroPermCatActive.statusCode, 403);
+
+    const nv1TourCatManage = await runRoutePermissionCheck(categoryRouter, 'post', '/', [PERMISSIONS.CATEGORY_MANAGE]);
+    assert.strictEqual(nv1TourCatManage.passedNext, true);
+
+    // News categories: Tác giả (chỉ có article.view) được đọc /active nhưng bị chặn 403 trên CRUD danh mục tin tức
+    const authorNewsCatActive = await runRoutePermissionCheck(newsCategoryRouter, 'get', '/active', [PERMISSIONS.ARTICLE_VIEW]);
+    assert.strictEqual(authorNewsCatActive.passedNext, true, 'article.view must be allowed on GET /article-categories/active');
+
+    const authorNewsCatList = await runRoutePermissionCheck(newsCategoryRouter, 'get', '/', [PERMISSIONS.ARTICLE_VIEW]);
+    assert.strictEqual(authorNewsCatList.passedNext, false);
+    assert.strictEqual(authorNewsCatList.statusCode, 403);
+
+    const zeroPermNewsCatActive = await runRoutePermissionCheck(newsCategoryRouter, 'get', '/active', []);
+    assert.strictEqual(zeroPermNewsCatActive.passedNext, false);
+    assert.strictEqual(zeroPermNewsCatActive.statusCode, 403);
+
+    assertions += 13;
 
     console.log(
       `✅ [PASS] test_api_v1_and_architecture: ${assertions} assertions passed (${protectedEndpoints.length} /api & /api/v1 parallel endpoints verified)`

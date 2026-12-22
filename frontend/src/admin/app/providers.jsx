@@ -11,6 +11,8 @@ import {
 
 export const AuthContext = createContext(null);
 
+const FORCE_REFRESH_COOLDOWN_MS = 3000;
+
 function sortedPermsKey(perms) {
   if (!Array.isArray(perms)) return '';
   return [...perms].sort().join('|');
@@ -22,10 +24,13 @@ export function AuthProvider({ children }) {
   const [permissionNotice, setPermissionNotice] = useState(null);
   const prevPermsKeyRef = useRef(sortedPermsKey(getAdminUser()?.permissions));
   const initialSyncedRef = useRef(false);
+  const inFlightRefreshRef = useRef(null);
+  const lastForceRefreshAtRef = useRef(0);
 
   // Đăng xuất quản trị: chỉ xóa phiên tourgo_admin_*, tuyệt đối không làm rớt phiên Khách hàng (CRIT-02)
   const logout = useCallback(() => {
     clearAdminSession();
+    initialSyncedRef.current = false;
     setUser(null);
     window.location.href = '/admin/login';
   }, []);
@@ -40,32 +45,47 @@ export function AuthProvider({ children }) {
   const refreshAuth = useCallback(async ({ silent = true } = {}) => {
     const token = getAdminToken();
     if (!token) {
+      initialSyncedRef.current = false;
       setUser(null);
       setLoading(false);
       return null;
     }
 
-    if (!silent) setLoading(true);
-    try {
-      const res = await axiosAdmin.get('/auth/me');
-      const freshUser = res?.data;
-      if (freshUser) {
-        const nextKey = sortedPermsKey(freshUser.permissions);
-        if (initialSyncedRef.current && nextKey !== prevPermsKeyRef.current) {
-          setPermissionNotice('Quyền truy cập của bạn vừa được thay đổi. Giao diện đã tự động cập nhật.');
-        }
-        prevPermsKeyRef.current = nextKey;
-        initialSyncedRef.current = true;
-        setAdminUser(freshUser);
-        setUser(freshUser);
-        return freshUser;
-      }
-      return null;
-    } catch {
-      return null;
-    } finally {
-      setLoading(false);
+    if (inFlightRefreshRef.current) {
+      return inFlightRefreshRef.current;
     }
+
+    // Chỉ bật trạng thái loading chặn màn hình trong lần đồng bộ đầu tiên để tránh unmount/remount trang đang mở
+    if (!silent && !initialSyncedRef.current) {
+      setLoading(true);
+    }
+
+    const requestPromise = (async () => {
+      try {
+        const res = await axiosAdmin.get('/auth/me');
+        const freshUser = res?.data;
+        if (freshUser) {
+          const nextKey = sortedPermsKey(freshUser.permissions);
+          if (initialSyncedRef.current && nextKey !== prevPermsKeyRef.current) {
+            setPermissionNotice('Quyền truy cập của bạn vừa được thay đổi. Giao diện đã tự động cập nhật.');
+          }
+          prevPermsKeyRef.current = nextKey;
+          initialSyncedRef.current = true;
+          setAdminUser(freshUser);
+          setUser(freshUser);
+          return freshUser;
+        }
+        return null;
+      } catch {
+        return null;
+      } finally {
+        inFlightRefreshRef.current = null;
+        setLoading(false);
+      }
+    })();
+
+    inFlightRefreshRef.current = requestPromise;
+    return requestPromise;
   }, []);
 
   // 1. Gọi /auth/me ngay khi vào khu vực /admin
@@ -84,7 +104,12 @@ export function AuthProvider({ children }) {
       }
     };
     const handleForceRefresh = () => {
-      refreshAuth({ silent: false });
+      const now = Date.now();
+      if (now - lastForceRefreshAtRef.current < FORCE_REFRESH_COOLDOWN_MS) {
+        return;
+      }
+      lastForceRefreshAtRef.current = now;
+      refreshAuth({ silent: true });
     };
 
     window.addEventListener('focus', handleFocus);

@@ -84,6 +84,7 @@ const updateStopNoteValidation = [
   ...stopParamsValidation,
   body('note').isString().isLength({ max: 1000 }),
   body('reason').optional().isString().isLength({ max: 500 }),
+  body('version').optional({ nullable: true }).isInt({ min: 0 }).withMessage('version không hợp lệ'),
 ];
 
 const createJourneyValidation = [
