@@ -17,8 +17,8 @@ import CustomerBreadcrumb from '../../../shared/components/CustomerBreadcrumb';
 import LoadingState from '../../../shared/components/LoadingState';
 import EmptyState from '../../../shared/components/EmptyState';
 import toursApi from '../api/tours.api';
-import domesticBanner from '../../../assets/banner_tour_viet_nam.png';
-import worldBanner from '../../../assets/banner_tour_world.png';
+import domesticBanner from '../../../assets/banner_tour_viet_nam.jpg';
+import worldBanner from '../../../assets/banner_tour_world.jpg';
 import '../../../styles/tour.css';
 
 /**

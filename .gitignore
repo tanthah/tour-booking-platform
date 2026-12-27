@@ -6,8 +6,12 @@ docs/
 postman/
 backend/src/infrastructure/database/seeds/
 
+backend/tests/tourgo-test
+database/
+
 skills-lock.json
 rangbuoc.txt
+skill-lock.son
 
 package-lock.json
 

@@ -21,12 +21,16 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install dependencies
         run: |
-          rm -f package-lock.json
-          npm install --no-audit --no-fund
+          rm -rf node_modules package-lock.json
+          if ! npm install --legacy-peer-deps --no-audit --no-fund; then
+            echo "npm gặp lỗi Arborist, chuyển sang pnpm để cài đặt..."
+            npm install -g pnpm
+            pnpm install --no-frozen-lockfile --shamefully-hoist
+          fi
 
       - name: Build Frontend
         run: npm run build
