@@ -26,7 +26,7 @@ import CancellationPolicy from '../components/CancellationPolicy';
 import TourReviewsSection from '../components/TourReviewsSection';
 import TourBookingCard from '../components/TourBookingCard';
 import SimilarTours from '../components/SimilarTours';
-import bannerDetailImg from '../../../assets/banner_detail_tour.png';
+import bannerDetailImg from '../../../assets/banner_detail_tour.jpg';
 import '../../../styles/tour.css';
 
 const TAB_LIST = [

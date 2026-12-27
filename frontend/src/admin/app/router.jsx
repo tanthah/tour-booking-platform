@@ -1,54 +1,57 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from './ProtectedRoute';
 import PermissionRoute from './PermissionRoute';
 import { usePermission } from '../shared/hooks/usePermission';
 import { ROUTE_PERMISSIONS, getFirstAllowedAdminRoute } from '../shared/constants/routePermissions';
-import LoginPage from '../features/auth/pages/LoginPage';
-import SetPasswordPage from '../features/auth/pages/SetPasswordPage';
-import ChangePasswordPage from '../features/auth/pages/ChangePasswordPage';
+import { LoadingState } from '../shared/components';
 import AdminLayout from '../layouts/AdminLayout';
-import DashboardPage from '../features/dashboard/pages/DashboardPage';
-
-import Categories from '../features/tours/pages/CategoryManagement';
-import CategoryForm from '../features/tours/pages/CategoryForm';
-import Tours from '../features/tours/pages/TourManagement';
-import TourForm from '../features/tours/pages/TourForm';
-import OrderManagementPage from '../features/orders/pages/OrderManagementPage';
-import OrderDetailPage from '../features/orders/pages/OrderDetailPage';
-import TransactionListPage from '../features/payments/pages/TransactionListPage';
-import TransactionDetailPage from '../features/payments/pages/TransactionDetailPage';
-import CancelRequestListPage from '../features/cancellations/pages/CancelRequestListPage';
-import CancelRequestDetailPage from '../features/cancellations/pages/CancelRequestDetailPage';
-import SettingsPage from '../features/settings/pages/SettingsPage';
-import Coupons from '../features/promotions/pages/CouponManagement';
-import CouponForm from '../features/promotions/pages/CouponForm';
-import Articles from '../features/news/pages/ArticleManagement';
-import ArticleForm from '../features/news/pages/ArticleForm';
-import ArticleCategories from '../features/news/pages/ArticleCategories';
-import ArticleReviewQueue from '../features/news/pages/ArticleReviewQueue';
-import JourneyList from '../features/journeys/pages/JourneyList';
-import JourneyManage from '../features/journeys/pages/JourneyManage';
-import SouvenirDepartures from '../features/albums/pages/SouvenirDepartures';
-import AlbumManage from '../features/albums/pages/AlbumManage';
-import SouvenirReviewQueue from '../features/albums/pages/SouvenirReviewQueue';
-import BannerManagement from '../features/home/pages/BannerManagement';
-import DestinationManagement from '../features/home/pages/DestinationManagement';
-import ReviewManagementPage from '../features/reviews/pages/ReviewManagementPage';
-
-// Module RBAC (Phase 20), Staff (Phase 21), Customers (Phase 19) & Audit (Phase 11)
-import Departments from '../features/rbac/pages/Departments';
-import DepartmentDetail from '../features/rbac/pages/DepartmentDetail';
-import StaffListPage from '../features/staff/pages/StaffListPage';
-import CustomerListPage from '../features/customers/pages/CustomerListPage';
-import CustomerDetailPage from '../features/customers/pages/CustomerDetailPage';
-import MyTeamPage from '../features/staff/pages/MyTeamPage';
-import AuditLogsPage from '../features/audit/pages/AuditLogsPage';
 import NoPermission from '../features/rbac/pages/NoPermission';
 import Forbidden from '../features/rbac/pages/Forbidden';
-import GuideManagement from '../features/journeys/pages/GuideManagement';
 
-import SupportManagement from '../features/support/pages/SupportManagement';
-import EmailManagementPage from '../features/emails/pages/EmailManagementPage';
+const LoginPage = lazy(() => import('../features/auth/pages/LoginPage'));
+const SetPasswordPage = lazy(() => import('../features/auth/pages/SetPasswordPage'));
+const ChangePasswordPage = lazy(() => import('../features/auth/pages/ChangePasswordPage'));
+const DashboardPage = lazy(() => import('../features/dashboard/pages/DashboardPage'));
+
+const Categories = lazy(() => import('../features/tours/pages/CategoryManagement'));
+const CategoryForm = lazy(() => import('../features/tours/pages/CategoryForm'));
+const Tours = lazy(() => import('../features/tours/pages/TourManagement'));
+const TourForm = lazy(() => import('../features/tours/pages/TourForm'));
+const OrderManagementPage = lazy(() => import('../features/orders/pages/OrderManagementPage'));
+const OrderDetailPage = lazy(() => import('../features/orders/pages/OrderDetailPage'));
+const TransactionListPage = lazy(() => import('../features/payments/pages/TransactionListPage'));
+const TransactionDetailPage = lazy(() => import('../features/payments/pages/TransactionDetailPage'));
+const CancelRequestListPage = lazy(() => import('../features/cancellations/pages/CancelRequestListPage'));
+const CancelRequestDetailPage = lazy(() => import('../features/cancellations/pages/CancelRequestDetailPage'));
+const SettingsPage = lazy(() => import('../features/settings/pages/SettingsPage'));
+const Coupons = lazy(() => import('../features/promotions/pages/CouponManagement'));
+const CouponForm = lazy(() => import('../features/promotions/pages/CouponForm'));
+const Articles = lazy(() => import('../features/news/pages/ArticleManagement'));
+const ArticleForm = lazy(() => import('../features/news/pages/ArticleForm'));
+const ArticleCategories = lazy(() => import('../features/news/pages/ArticleCategories'));
+const ArticleReviewQueue = lazy(() => import('../features/news/pages/ArticleReviewQueue'));
+const JourneyList = lazy(() => import('../features/journeys/pages/JourneyList'));
+const JourneyManage = lazy(() => import('../features/journeys/pages/JourneyManage'));
+const SouvenirDepartures = lazy(() => import('../features/albums/pages/SouvenirDepartures'));
+const AlbumManage = lazy(() => import('../features/albums/pages/AlbumManage'));
+const SouvenirReviewQueue = lazy(() => import('../features/albums/pages/SouvenirReviewQueue'));
+const BannerManagement = lazy(() => import('../features/home/pages/BannerManagement'));
+const DestinationManagement = lazy(() => import('../features/home/pages/DestinationManagement'));
+const ReviewManagementPage = lazy(() => import('../features/reviews/pages/ReviewManagementPage'));
+
+// Module RBAC (Phase 20), Staff (Phase 21), Customers (Phase 19) & Audit (Phase 11)
+const Departments = lazy(() => import('../features/rbac/pages/Departments'));
+const DepartmentDetail = lazy(() => import('../features/rbac/pages/DepartmentDetail'));
+const StaffListPage = lazy(() => import('../features/staff/pages/StaffListPage'));
+const CustomerListPage = lazy(() => import('../features/customers/pages/CustomerListPage'));
+const CustomerDetailPage = lazy(() => import('../features/customers/pages/CustomerDetailPage'));
+const MyTeamPage = lazy(() => import('../features/staff/pages/MyTeamPage'));
+const AuditLogsPage = lazy(() => import('../features/audit/pages/AuditLogsPage'));
+const GuideManagement = lazy(() => import('../features/journeys/pages/GuideManagement'));
+
+const SupportManagement = lazy(() => import('../features/support/pages/SupportManagement'));
+const EmailManagementPage = lazy(() => import('../features/emails/pages/EmailManagementPage'));
 
 function AdminIndexRedirect() {
   const { hasPerm, isAdmin, loading } = usePermission();
@@ -57,21 +60,39 @@ function AdminIndexRedirect() {
   return <Navigate to={target} replace />;
 }
 
-const guard = (required, element) => <PermissionRoute required={required}>{element}</PermissionRoute>;
+const renderLazy = (element) => (
+  <Suspense fallback={<LoadingState message="Đang tải trang..." />}>{element}</Suspense>
+);
+
+const renderAuthLazy = (element) => (
+  <Suspense
+    fallback={
+      <div className="admin-auth-shell admin-auth-shell--subtle">
+        <LoadingState message="Đang tải trang..." />
+      </div>
+    }
+  >
+    {element}
+  </Suspense>
+);
+
+const guard = (required, element) => (
+  <PermissionRoute required={required}>{renderLazy(element)}</PermissionRoute>
+);
 
 export default function AdminRouter() {
   return (
     <Routes>
       {/* Trang đăng nhập quản trị công khai riêng biệt (Phase 18) */}
-      <Route path="login" element={<LoginPage />} />
-      <Route path="set-password" element={<SetPasswordPage />} />
+      <Route path="login" element={renderAuthLazy(<LoginPage />)} />
+      <Route path="set-password" element={renderAuthLazy(<SetPasswordPage />)} />
 
       <Route element={<ProtectedRoute />}>
         <Route path="/" element={<AdminLayout />}>
           <Route index element={<AdminIndexRedirect />} />
 
           {/* Đổi mật khẩu tài khoản quản trị/nhân sự */}
-          <Route path="change-password" element={<ChangePasswordPage />} />
+          <Route path="change-password" element={renderLazy(<ChangePasswordPage />)} />
 
           {/* Trang trạng thái phân quyền */}
           <Route path="no-permission" element={<NoPermission />} />

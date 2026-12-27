@@ -21,7 +21,8 @@
     "test:departure": "node tests/test_tour_departure.js",
     "seed:auth": "node src/infrastructure/database/seeds/seedAuthorization.js",
     "migrate:departments": "node src/infrastructure/database/seeds/migrateToDepartments.js",
-    "seed:notification-demo": "node src/infrastructure/database/seeds/seed_notification_demo.js"
+    "seed:notification-demo": "node src/infrastructure/database/seeds/seed_notification_demo.js",
+    "db:import": "node src/infrastructure/database/importDatabase.js"
   },
   "dependencies": {
     "archiver": "^8.0.0",
