@@ -25,17 +25,14 @@ jobs:
 
       - name: Install dependencies
         run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
+          rm -f package-lock.json
+          npm install --no-audit --no-fund
 
       - name: Build Frontend
         run: npm run build
 
   backend-ci:
-    name: Check Backend
+    name: Check & Test Backend
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -57,8 +54,16 @@ jobs:
             npm install
           fi
 
-      - name: Lint, Build & Test (if configured)
+      - name: Lint & Build (if configured)
         run: |
           npm run lint --if-present
           npm run build --if-present
-          npm test --if-present
+
+      - name: Run Unit & Architecture Tests
+        run: |
+          node tests/test_cloudinary_helper.js
+          node tests/test_review_image_upload.js
+          node tests/test_api_v1_and_architecture.js
+          node tests/test_notifications_and_mailer_unit.js
+          node tests/test_email_composer_unit.js
+          node tests/test_page_banner.js
