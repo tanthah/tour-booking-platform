@@ -1113,6 +1113,7 @@
 .customer-root .tour-departure-list-scroll {
   max-height: 200px;
   overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1134,6 +1135,7 @@
   padding: 9px 12px;
   cursor: pointer;
   background-color: var(--cust-surface);
+  min-width: 0;
   transition: border-color var(--cust-transition-fast), background-color var(--cust-transition-fast), transform var(--cust-transition-fast);
 }
 
@@ -1156,9 +1158,32 @@
   border-color: var(--cust-border);
 }
 
+.customer-root .tour-departure-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.customer-root .tour-departure-date-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 0;
+  min-height: 22px;
+}
+
+.customer-root .tour-departure-seat-wrap {
+  flex-shrink: 0;
+  text-align: right;
+}
+
 .customer-root .tour-departure-weekday {
   font-size: 0.75rem;
   font-weight: 700;
+  line-height: 1.35;
   text-transform: uppercase;
   color: var(--cust-primary-text);
   background-color: var(--cust-primary-soft-hover);
@@ -1168,22 +1193,40 @@
 
 .customer-root .tour-departure-date {
   font-size: 0.875rem;
+  line-height: 1.35;
   color: var(--cust-text);
   font-variant-numeric: tabular-nums;
 }
 
 .customer-root .tour-departure-subinfo {
   font-size: 0.75rem;
+  line-height: 1.4;
   color: var(--cust-muted);
-  margin-top: 2px;
-  display: inline-flex;
-  align-items: center;
+  margin-top: 4px;
+  display: flex;
+  align-items: flex-start;
   gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.customer-root .tour-departure-subinfo-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.customer-root .tour-departure-subinfo-text {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
 }
 
 .customer-root .badge-available {
+  display: inline-block;
+  white-space: nowrap;
   font-size: 0.75rem;
   font-weight: 600;
+  line-height: 1.35;
   color: var(--cust-success-text);
   background-color: var(--cust-success-soft);
   padding: 3px 8px;
@@ -1191,8 +1234,11 @@
 }
 
 .customer-root .badge-soldout {
+  display: inline-block;
+  white-space: nowrap;
   font-size: 0.75rem;
   font-weight: 600;
+  line-height: 1.35;
   color: var(--cust-danger-text);
   background-color: var(--cust-danger-soft);
   padding: 3px 8px;
@@ -1200,8 +1246,11 @@
 }
 
 .customer-root .badge-low-seat {
+  display: inline-block;
+  white-space: nowrap;
   font-size: 0.75rem;
   font-weight: 600;
+  line-height: 1.35;
   color: var(--cust-primary-text);
   background-color: var(--cust-primary-soft-hover);
   border: 1px solid var(--cust-primary-border);

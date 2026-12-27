@@ -107,24 +107,16 @@ const TourBookingCard = ({
                   onClick={() => setSelectedDeparture(dep)}
                   className={`tour-departure-item ${isSelected ? 'selected' : ''} ${!isAvailable ? 'disabled' : ''}`}
                 >
-                  <div className="d-flex justify-content-between align-items-center gap-2">
-                    <div className="min-w-0">
-                      <div className="d-flex align-items-center gap-1 flex-wrap">
-                        <span className="tour-departure-weekday">{dayOfWeek}</span>
-                        <strong className="tour-departure-date">{dateStr}</strong>
-                        <span className="text-muted tabular-nums" style={{ fontSize: '0.75rem' }}>({timeStr})</span>
-                        {isSelected && isAvailable && (
-                          <CheckCircle2 size={14} className="text-success" aria-hidden="true" />
-                        )}
-                      </div>
-                      {meetingPoint && (
-                        <div className="tour-departure-subinfo text-truncate" title={meetingPoint}>
-                          <MapPin size={12} aria-hidden="true" />
-                          <span>Tập trung: {meetingPoint}</span>
-                        </div>
+                  <div className="tour-departure-top-row">
+                    <div className="tour-departure-date-group">
+                      <span className="tour-departure-weekday">{dayOfWeek}</span>
+                      <strong className="tour-departure-date">{dateStr}</strong>
+                      <span className="text-muted tabular-nums" style={{ fontSize: '0.75rem' }}>({timeStr})</span>
+                      {isSelected && isAvailable && (
+                        <CheckCircle2 size={14} className="text-success flex-shrink-0" aria-hidden="true" />
                       )}
                     </div>
-                    <div className="text-end flex-shrink-0">
+                    <div className="tour-departure-seat-wrap">
                       {!isAvailable ? (
                         <span className="badge-soldout">Hết chỗ</span>
                       ) : isLow ? (
@@ -134,6 +126,12 @@ const TourBookingCard = ({
                       )}
                     </div>
                   </div>
+                  {meetingPoint && (
+                    <div className="tour-departure-subinfo" title={meetingPoint}>
+                      <MapPin size={12} className="tour-departure-subinfo-icon" aria-hidden="true" />
+                      <span className="tour-departure-subinfo-text line-clamp-2">Tập trung: {meetingPoint}</span>
+                    </div>
+                  )}
                 </div>
               );
             })}
